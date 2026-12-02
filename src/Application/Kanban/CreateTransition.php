@@ -53,9 +53,6 @@ final readonly class CreateTransition
             if ($from->workflowId()->value() !== $workflowId->value()) {
                 throw NotFoundException::status();
             }
-            if ($from->issueTypeId()->value() !== $to->issueTypeId()->value()) {
-                throw new ValidationException('toStatusId', 'A transition cannot change the issue type.');
-            }
             if ($from->id()->value() === $to->id()->value()) {
                 throw new ValidationException('toStatusId', 'A transition must target another status.');
             }

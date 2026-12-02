@@ -41,7 +41,7 @@ final readonly class UpdateStatus
         $this->guard->assertManager($actor, $workspaceId);
         $status = $this->statuses->find($workspaceId, $id) ?? throw NotFoundException::status();
         if ($type !== null) {
-            $this->guardType($status, $type);
+            $this->guardType($workspaceId, $status, $type);
             $status->changeType($type);
         }
         if ($name !== null) {
@@ -70,15 +70,15 @@ final readonly class UpdateStatus
         }
     }
 
-    private function guardType(Status $status, StatusType $type): void
+    private function guardType(WorkspaceId $workspaceId, Status $status, StatusType $type): void
     {
         if ($status->type() === $type) {
             return;
         }
-        if ($type === StatusType::Initial && $this->statuses->countByType($status->issueTypeId(), StatusType::Initial) > 0) {
+        if ($type === StatusType::Initial && $this->statuses->countByType($workspaceId, $status->workflowId(), StatusType::Initial) > 0) {
             throw ConflictException::initialStatus();
         }
-        if ($status->isInitial() && $this->statuses->countByType($status->issueTypeId(), StatusType::Initial) <= 1) {
+        if ($status->isInitial() && $this->statuses->countByType($workspaceId, $status->workflowId(), StatusType::Initial) <= 1) {
             throw ConflictException::initialStatus();
         }
     }

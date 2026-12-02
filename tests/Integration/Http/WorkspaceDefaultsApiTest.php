@@ -41,8 +41,23 @@ final class WorkspaceDefaultsApiTest extends TestCase
         self::assertCount(9, $snapshot['agents']);
         self::assertCount(3, $snapshot['workflows']);
         self::assertCount(6, $snapshot['issueTypes']);
-        self::assertCount(45, $snapshot['statuses']);
+        self::assertCount(24, $snapshot['statuses']);
         self::assertCount(2, $snapshot['boards']);
+
+        $statusesPerWorkflow = [];
+        foreach ($snapshot['statuses'] as $status) {
+            $identity = $status['workflowId'] . '|' . $status['key'];
+            self::assertArrayNotHasKey($identity, $statusesPerWorkflow);
+            $statusesPerWorkflow[$identity] = true;
+        }
+        self::assertCount(24, $statusesPerWorkflow);
+
+        $transitionsPerWorkflow = [];
+        foreach ($snapshot['transitions'] as $transition) {
+            $identity = $transition['workflowId'] . '|' . $transition['from'] . '|' . $transition['to'] . '|' . ($transition['name'] ?? '');
+            self::assertArrayNotHasKey($identity, $transitionsPerWorkflow);
+            $transitionsPerWorkflow[$identity] = true;
+        }
 
         $roles = array_column($snapshot['roles'], null, 'name');
         self::assertArrayHasKey('Product Owner', $roles);
@@ -70,7 +85,7 @@ final class WorkspaceDefaultsApiTest extends TestCase
         self::assertStringStartsWith('data:image/png;base64,', $vivy['portrait']);
 
         $canceled = array_filter($snapshot['statuses'], static fn(array $status): bool => $status['name'] === 'Canceled');
-        self::assertCount(6, $canceled);
+        self::assertCount(3, $canceled);
         $any = array_filter(
             $snapshot['transitions'],
             static fn(array $transition): bool => $transition['fromStatusId'] === '*' || $transition['fromAny'] === true,
@@ -78,14 +93,14 @@ final class WorkspaceDefaultsApiTest extends TestCase
         self::assertNotSame([], $any);
 
         $downstream = $this->board($snapshot, 'downstream');
-        self::assertCount(4, $downstream['backlogStatusIds']);
+        self::assertCount(2, $downstream['backlogStatusIds']);
         $publish = array_values(array_filter(
             $snapshot['columns'],
             static fn(array $column): bool => $column['boardId'] === $downstream['id'] && $column['name'] === 'Publish',
         ))[0];
-        self::assertCount(10, $publish['statusIds']);
+        self::assertCount(5, $publish['statusIds']);
         $hotfixing = array_filter($snapshot['statuses'], static fn(array $status): bool => $status['name'] === 'Hotfixing');
-        self::assertCount(2, $hotfixing);
+        self::assertCount(1, $hotfixing);
     }
 
     /** @return array<array-key, mixed> */

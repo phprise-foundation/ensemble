@@ -234,12 +234,13 @@ Writes (`POST`/`PATCH`/`DELETE`) require workspace owner or global admin; reads
 require membership. Every lookup includes the workspace, so an id from another
 workspace is `404`. Issue types do not change type through a transition:
 creating tasks from an approved RFC is a future user-configured trigger.
-Statuses (`Domain/Kanban/Status`) belong to an issue type and carry a fixed
-kind (`initial`/`transitional`/`final`); the first status of a type must be
-initial and there is exactly one initial per type. Transitions
-(`Domain/Kanban/Transition`) are workflow-scoped, connect statuses of the same
-issue type and never change the type; they carry an actor (`user`/`agent`/`both`)
-and an optional outcome. Boards (`Domain/Kanban/Board`) belong to a workspace
+Statuses (`Domain/Kanban/Status`) belong to a workflow and carry a fixed
+kind (`initial`/`transitional`/`final`); the first status of a workflow must be
+initial and there is exactly one initial per workflow. Every issue type of that
+workflow shares the same statuses and transitions. Transitions
+(`Domain/Kanban/Transition`) are workflow-scoped and connect statuses of the
+same workflow; they carry an actor (`user`/`agent`/`both`) and an optional
+outcome. Boards (`Domain/Kanban/Board`) belong to a workspace
 and reference exactly one workflow; they carry issue-type/status filters and
 ordered `BoardColumn`s that group statuses from that workflow. A column status
 must belong to the board workflow and to only one column in that board. Issues

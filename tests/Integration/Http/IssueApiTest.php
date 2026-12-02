@@ -220,9 +220,8 @@ final class IssueApiTest extends TestCase
     public function testBoardFiltersIssuesByColumnsAndType(): void
     {
         $rfc = $this->createIssueType('RFC', 'rfc');
-        $rfcInitial = $this->createStatus($rfc, 'Discussing', 'initial');
         $task = $this->createIssue(['summary' => 'Task issue']);
-        $rfcIssue = $this->createIssue(['issueTypeId' => $rfc, 'statusId' => $rfcInitial, 'summary' => 'RFC issue']);
+        $rfcIssue = $this->createIssue(['issueTypeId' => $rfc, 'summary' => 'RFC issue']);
 
         $board = $this->createBoard([$this->taskTypeId], [$this->refiningId]);
         $this->createColumn($board, 'Refining', [$this->refiningId]);
@@ -360,9 +359,7 @@ final class IssueApiTest extends TestCase
     public function testIssueLevelsChainDownAndStopAtTheDeepest(): void
     {
         $l2TypeId = $this->createIssueType('Sub-issue', 'sub-issue', 2);
-        $this->createStatus($l2TypeId, 'Refining', 'initial');
         $l3TypeId = $this->createIssueType('Detail', 'detail', 3);
-        $this->createStatus($l3TypeId, 'Refining', 'initial');
 
         $l1 = $this->createIssue(['summary' => 'Level 1']);
         $l2 = $this->createIssue(['summary' => 'Level 2', 'issueTypeId' => $l2TypeId, 'parentKey' => $l1]);

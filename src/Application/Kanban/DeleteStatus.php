@@ -30,10 +30,10 @@ final readonly class DeleteStatus
         if ($this->transitions->countForStatus($id) > 0) {
             throw ConflictException::inUse('status');
         }
-        if ($this->statuses->countForIssueType($status->issueTypeId()) <= 1) {
+        if ($this->statuses->countForWorkflow($workspaceId, $status->workflowId()) <= 1) {
             throw ConflictException::inUse('status');
         }
-        if ($status->isInitial() && $this->statuses->countByType($status->issueTypeId(), StatusType::Initial) <= 1) {
+        if ($status->isInitial() && $this->statuses->countByType($workspaceId, $status->workflowId(), StatusType::Initial) <= 1) {
             throw ConflictException::initialStatus();
         }
 

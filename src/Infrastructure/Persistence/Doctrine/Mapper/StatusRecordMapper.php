@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Infrastructure\Persistence\Doctrine\Mapper;
 
-use App\Domain\Kanban\IssueTypeId;
 use App\Domain\Kanban\Position;
 use App\Domain\Kanban\Slug;
 use App\Domain\Kanban\Status;
@@ -23,7 +22,6 @@ final class StatusRecordMapper
             new StatusId($record->id()),
             new WorkspaceId($record->workspaceId()),
             new WorkflowId($record->workflowId()),
-            new IssueTypeId($record->issueTypeId()),
             new Slug($record->key()),
             $record->name(),
             StatusType::fromString($record->type()),
@@ -41,7 +39,6 @@ final class StatusRecordMapper
             $status->id()->value(),
             $status->workspaceId()->value(),
             $status->workflowId()->value(),
-            $status->issueTypeId()->value(),
             $status->key()->value(),
             $status->name(),
             $status->type()->value,

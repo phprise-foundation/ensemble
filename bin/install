@@ -47,7 +47,9 @@ use Doctrine\DBAL\ArrayParameterType;
 
 require __DIR__ . '/../vendor/autoload.php';
 
-$entityManager = DoctrineEntityManagerFactory::fromEnvironment()->createWithSchema();
+$factory = DoctrineEntityManagerFactory::fromEnvironment();
+$factory->migrateStatusesToWorkflow();
+$entityManager = $factory->createWithSchema();
 $modelsPath = getenv('ENSEMBLE_MODELS_FILE');
 $modelsPath = $modelsPath === false || $modelsPath === '' ? dirname(__DIR__) . '/config/models.yaml' : $modelsPath;
 $catalog = (new YamlModelCatalog($modelsPath))->load();

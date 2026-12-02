@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Domain\Contract\Kanban;
 
-use App\Domain\Kanban\IssueTypeId;
 use App\Domain\Kanban\Slug;
 use App\Domain\Kanban\Status;
 use App\Domain\Kanban\StatusId;
@@ -23,17 +22,14 @@ interface StatusRepository
 
     public function find(WorkspaceId $workspaceId, StatusId $id): ?Status;
 
-    public function findByKey(IssueTypeId $issueTypeId, Slug $key): ?Status;
-
-    /** @return list<Status> */
-    public function forIssueType(WorkspaceId $workspaceId, IssueTypeId $issueTypeId): array;
+    public function findByKey(WorkspaceId $workspaceId, WorkflowId $workflowId, Slug $key): ?Status;
 
     /** @return list<Status> */
     public function forWorkflow(WorkspaceId $workspaceId, WorkflowId $workflowId): array;
 
-    public function countForIssueType(IssueTypeId $issueTypeId): int;
+    public function countForWorkflow(WorkspaceId $workspaceId, WorkflowId $workflowId): int;
 
-    public function countByType(IssueTypeId $issueTypeId, StatusType $type): int;
+    public function countByType(WorkspaceId $workspaceId, WorkflowId $workflowId, StatusType $type): int;
 
     /**
      * @param RoleIds $roleIds
