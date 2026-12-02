@@ -8,6 +8,7 @@ use App\Application\Kanban\CommentIssue;
 use App\Application\Kanban\MoveIssue;
 use App\Application\Kanban\ReadIssue;
 use App\Application\Tenancy\WorkspaceGuard;
+use App\Domain\Contract\Kanban\IssueTypeRepository;
 use App\Domain\Contract\Kanban\StatusRepository;
 use App\Domain\Contract\Kanban\WorkdirRepository;
 use App\Domain\Contract\Runner\RunRepository;
@@ -31,6 +32,7 @@ final readonly class MergePullRequest
         private ReadIssue $readIssue,
         private RunRepository $runs,
         private WorkdirRepository $workdirs,
+        private IssueTypeRepository $issueTypes,
         private StatusRepository $statuses,
         private MoveIssue $moveIssue,
         private CommentIssue $commentIssue,
@@ -152,8 +154,9 @@ final readonly class MergePullRequest
 
     private function doneStatus(WorkspaceId $workspaceId, Issue $issue): Status
     {
+        $issueType = $this->issueTypes->find($workspaceId, $issue->issueTypeId()) ?? throw new ValidationException('issue', 'The issue type was not found.');
         $finals = array_values(array_filter(
-            $this->statuses->forIssueType($workspaceId, $issue->issueTypeId()),
+            $this->statuses->forWorkflow($workspaceId, $issueType->workflowId()),
             static fn(Status $status): bool => $status->type() === StatusType::Final,
         ));
         if ($finals === []) {

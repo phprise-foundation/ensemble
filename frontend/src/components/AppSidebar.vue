@@ -308,7 +308,7 @@ function normalizeBoard(board) {
 async function copyWorkflow(templateId, workflow) {
   const idMap = {}
   for (const status of boardStore.statusesOf(templateId)) {
-    const saved = await boardStore.saveEntity('statuses', { workflowId: workflow.id, id: `${workflow.id}-${status.id}`, name: status.name, type: status.type, color: status.color, roleIds: status.roleIds || [] })
+    const saved = await boardStore.saveEntity('statuses', { workflowId: workflow.id, name: status.name, type: status.type, color: status.color, roleIds: status.roleIds || [] })
     idMap[status.id] = saved.id
   }
   for (const transition of boardStore.transitionsOf(templateId)) {

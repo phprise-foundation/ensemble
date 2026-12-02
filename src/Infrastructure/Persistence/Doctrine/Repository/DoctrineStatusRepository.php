@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Infrastructure\Persistence\Doctrine\Repository;
 
 use App\Domain\Contract\Kanban\StatusRepository;
-use App\Domain\Kanban\IssueTypeId;
 use App\Domain\Kanban\Slug;
 use App\Domain\Kanban\Status;
 use App\Domain\Kanban\StatusId;
@@ -87,16 +86,18 @@ final readonly class DoctrineStatusRepository implements StatusRepository
     }
 
     #[Override]
-    public function findByKey(IssueTypeId $issueTypeId, Slug $key): ?Status
+    public function findByKey(WorkspaceId $workspaceId, WorkflowId $workflowId, Slug $key): ?Status
     {
         /** @var StatusRecord|null $record */
         $record = $this->entityManager
             ->createQueryBuilder()
             ->select('s')
             ->from(StatusRecord::class, 's')
-            ->where('s.issueTypeId = :issueTypeId')
+            ->where('s.workflowId = :workflowId')
+            ->andWhere('s.workspaceId = :workspaceId')
             ->andWhere('s.key = :key')
-            ->setParameter('issueTypeId', $issueTypeId->value())
+            ->setParameter('workflowId', $workflowId->value())
+            ->setParameter('workspaceId', $workspaceId->value())
             ->setParameter('key', $key->value())
             ->getQuery()
             ->getOneOrNullResult();
@@ -108,26 +109,6 @@ final readonly class DoctrineStatusRepository implements StatusRepository
         $roles = $this->rolesFor([$record->id()]);
 
         return $this->mapper->toDomain($record, $roles[$record->id()] ?? new RoleIds());
-    }
-
-    #[Override]
-    public function forIssueType(WorkspaceId $workspaceId, IssueTypeId $issueTypeId): array
-    {
-        /** @var list<StatusRecord> $records */
-        $records = $this->entityManager
-            ->createQueryBuilder()
-            ->select('s')
-            ->from(StatusRecord::class, 's')
-            ->where('s.issueTypeId = :issueTypeId')
-            ->andWhere('s.workspaceId = :workspaceId')
-            ->setParameter('issueTypeId', $issueTypeId->value())
-            ->setParameter('workspaceId', $workspaceId->value())
-            ->orderBy('s.position', 'ASC')
-            ->addOrderBy('s.name', 'ASC')
-            ->getQuery()
-            ->getResult();
-
-        return $this->domains($records);
     }
 
     #[Override]
@@ -151,14 +132,16 @@ final readonly class DoctrineStatusRepository implements StatusRepository
     }
 
     #[Override]
-    public function countForIssueType(IssueTypeId $issueTypeId): int
+    public function countForWorkflow(WorkspaceId $workspaceId, WorkflowId $workflowId): int
     {
         $count = $this->entityManager
             ->createQueryBuilder()
             ->select('COUNT(s.id)')
             ->from(StatusRecord::class, 's')
-            ->where('s.issueTypeId = :issueTypeId')
-            ->setParameter('issueTypeId', $issueTypeId->value())
+            ->where('s.workflowId = :workflowId')
+            ->andWhere('s.workspaceId = :workspaceId')
+            ->setParameter('workflowId', $workflowId->value())
+            ->setParameter('workspaceId', $workspaceId->value())
             ->getQuery()
             ->getSingleScalarResult();
 
@@ -166,15 +149,17 @@ final readonly class DoctrineStatusRepository implements StatusRepository
     }
 
     #[Override]
-    public function countByType(IssueTypeId $issueTypeId, StatusType $type): int
+    public function countByType(WorkspaceId $workspaceId, WorkflowId $workflowId, StatusType $type): int
     {
         $count = $this->entityManager
             ->createQueryBuilder()
             ->select('COUNT(s.id)')
             ->from(StatusRecord::class, 's')
-            ->where('s.issueTypeId = :issueTypeId')
+            ->where('s.workflowId = :workflowId')
+            ->andWhere('s.workspaceId = :workspaceId')
             ->andWhere('s.type = :type')
-            ->setParameter('issueTypeId', $issueTypeId->value())
+            ->setParameter('workflowId', $workflowId->value())
+            ->setParameter('workspaceId', $workspaceId->value())
             ->setParameter('type', $type->value)
             ->getQuery()
             ->getSingleScalarResult();

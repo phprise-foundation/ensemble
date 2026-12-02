@@ -91,22 +91,23 @@ final class StatusApiTest extends TestCase
         self::assertSame(409, $response->getStatusCode());
     }
 
-    public function testTransitionCannotCrossIssueTypes(): void
+    public function testStatusesAreSharedAcrossIssueTypes(): void
     {
         $task = $this->createIssueType('Task', 'task');
-        $rfc = $this->createIssueType('RFC', 'rfc');
-        $taskInitial = $this->createStatus($task, 'Refining', 'initial');
-        $rfcInitial = $this->createStatus($rfc, 'Discussing', 'initial');
+        $this->createIssueType('RFC', 'rfc');
+        $initial = $this->createStatus($task, 'Refining', 'initial');
+        $refined = $this->createStatus($task, 'Refined', 'transitional');
+        $this->createTransition($initial, $refined, 'both', null);
 
-        $response = $this->app->handle($this->app->request(
-            'POST',
-            $this->transitionPath(),
-            ['fromStatusId' => $taskInitial, 'toStatusId' => $rfcInitial, 'actor' => 'both'],
+        $data = $this->app->json($this->app->handle($this->app->request(
+            'GET',
+            $this->statusPath(),
+            [],
             $this->adminToken,
-        ));
+        )), 200);
 
-        self::assertSame(422, $response->getStatusCode());
-        self::assertSame('toStatusId', $this->app->json($response, 422)['field']);
+        self::assertCount(2, $data['statuses']);
+        self::assertEqualsCanonicalizing([$initial, $refined], array_column($data['statuses'], 'id'));
     }
 
     public function testRejectsDuplicateTransition(): void

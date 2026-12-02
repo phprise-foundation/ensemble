@@ -70,8 +70,8 @@ describe('real entity routing', () => {
     await boot()
     mocks.request.mockImplementation(async (method, path, body) => {
       if (method === 'POST' && path === '/api/workspaces/w1/workflows/wf9/statuses') {
-        expect(body).toEqual({ name: 'Doing', type: 'transitional', issueTypeId: 't1' })
-        return { status: { id: 's1', workflowId: 'wf9', issueTypeId: 't1', name: 'Doing', type: 'transitional', roleIds: [] } }
+        expect(body).toEqual({ name: 'Doing', type: 'transitional' })
+        return { status: { id: 's1', workflowId: 'wf9', name: 'Doing', type: 'transitional', roleIds: [] } }
       }
       if (path === '/api/workspaces/w1/snapshot') {
         return { ...SNAPSHOT, statuses: [{ id: 's1', workflowId: 'wf9', name: 'Doing', type: 'transitional' }] }
@@ -79,7 +79,7 @@ describe('real entity routing', () => {
       throw new Error(`unexpected ${method} ${path}`)
     })
 
-    const saved = await boardStore.saveEntity('statuses', { workflowId: 'wf9', id: '', name: 'Doing', type: 'transitional', issueTypeId: 't1' })
+    const saved = await boardStore.saveEntity('statuses', { workflowId: 'wf9', id: '', name: 'Doing', type: 'transitional' })
 
     expect(saved.id).toBe('s1')
     expect(boardStore.state.statuses).toHaveLength(1)

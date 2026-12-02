@@ -217,7 +217,7 @@ final class YamlWorkspaceDefaults implements WorkspaceDefaults
     /**
      * @param array<string, array{id: RoleId, model: string}> $roles
      * @param array<string, mixed> $data
-     * @return array<string, array{workflow: Workflow, issueTypes: array<string, IssueType>, statuses: array<string, array<string, Status>>}>
+     * @return array<string, array{workflow: Workflow, issueTypes: array<string, IssueType>, statuses: array<string, Status>}>
      */
     private function seedWorkflows(WorkspaceId $workspaceId, array $roles, array $data): array
     {
@@ -251,8 +251,8 @@ final class YamlWorkspaceDefaults implements WorkspaceDefaults
                 $issueTypes[$typeKey] = $issueType;
             }
 
-            $statuses = $this->seedStatuses($workspaceId, $workflow, $issueTypes, $roles, $this->listOfMaps($item['statuses'] ?? null, 'workflows.statuses'));
-            $this->seedTransitions($workspaceId, $workflow, $issueTypes, $statuses, $this->listOfMaps($item['transitions'] ?? null, 'workflows.transitions'));
+            $statuses = $this->seedStatuses($workspaceId, $workflow, $roles, $this->listOfMaps($item['statuses'] ?? null, 'workflows.statuses'));
+            $this->seedTransitions($workspaceId, $workflow, $statuses, $this->listOfMaps($item['transitions'] ?? null, 'workflows.transitions'));
 
             $map[$key] = ['workflow' => $workflow, 'issueTypes' => $issueTypes, 'statuses' => $statuses];
         }
@@ -261,75 +261,68 @@ final class YamlWorkspaceDefaults implements WorkspaceDefaults
     }
 
     /**
-     * @param array<string, IssueType> $issueTypes
      * @param array<string, array{id: RoleId, model: string}> $roles
      * @param list<array<string, mixed>> $items
-     * @return array<string, array<string, Status>>
+     * @return array<string, Status>
      */
-    private function seedStatuses(WorkspaceId $workspaceId, Workflow $workflow, array $issueTypes, array $roles, array $items): array
+    private function seedStatuses(WorkspaceId $workspaceId, Workflow $workflow, array $roles, array $items): array
     {
         $map = [];
-        foreach ($issueTypes as $typeKey => $issueType) {
-            $position = 0;
-            foreach ($items as $item) {
-                $key = $this->text($item, 'key', 'workflows.statuses.key');
-                $type = StatusType::fromString($this->text($item, 'type', 'workflows.statuses.type'));
-                $color = $this->optionalText($item, 'color');
-                $color = $color !== '' ? $color : match ($type) {
-                    StatusType::Initial => '#6b7280',
-                    StatusType::Transitional => '#4c9aff',
-                    StatusType::Final => '#36b37e',
-                };
-                $status = new Status(
-                    StatusId::generate(),
-                    $workspaceId,
-                    $workflow->id(),
-                    $issueType->id(),
-                    new Slug($key),
-                    $this->text($item, 'name', 'workflows.statuses.name'),
-                    $type,
-                    $color,
-                    new Position($position),
-                    roleIds: $this->roleIds($this->listOfStrings($item['roles'] ?? [], 'workflows.statuses.roles'), $roles),
-                );
-                $this->statuses->add($status);
-                $map[$typeKey][$key] = $status;
-                $position++;
-            }
+        $position = 0;
+        foreach ($items as $item) {
+            $key = $this->text($item, 'key', 'workflows.statuses.key');
+            $type = StatusType::fromString($this->text($item, 'type', 'workflows.statuses.type'));
+            $color = $this->optionalText($item, 'color');
+            $color = $color !== '' ? $color : match ($type) {
+                StatusType::Initial => '#6b7280',
+                StatusType::Transitional => '#4c9aff',
+                StatusType::Final => '#36b37e',
+            };
+            $status = new Status(
+                StatusId::generate(),
+                $workspaceId,
+                $workflow->id(),
+                new Slug($key),
+                $this->text($item, 'name', 'workflows.statuses.name'),
+                $type,
+                $color,
+                new Position($position),
+                roleIds: $this->roleIds($this->listOfStrings($item['roles'] ?? [], 'workflows.statuses.roles'), $roles),
+            );
+            $this->statuses->add($status);
+            $map[$key] = $status;
+            $position++;
         }
 
         return $map;
     }
 
     /**
-     * @param array<string, IssueType> $issueTypes
-     * @param array<string, array<string, Status>> $statuses
+     * @param array<string, Status> $statuses
      * @param list<array<string, mixed>> $items
      */
-    private function seedTransitions(WorkspaceId $workspaceId, Workflow $workflow, array $issueTypes, array $statuses, array $items): void
+    private function seedTransitions(WorkspaceId $workspaceId, Workflow $workflow, array $statuses, array $items): void
     {
-        foreach (array_keys($issueTypes) as $typeKey) {
-            foreach ($items as $item) {
-                $fromKey = $this->text($item, 'from', 'workflows.transitions.from');
-                $to = $this->statusFor($statuses, $typeKey, $this->text($item, 'to', 'workflows.transitions.to'));
-                $from = $fromKey === 'any' || $fromKey === '*'
-                    ? TransitionEndpoint::any()
-                    : TransitionEndpoint::status($this->statusFor($statuses, $typeKey, $fromKey)->id());
-                $this->transitions->add(new Transition(
-                    TransitionId::generate(),
-                    $workspaceId,
-                    $workflow->id(),
-                    $from,
-                    $to->id(),
-                    $this->actor($this->text($item, 'actor', 'workflows.transitions.actor')),
-                    name: $this->optionalText($item, 'name'),
-                ));
-            }
+        foreach ($items as $item) {
+            $fromKey = $this->text($item, 'from', 'workflows.transitions.from');
+            $to = $this->statusFor($statuses, $this->text($item, 'to', 'workflows.transitions.to'));
+            $from = $fromKey === 'any' || $fromKey === '*'
+                ? TransitionEndpoint::any()
+                : TransitionEndpoint::status($this->statusFor($statuses, $fromKey)->id());
+            $this->transitions->add(new Transition(
+                TransitionId::generate(),
+                $workspaceId,
+                $workflow->id(),
+                $from,
+                $to->id(),
+                $this->actor($this->text($item, 'actor', 'workflows.transitions.actor')),
+                name: $this->optionalText($item, 'name'),
+            ));
         }
     }
 
     /**
-     * @param array<string, array{workflow: Workflow, issueTypes: array<string, IssueType>, statuses: array<string, array<string, Status>>}> $workflows
+     * @param array<string, array{workflow: Workflow, issueTypes: array<string, IssueType>, statuses: array<string, Status>}> $workflows
      * @param array<string, mixed> $data
      */
     private function seedBoards(WorkspaceId $workspaceId, array $workflows, array $data): void
@@ -344,7 +337,6 @@ final class YamlWorkspaceDefaults implements WorkspaceDefaults
                 }
             }
             $backlog = $this->statusIdsFor(
-                $workflowData['issueTypes'],
                 $workflowData['statuses'],
                 $this->listOfStrings($item['backlog_statuses'] ?? [], 'boards.backlog_statuses'),
             );
@@ -367,7 +359,6 @@ final class YamlWorkspaceDefaults implements WorkspaceDefaults
                     new Position($position),
                     $this->optionalInt($columnData, 'wip'),
                     $this->statusIdsFor(
-                        $workflowData['issueTypes'],
                         $workflowData['statuses'],
                         $this->listOfStrings($columnData['statuses'] ?? [], 'boards.columns.statuses'),
                     ),
@@ -377,27 +368,24 @@ final class YamlWorkspaceDefaults implements WorkspaceDefaults
     }
 
     /**
-     * @param array<string, IssueType> $issueTypes
-     * @param array<string, array<string, Status>> $statuses
+     * @param array<string, Status> $statuses
      * @param list<string> $keys
      * @return StatusIds
      */
-    private function statusIdsFor(array $issueTypes, array $statuses, array $keys): StatusIds
+    private function statusIdsFor(array $statuses, array $keys): StatusIds
     {
         $ids = [];
-        foreach (array_keys($issueTypes) as $typeKey) {
-            foreach ($keys as $key) {
-                $ids[] = $this->statusFor($statuses, $typeKey, $key)->id();
-            }
+        foreach ($keys as $key) {
+            $ids[] = $this->statusFor($statuses, $key)->id();
         }
 
         return new StatusIds($ids);
     }
 
-    /** @param array<string, array<string, Status>> $statuses */
-    private function statusFor(array $statuses, string $typeKey, string $key): Status
+    /** @param array<string, Status> $statuses */
+    private function statusFor(array $statuses, string $key): Status
     {
-        return $statuses[$typeKey][$key] ?? throw new ValidationException('defaults', sprintf('Unknown status "%s" for issue type "%s".', $key, $typeKey));
+        return $statuses[$key] ?? throw new ValidationException('defaults', sprintf('Unknown status "%s".', $key));
     }
 
     /**

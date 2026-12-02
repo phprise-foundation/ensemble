@@ -1,5 +1,28 @@
 # STATE
 
+## Statuses pertencem ao workflow (2026-12-02)
+
+**Branch `fix/status-workflow-ownership` (ainda não mesclada).**
+
+- Status e transições deixaram de ser duplicados por issue type: agora
+  pertencem ao **workflow** e são compartilhados por todos os issue types que
+  o usam (mesmos status, mesmas transições, mesma ordem).
+- `Status` perdeu `issueTypeId`; repositório/use cases passaram a operar por
+  `workspace + workflow`; `CreateTransition` não valida mais "troca de tipo";
+  `MoveIssue`/`CreateIssue`/`MergePullRequest` resolvem o workflow do tipo.
+- Migração one-off (`StatusWorkflowMigration`) roda antes do `updateSchema`:
+  colapsa duplicatas `(workspace, workflow, key)`, reaponta issues, events,
+  transitions e `board_columns.status_ids`, remove transições repetidas e só
+  então a coluna `issue_types.issue_type_id` é removida pelo Doctrine.
+- Seeder de workspace cria status/transições **uma vez por workflow**; o
+  workspace de defaults caiu de 45 para 24 status e de 2 para 1 por tipo
+  compartilhado.
+- UI: formulário de status não pede mais issue type; o board usa o initial
+  compartilhado; copy de workflow não envia mais `issueTypeId`.
+- Bar: **219 PHPUnit / 1442 assertions**, Psalm nível 1, frontend **273/273**,
+  build verde.
+- Pendente: release (produção continua em v0.38.2) e deploy na VPS.
+
 ## v0.38.0 — fixes, English defaults, balance/usage, models and transition actions (2026-11-15)
 
 **Branch `feat/v0.38.0` (ainda não mesclada).**

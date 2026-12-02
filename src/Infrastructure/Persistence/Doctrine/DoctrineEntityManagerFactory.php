@@ -40,6 +40,11 @@ final readonly class DoctrineEntityManagerFactory
         return $entityManager;
     }
 
+    public function migrateStatusesToWorkflow(): void
+    {
+        (new StatusWorkflowMigration($this->build()->getConnection()))->run();
+    }
+
     public function recreateSchema(): EntityManagerInterface
     {
         $entityManager = $this->build();

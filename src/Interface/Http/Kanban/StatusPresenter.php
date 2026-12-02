@@ -14,7 +14,6 @@ final class StatusPresenter
         return [
             'id' => $status->id()->value(),
             'workflowId' => $status->workflowId()->value(),
-            'issueTypeId' => $status->issueTypeId()->value(),
             'key' => $status->key()->value(),
             'name' => $status->name(),
             'type' => $status->type()->value,

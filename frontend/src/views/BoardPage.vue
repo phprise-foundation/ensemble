@@ -38,14 +38,10 @@ const statuses = computed(() => boardStore.boardStatuses.value)
 const issueTypes = computed(() => boardStore.boardIssueTypes.value)
 const repositories = computed(() => boardStore.state.sources)
 const selectableTypes = computed(() =>
-  issueTypes.value.filter((type) =>
-    statuses.value.some((status) => status.issueTypeId === type.id && status.type === 'initial'),
-  ),
+  statuses.value.some((status) => status.type === 'initial') ? issueTypes.value : [],
 )
 const initialStatuses = computed(() =>
-  statuses.value.filter(
-    (status) => status.type === 'initial' && status.issueTypeId === draft.value.typeId,
-  ),
+  statuses.value.filter((status) => status.type === 'initial'),
 )
 const typeFields = computed(
   () => issueTypes.value.find((type) => type.id === draft.value.typeId)?.fields ?? [],

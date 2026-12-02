@@ -6,6 +6,7 @@ namespace App\Application\Kanban;
 
 use App\Application\Tenancy\WorkspaceGuard;
 use App\Domain\Contract\Kanban\IssueEventRepository;
+use App\Domain\Contract\Kanban\IssueTypeRepository;
 use App\Domain\Contract\Kanban\IssueRepository;
 use App\Domain\Contract\Kanban\StatusRepository;
 use App\Domain\Contract\Kanban\TransitionRepository;
@@ -31,6 +32,7 @@ final readonly class MoveIssue
 {
     public function __construct(
         private IssueRepository $issues,
+        private IssueTypeRepository $issueTypes,
         private StatusRepository $statuses,
         private TransitionRepository $transitions,
         private IssueEventRepository $events,
@@ -48,8 +50,9 @@ final readonly class MoveIssue
         $this->guard->assertMember($actor, $workspaceId);
         $issue = $this->issues->find($workspaceId, $key) ?? throw NotFoundException::issue();
         $target = $this->statuses->find($workspaceId, $targetId) ?? throw NotFoundException::status();
-        if ($target->issueTypeId()->value() !== $issue->issueTypeId()->value()) {
-            throw new ValidationException('statusId', 'Status does not belong to the issue type.');
+        $issueType = $this->issueTypes->find($workspaceId, $issue->issueTypeId()) ?? throw NotFoundException::issueType();
+        if ($target->workflowId()->value() !== $issueType->workflowId()->value()) {
+            throw new ValidationException('statusId', 'Status does not belong to the issue type workflow.');
         }
         $previous = $issue->statusId();
         $sameStatus = $target->id()->value() === $issue->statusId()->value();

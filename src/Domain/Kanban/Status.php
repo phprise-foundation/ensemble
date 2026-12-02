@@ -23,7 +23,6 @@ final class Status
         private readonly StatusId $id,
         private readonly WorkspaceId $workspaceId,
         private readonly WorkflowId $workflowId,
-        private readonly IssueTypeId $issueTypeId,
         private readonly Slug $key,
         string $name,
         StatusType $type,
@@ -54,11 +53,6 @@ final class Status
     public function workflowId(): WorkflowId
     {
         return $this->workflowId;
-    }
-
-    public function issueTypeId(): IssueTypeId
-    {
-        return $this->issueTypeId;
     }
 
     public function key(): Slug

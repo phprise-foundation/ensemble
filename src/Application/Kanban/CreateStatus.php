@@ -5,14 +5,12 @@ declare(strict_types=1);
 namespace App\Application\Kanban;
 
 use App\Application\Tenancy\WorkspaceGuard;
-use App\Domain\Contract\Kanban\IssueTypeRepository;
 use App\Domain\Contract\Kanban\StatusRepository;
 use App\Domain\Contract\Kanban\WorkflowRepository;
 use App\Domain\Contract\Team\RoleRepository;
 use App\Domain\Exception\ConflictException;
 use App\Domain\Exception\NotFoundException;
 use App\Domain\Exception\ValidationException;
-use App\Domain\Kanban\IssueTypeId;
 use App\Domain\Kanban\Position;
 use App\Domain\Kanban\Slug;
 use App\Domain\Kanban\Status;
@@ -27,7 +25,6 @@ final readonly class CreateStatus
 {
     public function __construct(
         private WorkflowRepository $workflows,
-        private IssueTypeRepository $issueTypes,
         private StatusRepository $statuses,
         private RoleRepository $roles,
         private WorkspaceGuard $guard,
@@ -38,7 +35,6 @@ final readonly class CreateStatus
         User $actor,
         WorkspaceId $workspaceId,
         WorkflowId $workflowId,
-        IssueTypeId $issueTypeId,
         Slug $key,
         string $name,
         StatusType $type,
@@ -48,21 +44,16 @@ final readonly class CreateStatus
     ): Status {
         $this->guard->assertManager($actor, $workspaceId);
         $this->workflows->find($workspaceId, $workflowId) ?? throw NotFoundException::workflow();
-        $issueType = $this->issueTypes->find($workspaceId, $issueTypeId) ?? throw NotFoundException::issueType();
-        if ($issueType->workflowId()->value() !== $workflowId->value()) {
-            throw NotFoundException::issueType();
-        }
-        if ($this->statuses->findByKey($issueTypeId, $key) !== null) {
+        if ($this->statuses->findByKey($workspaceId, $workflowId, $key) !== null) {
             throw ConflictException::duplicateKey();
         }
-        $this->guardInitial($issueTypeId, $type);
+        $this->guardInitial($workspaceId, $workflowId, $type);
         $this->guardRoles($workspaceId, $roleIds);
 
         $status = new Status(
             StatusId::generate(),
             $workspaceId,
             $workflowId,
-            $issueTypeId,
             $key,
             $name,
             $type,
@@ -82,13 +73,13 @@ final readonly class CreateStatus
         }
     }
 
-    private function guardInitial(IssueTypeId $issueTypeId, StatusType $type): void
+    private function guardInitial(WorkspaceId $workspaceId, WorkflowId $workflowId, StatusType $type): void
     {
-        $count = $this->statuses->countForIssueType($issueTypeId);
+        $count = $this->statuses->countForWorkflow($workspaceId, $workflowId);
         if ($count === 0 && $type !== StatusType::Initial) {
-            throw new ValidationException('type', 'The first status of an issue type must be initial.');
+            throw new ValidationException('type', 'The first status of a workflow must be initial.');
         }
-        if ($type === StatusType::Initial && $this->statuses->countByType($issueTypeId, StatusType::Initial) > 0) {
+        if ($type === StatusType::Initial && $this->statuses->countByType($workspaceId, $workflowId, StatusType::Initial) > 0) {
             throw ConflictException::initialStatus();
         }
     }

@@ -29,6 +29,7 @@ use App\Domain\Kanban\StatusIds;
 use App\Domain\Kanban\Workdir;
 use App\Domain\Kanban\WorkdirId;
 use App\Domain\Kanban\WorkdirKind;
+use App\Domain\Kanban\WorkflowId;
 use App\Domain\Tenancy\User;
 use App\Domain\Tenancy\WorkspaceId;
 use App\Domain\Tenancy\WorkspacePrefix;
@@ -71,8 +72,8 @@ final readonly class CreateIssue
             $this->guardParentDepth($workspaceId, $parentKey, $issueTypeId);
         }
         $status = $statusId === null
-            ? $this->initialStatus($workspaceId, $issueTypeId)
-            : $this->status($workspaceId, $issueTypeId, $statusId);
+            ? $this->initialStatus($workspaceId, $issueType->workflowId())
+            : $this->status($workspaceId, $issueType->workflowId(), $statusId);
         $values = $this->validateFields->execute(
             $this->fields->forIssueType($workspaceId, $issueTypeId),
             $fieldValues,
@@ -181,9 +182,9 @@ final readonly class CreateIssue
         );
     }
 
-    private function initialStatus(WorkspaceId $workspaceId, IssueTypeId $issueTypeId): Status
+    private function initialStatus(WorkspaceId $workspaceId, WorkflowId $workflowId): Status
     {
-        foreach ($this->statuses->forIssueType($workspaceId, $issueTypeId) as $status) {
+        foreach ($this->statuses->forWorkflow($workspaceId, $workflowId) as $status) {
             if ($status->isInitial()) {
                 return $status;
             }
@@ -192,11 +193,11 @@ final readonly class CreateIssue
         throw new ValidationException('statusId', 'Issue type has no initial status.');
     }
 
-    private function status(WorkspaceId $workspaceId, IssueTypeId $issueTypeId, StatusId $statusId): Status
+    private function status(WorkspaceId $workspaceId, WorkflowId $workflowId, StatusId $statusId): Status
     {
         $status = $this->statuses->find($workspaceId, $statusId) ?? throw NotFoundException::status();
-        if ($status->issueTypeId()->value() !== $issueTypeId->value()) {
-            throw new ValidationException('statusId', 'Status does not belong to the issue type.');
+        if ($status->workflowId()->value() !== $workflowId->value()) {
+            throw new ValidationException('statusId', 'Status does not belong to the issue type workflow.');
         }
 
         return $status;

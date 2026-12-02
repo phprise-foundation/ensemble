@@ -11,7 +11,6 @@ use App\Application\Kanban\ReadStatus;
 use App\Application\Kanban\UpdateStatus;
 use App\Application\Security\ReadCurrentUser;
 use App\Domain\Exception\ValidationException;
-use App\Domain\Kanban\IssueTypeId;
 use App\Domain\Kanban\Position;
 use App\Domain\Kanban\Slug;
 use App\Domain\Kanban\StatusId;
@@ -46,13 +45,8 @@ final readonly class StatusController
         WorkflowId $workflowId,
     ): ResponseInterface {
         $user = $this->currentUser->execute(BearerToken::fromRequest($request));
-        $query = $request->getQueryParams();
-        $issueTypeId = is_string($query['issueTypeId'] ?? null)
-            ? new IssueTypeId((string) ($query['issueTypeId'] ?? ''))
-            : null;
-
         return $this->responder->respond([
-            'statuses' => $this->presenter->presentMany($this->listStatuses->execute($user, $workspaceId, $workflowId, $issueTypeId)),
+            'statuses' => $this->presenter->presentMany($this->listStatuses->execute($user, $workspaceId, $workflowId)),
         ]);
     }
 
@@ -69,7 +63,6 @@ final readonly class StatusController
             $user,
             $workspaceId,
             $workflowId,
-            new IssueTypeId(JsonBody::string($body, 'issueTypeId') ?? ''),
             $key === null || $key === '' ? Slug::fromName($name) : new Slug($key),
             $name,
             StatusType::fromString(JsonBody::string($body, 'type') ?? ''),
