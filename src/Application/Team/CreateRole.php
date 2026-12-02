@@ -13,6 +13,8 @@ use App\Domain\Team\RoleId;
 use App\Domain\Team\TeamId;
 use App\Domain\Tenancy\User;
 use App\Domain\Tenancy\WorkspaceId;
+use App\Domain\Exception\LimitReachedException;
+use App\Domain\Tenancy\PlanLimits;
 
 final readonly class CreateRole
 {
@@ -40,6 +42,9 @@ final readonly class CreateRole
     ): Role {
         $this->guard->assertManager($actor, $workspaceId);
         $this->teams->find($workspaceId, $teamId) ?? throw NotFoundException::team();
+        if ($this->roles->countForTeam($teamId) >= PlanLimits::ROLES_PER_TEAM) {
+            throw LimitReachedException::for('roles per team', PlanLimits::ROLES_PER_TEAM);
+        }
 
         $role = new Role(
             RoleId::generate(),

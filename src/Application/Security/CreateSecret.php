@@ -14,6 +14,8 @@ use App\Domain\Security\WorkspaceSecret;
 use App\Domain\Security\WorkspaceSecretId;
 use App\Domain\Tenancy\User;
 use App\Domain\Tenancy\WorkspaceId;
+use App\Domain\Exception\LimitReachedException;
+use App\Domain\Tenancy\PlanLimits;
 
 final readonly class CreateSecret
 {
@@ -31,6 +33,9 @@ final readonly class CreateSecret
         string $value,
     ): WorkspaceSecret {
         $this->guard->assertManager($actor, $workspaceId);
+        if (count($this->secrets->all($workspaceId)) >= PlanLimits::SECRETS_PER_WORKSPACE) {
+            throw LimitReachedException::for('secrets per workspace', PlanLimits::SECRETS_PER_WORKSPACE);
+        }
         $secretName = new SecretName($name);
         if ($this->secrets->findByName($workspaceId, $secretName->value()) !== null) {
             throw ConflictException::duplicateName('secret');

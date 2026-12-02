@@ -17,6 +17,8 @@ use App\Domain\Kanban\Slug;
 use App\Domain\Kanban\WorkflowId;
 use App\Domain\Tenancy\User;
 use App\Domain\Tenancy\WorkspaceId;
+use App\Domain\Exception\LimitReachedException;
+use App\Domain\Tenancy\PlanLimits;
 
 final readonly class CreateIssueType
 {
@@ -38,6 +40,9 @@ final readonly class CreateIssueType
     ): IssueType {
         $this->guard->assertManager($actor, $workspaceId);
         $this->workflows->find($workspaceId, $workflowId) ?? throw NotFoundException::workflow();
+        if ($this->issueTypes->countForWorkflow($workflowId) >= PlanLimits::ISSUE_TYPES_PER_WORKFLOW) {
+            throw LimitReachedException::for('issue types per workflow', PlanLimits::ISSUE_TYPES_PER_WORKFLOW);
+        }
         if ($this->issueTypes->findByKey($workflowId, $key) !== null) {
             throw ConflictException::duplicateKey();
         }

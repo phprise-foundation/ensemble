@@ -1,0 +1,22 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domain\Tenancy;
+
+final class PlanLimits
+{
+    public const MEMBERS_PER_WORKSPACE = 5;
+    public const WORKSPACES_PER_USER = 5;
+    public const BOARDS_PER_WORKSPACE = 3;
+    public const WORKFLOWS_PER_WORKSPACE = 5;
+    public const ISSUE_TYPES_PER_WORKFLOW = 5;
+    public const STATUSES_PER_WORKFLOW = 10;
+    public const TRANSITIONS_PER_WORKFLOW = 20;
+    public const TEAMS_PER_WORKSPACE = 3;
+    public const AGENTS_PER_TEAM = 10;
+    public const ROLES_PER_TEAM = 10;
+    public const PROFILES_PER_TEAM = 10;
+    public const SOURCES_PER_WORKSPACE = 10;
+    public const SECRETS_PER_WORKSPACE = 100;
+}

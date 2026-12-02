@@ -13,6 +13,8 @@ use App\Domain\Tenancy\Membership;
 use App\Domain\Tenancy\MembershipRole;
 use App\Domain\Tenancy\User;
 use App\Domain\Tenancy\WorkspaceId;
+use App\Domain\Exception\LimitReachedException;
+use App\Domain\Tenancy\PlanLimits;
 
 final readonly class AddWorkspaceMember
 {
@@ -33,6 +35,9 @@ final readonly class AddWorkspaceMember
         $user = $this->users->findByLogin($login) ?? throw NotFoundException::user();
         $membership = $this->memberships->find($workspaceId, $user->id());
         if ($membership === null) {
+            if (count($this->memberships->forWorkspace($workspaceId)) >= PlanLimits::MEMBERS_PER_WORKSPACE) {
+                throw LimitReachedException::for('members per workspace', PlanLimits::MEMBERS_PER_WORKSPACE);
+            }
             $this->memberships->add(new Membership($workspaceId, $user->id(), $role));
 
             return new MemberSummary($user, $role);

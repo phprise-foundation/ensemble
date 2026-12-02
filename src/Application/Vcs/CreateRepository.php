@@ -15,6 +15,8 @@ use App\Domain\Tenancy\WorkspaceId;
 use App\Domain\Vcs\GitRepository;
 use App\Domain\Vcs\GitRepositoryId;
 use App\Domain\Vcs\Provider;
+use App\Domain\Exception\LimitReachedException;
+use App\Domain\Tenancy\PlanLimits;
 
 final readonly class CreateRepository
 {
@@ -35,6 +37,9 @@ final readonly class CreateRepository
         ?WorkspaceSecretId $secretId,
     ): GitRepository {
         $this->guard->assertManager($actor, $workspaceId);
+        if (count($this->repositories->all($workspaceId)) >= PlanLimits::SOURCES_PER_WORKSPACE) {
+            throw LimitReachedException::for('sources per workspace', PlanLimits::SOURCES_PER_WORKSPACE);
+        }
         $repository = new GitRepository(
             GitRepositoryId::generate(),
             $workspaceId,

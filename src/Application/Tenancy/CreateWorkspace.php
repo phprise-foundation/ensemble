@@ -14,6 +14,8 @@ use App\Domain\Tenancy\User;
 use App\Domain\Tenancy\Workspace;
 use App\Domain\Tenancy\WorkspaceId;
 use App\Domain\Tenancy\WorkspacePrefix;
+use App\Domain\Exception\LimitReachedException;
+use App\Domain\Tenancy\PlanLimits;
 
 final readonly class CreateWorkspace
 {
@@ -27,6 +29,14 @@ final readonly class CreateWorkspace
 
     public function execute(User $owner, string $name, WorkspacePrefix $prefix): Workspace
     {
+        $owned = array_filter(
+            $this->memberships->forUser($owner->id()),
+            static fn(Membership $membership): bool => $membership->isOwner(),
+        );
+        if (count($owned) >= PlanLimits::WORKSPACES_PER_USER) {
+            throw LimitReachedException::for('workspaces per user', PlanLimits::WORKSPACES_PER_USER);
+        }
+
         /** @var Workspace $workspace */
         $workspace = $this->unitOfWork->run(function () use ($owner, $name, $prefix): Workspace {
             $workspace = new Workspace(WorkspaceId::generate(), $name, $prefix, creditMicros: 1_000_000);

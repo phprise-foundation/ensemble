@@ -319,6 +319,7 @@ final readonly class TenancyBootstrap
                 $currentUser,
                 $guard,
                 new RegisterUser($users, $hasher),
+                new AddWorkspaceMember($guard, $users, $memberships),
                 $users,
                 $userPresenter,
                 $this->responder,
@@ -326,6 +327,7 @@ final readonly class TenancyBootstrap
             new WorkspaceController(
                 $currentUser,
                 $guard,
+                $users,
                 new ListWorkspaces($workspaces, $memberships),
                 new CreateWorkspace($workspaces, $memberships, $workspaceDefaults, $unitOfWork),
                 new ReadWorkspace($guard),
