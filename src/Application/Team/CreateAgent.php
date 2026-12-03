@@ -23,6 +23,8 @@ use App\Domain\Team\RoleIds;
 use App\Domain\Team\TeamId;
 use App\Domain\Tenancy\User;
 use App\Domain\Tenancy\WorkspaceId;
+use App\Domain\Exception\LimitReachedException;
+use App\Domain\Tenancy\PlanLimits;
 
 final readonly class CreateAgent
 {
@@ -59,6 +61,9 @@ final readonly class CreateAgent
     ): Agent {
         $this->guard->assertManager($actor, $workspaceId);
         $this->teams->find($workspaceId, $teamId) ?? throw NotFoundException::team();
+        if (count($this->agents->forTeam($workspaceId, $teamId)) >= PlanLimits::AGENTS_PER_TEAM) {
+            throw LimitReachedException::for('agents per team', PlanLimits::AGENTS_PER_TEAM);
+        }
         $this->guardRoles($workspaceId, $roleIds);
         $this->guardProfile($workspaceId, $profileId);
 

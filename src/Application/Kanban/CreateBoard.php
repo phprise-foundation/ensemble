@@ -17,6 +17,8 @@ use App\Domain\Kanban\StatusIds;
 use App\Domain\Kanban\WorkflowId;
 use App\Domain\Tenancy\User;
 use App\Domain\Tenancy\WorkspaceId;
+use App\Domain\Exception\LimitReachedException;
+use App\Domain\Tenancy\PlanLimits;
 
 final readonly class CreateBoard
 {
@@ -40,6 +42,9 @@ final readonly class CreateBoard
     ): Board {
         $this->guard->assertManager($actor, $workspaceId);
         $this->workflows->find($workspaceId, $workflowId) ?? throw NotFoundException::workflow();
+        if (count($this->boards->forWorkspace($workspaceId)) >= PlanLimits::BOARDS_PER_WORKSPACE) {
+            throw LimitReachedException::for('boards per workspace', PlanLimits::BOARDS_PER_WORKSPACE);
+        }
         if ($this->boards->findByKey($workspaceId, $key) !== null) {
             throw ConflictException::duplicateKey();
         }

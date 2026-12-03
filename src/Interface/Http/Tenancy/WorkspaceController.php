@@ -13,6 +13,8 @@ use App\Application\Tenancy\ReadWorkspace;
 use App\Application\Tenancy\RemoveWorkspaceMember;
 use App\Application\Tenancy\UpdateWorkspace;
 use App\Application\Tenancy\WorkspaceGuard;
+use App\Domain\Contract\Tenancy\UserRepository;
+use App\Domain\Exception\AccessDeniedException;
 use App\Domain\Tenancy\Login;
 use App\Domain\Tenancy\MembershipRole;
 use App\Domain\Tenancy\UserId;
@@ -28,6 +30,7 @@ final readonly class WorkspaceController
     public function __construct(
         private ReadCurrentUser $currentUser,
         private WorkspaceGuard $guard,
+        private UserRepository $users,
         private ListWorkspaces $listWorkspaces,
         private CreateWorkspace $createWorkspace,
         private ReadWorkspace $readWorkspace,
@@ -54,8 +57,16 @@ final readonly class WorkspaceController
         $body = JsonBody::from($request);
         $name = JsonBody::string($body, 'name') ?? '';
         $prefix = JsonBody::string($body, 'prefix');
+        $ownerLogin = JsonBody::string($body, 'owner');
+        $owner = $user;
+        if ($ownerLogin !== null && $ownerLogin !== '') {
+            if (!$user->isAdmin()) {
+                throw AccessDeniedException::adminOnly();
+            }
+            $owner = $this->users->findByLogin(new Login($ownerLogin)) ?? throw \App\Domain\Exception\NotFoundException::user();
+        }
         $workspace = $this->createWorkspace->execute(
-            $user,
+            $owner,
             $name,
             $prefix === null || $prefix === '' ? WorkspacePrefix::fromName($name) : new WorkspacePrefix($prefix),
         );

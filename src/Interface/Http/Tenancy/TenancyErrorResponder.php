@@ -7,6 +7,7 @@ namespace App\Interface\Http\Tenancy;
 use App\Domain\Exception\AccessDeniedException;
 use App\Domain\Exception\AuthenticationFailedException;
 use App\Domain\Exception\ConflictException;
+use App\Domain\Exception\LimitReachedException;
 use App\Domain\Exception\NotFoundException;
 use App\Domain\Exception\ValidationException;
 use App\Interface\Http\JsonResponder;
@@ -28,6 +29,10 @@ final readonly class TenancyErrorResponder
             $error instanceof AccessDeniedException => $this->responder->error($error->getMessage(), 403),
             $error instanceof NotFoundException => $this->responder->error($error->getMessage(), 404),
             $error instanceof ConflictException => $this->responder->error($error->getMessage(), 409),
+            $error instanceof LimitReachedException => $this->responder->respond(
+                ['error' => $error->getMessage(), 'limit' => $error->limit()],
+                409,
+            ),
             $error instanceof InvalidArgumentException => $this->responder->error($error->getMessage(), 422),
             default => $this->internal($error),
         };

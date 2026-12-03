@@ -14,6 +14,8 @@ use App\Domain\Team\ProfileId;
 use App\Domain\Team\TeamId;
 use App\Domain\Tenancy\User;
 use App\Domain\Tenancy\WorkspaceId;
+use App\Domain\Exception\LimitReachedException;
+use App\Domain\Tenancy\PlanLimits;
 
 final readonly class CreateProfile
 {
@@ -39,6 +41,9 @@ final readonly class CreateProfile
     ): Profile {
         $this->guard->assertManager($actor, $workspaceId);
         $this->teams->find($workspaceId, $teamId) ?? throw NotFoundException::team();
+        if ($this->profiles->countForTeam($teamId) >= PlanLimits::PROFILES_PER_TEAM) {
+            throw LimitReachedException::for('profiles per team', PlanLimits::PROFILES_PER_TEAM);
+        }
 
         $profile = new Profile(
             ProfileId::generate(),

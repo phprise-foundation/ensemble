@@ -1,5 +1,19 @@
 # STATE
 
+## Limites do plano free (2026-12-02)
+
+**Branch `feat/plan-limits` (ainda não mesclada).**
+
+- `PlanLimits` centraliza as cotas desta fase: 5 membros/workspace, 5
+  workspaces/usuário, 3 boards, 5 workflows, 5 issue types e 10 statuses por
+  workflow, 20 transições/workflow, 3 times, 10 agents/roles/profiles por time,
+  10 sources e 100 secrets por workspace.
+- Toda violação responde **409** com `{ error, limit }`.
+- `POST /workspaces` aceita `owner` (login) quando o ator é admin; sem `owner`
+  o criador vira owner. `POST /users` aceita `workspaces: [{ id, role }]` para
+  vincular o usuário já na criação.
+- Bar: **235 PHPUnit / 1731 assertions**, Psalm nível 1.
+
 ## Statuses pertencem ao workflow (2026-12-02)
 
 **Branch `fix/status-workflow-ownership` (ainda não mesclada).**

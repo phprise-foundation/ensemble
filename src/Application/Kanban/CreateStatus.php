@@ -20,6 +20,8 @@ use App\Domain\Kanban\WorkflowId;
 use App\Domain\Team\RoleIds;
 use App\Domain\Tenancy\User;
 use App\Domain\Tenancy\WorkspaceId;
+use App\Domain\Exception\LimitReachedException;
+use App\Domain\Tenancy\PlanLimits;
 
 final readonly class CreateStatus
 {
@@ -44,6 +46,9 @@ final readonly class CreateStatus
     ): Status {
         $this->guard->assertManager($actor, $workspaceId);
         $this->workflows->find($workspaceId, $workflowId) ?? throw NotFoundException::workflow();
+        if ($this->statuses->countForWorkflow($workspaceId, $workflowId) >= PlanLimits::STATUSES_PER_WORKFLOW) {
+            throw LimitReachedException::for('statuses per workflow', PlanLimits::STATUSES_PER_WORKFLOW);
+        }
         if ($this->statuses->findByKey($workspaceId, $workflowId, $key) !== null) {
             throw ConflictException::duplicateKey();
         }
