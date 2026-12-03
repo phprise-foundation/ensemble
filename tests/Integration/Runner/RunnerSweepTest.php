@@ -985,6 +985,7 @@ final class RunnerSweepTest extends TestCase
         $issue = $this->issues->find($this->workspaceId, $this->issue->key()) ?? self::fail('issue vanished');
         self::assertTrue($issue->blocked());
         self::assertSame([], $this->vcs->published);
+        self::assertCount(3, $this->vcs->preserved);
     }
 
     private function moveIssueTo(StatusId $statusId): void
@@ -1075,7 +1076,12 @@ final class RecordedVcs implements WorkdirVcs
     /** @var list<string> */
     public array $discarded = [];
 
+    /** @var list<string> */
+    public array $preserved = [];
+
     public ?string $prepareFailure = null;
+
+    public ?string $preserveFailure = null;
 
     public ?string $publishFailure = null;
 
@@ -1105,6 +1111,17 @@ final class RecordedVcs implements WorkdirVcs
         $this->messages[] = $message;
 
         return Outcome::succeeded('pushed ' . $workdir->branch()->value());
+    }
+
+    #[Override]
+    public function preserve(Workdir $workdir, string $path): Outcome
+    {
+        if ($this->preserveFailure !== null) {
+            return Outcome::failed($this->preserveFailure);
+        }
+        $this->preserved[] = $path;
+
+        return Outcome::succeeded('wip pushed ' . $workdir->branch()->value());
     }
 
     #[Override]

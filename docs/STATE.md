@@ -1,5 +1,17 @@
 # STATE
 
+## Garantia de push ao fim de todo run (2026-12-03)
+
+**Branch `fix/preserve-work-on-failure` (ainda não mesclada).**
+
+- `WorkdirVcs::preserve` faz commit WIP + push da branch sempre que um run de
+  implementação termina sem publicar (agente falhou, bloqueou ou o push falhou).
+- `ExecuteSweep` só considera o run bem-sucedido se a publicação **ou** a
+  preservação funcionar; falha ao preservar marca a run como falha.
+- Base para o sweeper de inatividade: nada pode ser apagado sem antes garantir
+  que a branch está no remote.
+- Bar: **235 PHPUnit / 1732 assertions**, Psalm nível 1.
+
 ## Limites do plano free (2026-12-02)
 
 **Branch `feat/plan-limits` (ainda não mesclada).**

@@ -19,6 +19,7 @@ use App\Domain\Kanban\Status;
 use App\Domain\Kanban\StatusId;
 use App\Domain\Kanban\StatusType;
 use App\Domain\Kanban\Workdir;
+use App\Domain\Kanban\WorkdirKind;
 use App\Domain\Kanban\WorkdirState;
 use App\Domain\Runner\AgentExecutor;
 use App\Domain\Runner\AgentOutcome;
@@ -448,6 +449,7 @@ final readonly class ExecuteSweep
         @unlink($commentPath);
         @unlink($descriptionPath);
         $failure = null;
+        $workPublished = false;
         if ($outcome->ok) {
             if ($capabilities->implement()) {
                 $blocked = $this->outcomes->execute($outcomePath);
@@ -463,6 +465,7 @@ final readonly class ExecuteSweep
                     if (! $published->ok) {
                         $outcome = Outcome::failed('the branch was not published: ' . $published->message);
                     } else {
+                        $workPublished = true;
                         $delivery = $this->pullRequests->open($workdir, $issue, $commit);
                         if ($delivery->isFailed()) {
                             $outcome = Outcome::failed($delivery->message());
@@ -492,6 +495,22 @@ final readonly class ExecuteSweep
                 $discardFailure = $this->discardFailure($workdir, $workdirPath);
                 if ($discardFailure !== null) {
                     $outcome = Outcome::failed($discardFailure);
+                }
+            }
+        }
+
+        if ($capabilities->implement()
+            && ! $workPublished
+            && $workdir->kind() === WorkdirKind::Repository
+            && $workdir->state() !== WorkdirState::Conflict
+        ) {
+            $preserved = $this->vcs->preserve($workdir, $workdirPath);
+            if (! $preserved->ok) {
+                $reason = 'the work was not preserved: ' . $preserved->message;
+                if ($outcome->ok) {
+                    $outcome = Outcome::failed($reason);
+                } elseif ($failure !== null) {
+                    $failure = [$failure[0], $failure[1] . ' | ' . $reason];
                 }
             }
         }

@@ -64,6 +64,23 @@ final readonly class GitWorkdirVcs implements WorkdirVcs
     }
 
     #[Override]
+    public function preserve(Workdir $workdir, string $path): Outcome
+    {
+        $repository = $this->bound($workdir);
+        if ($repository === null) {
+            return Outcome::failed(self::unready($workdir));
+        }
+
+        return $this->git->commitAndPush(
+            $path,
+            $this->branchOr($workdir),
+            $this->token($repository->workspaceId(), $repository->secretId()),
+            $repository->provider(),
+            CommitMessage::system('wip: preserve work on ' . $this->branchOr($workdir)),
+        );
+    }
+
+    #[Override]
     public function discard(Workdir $workdir, string $path): Outcome
     {
         return $this->git->discard($path);
