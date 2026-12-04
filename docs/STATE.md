@@ -1,5 +1,22 @@
 # STATE
 
+## Decomposição e entrega ponta a ponta (2026-12-05)
+
+**Branch `feat/pipeline-decomposition` (ainda não mesclada).**
+
+- Status ganharam `decomposes` e `archives_on_entry` (domínio, tabela, API, UI
+  em Statuses). `decomposes` só em status não-final; `archives_on_entry` só em
+  final.
+- `ens issue create --type ... --summary ... --description ...` enfileira filhos;
+  `CreateChildIssue` valida `level = pai + 1` e cria no status inicial do
+  workflow do filho. O runner exige ao menos um filho quando o status decompõe.
+- Defaults: Epic `approved` (PO) decompõe em Stories; Story `evaluating`
+  (Technical Architect) decompõe em Feats; `ready` virou `delivering`
+  (transitional) e `delivered` (final, `archives_on_entry`).
+- `delivered` só é alcançado quando todos os descendentes estão finais; ao
+  entrar, arquiva a árvore inteira (Epic + Stories + Feats).
+- Bar: **243 PHPUnit / 1783 assertions**, 275 frontend, Psalm 1.
+
 ## Atualizações não disruptivas e transições (2026-12-05)
 
 **Branch `fix/non-disruptive-refresh` (ainda não mesclada).**

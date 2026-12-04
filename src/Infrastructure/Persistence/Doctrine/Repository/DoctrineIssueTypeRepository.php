@@ -111,6 +111,24 @@ final readonly class DoctrineIssueTypeRepository implements IssueTypeRepository
     }
 
     #[Override]
+    public function forWorkspace(WorkspaceId $workspaceId): array
+    {
+        /** @var list<IssueTypeRecord> $records */
+        $records = $this->entityManager
+            ->createQueryBuilder()
+            ->select('t')
+            ->from(IssueTypeRecord::class, 't')
+            ->where('t.workspaceId = :workspaceId')
+            ->setParameter('workspaceId', $workspaceId->value())
+            ->orderBy('t.level', 'ASC')
+            ->addOrderBy('t.position', 'ASC')
+            ->getQuery()
+            ->getResult();
+
+        return array_map(fn(IssueTypeRecord $record): IssueType => $this->mapper->toDomain($record), $records);
+    }
+
+    #[Override]
     public function countForWorkflow(WorkflowId $workflowId): int
     {
         $count = $this->entityManager

@@ -7,6 +7,7 @@ namespace App\Application\Runner;
 use App\Domain\Contract\Kanban\IssueEventRepository;
 use App\Domain\Contract\Kanban\IssueRepository;
 use App\Domain\Contract\Kanban\StatusRepository;
+use App\Application\Kanban\ArchiveDeliveredTree;
 use App\Domain\Contract\Kanban\TransitionRepository;
 use App\Domain\Exception\NotFoundException;
 use App\Domain\Kanban\Issue;
@@ -29,6 +30,7 @@ final readonly class AdvanceIssue
         private StatusRepository $statuses,
         private TransitionRepository $transitions,
         private IssueEventRepository $events,
+        private ?ArchiveDeliveredTree $delivery = null,
     ) {
     }
 
@@ -114,6 +116,9 @@ final readonly class AdvanceIssue
 
         $target = $this->choose($targets, $outcome);
         if ($this->hasUndoneSubtasks($issue)) {
+            return null;
+        }
+        if ($target->archivesOnEntry() && $this->delivery !== null && ! $this->delivery->canDeliver($issue)) {
             return null;
         }
 
@@ -219,5 +224,8 @@ final readonly class AdvanceIssue
             null,
             $at,
         ));
+        if ($target->archivesOnEntry() && $this->delivery !== null) {
+            $this->delivery->archive($issue, $at);
+        }
     }
 }

@@ -1452,13 +1452,21 @@ workflows:
         type: transitional
         roles:
           - product-owner
-        description: 'The solution proposal was approved.'
+        decomposes: true
+        description: 'The solution proposal was approved; the PO decomposes it into stories.'
       -
-        key: ready
-        name: Ready
+        key: delivering
+        name: Delivering
+        type: transitional
+        roles: {}
+        description: 'Scope defined; waiting for the stories to be delivered.'
+      -
+        key: delivered
+        name: Delivered
         type: final
         roles: {}
-        description: 'Ready for downstream.'
+        archives_on_entry: true
+        description: 'Value delivered; archived automatically.'
       -
         key: canceled
         name: Canceled
@@ -1503,7 +1511,12 @@ workflows:
       -
         name: finish
         from: approved
-        to: ready
+        to: delivering
+        actor: system
+      -
+        name: deliver
+        from: delivering
+        to: delivered
         actor: system
   -
     key: story-workflow
@@ -1531,6 +1544,7 @@ workflows:
         type: transitional
         roles:
           - technical-architect
+        decomposes: true
         description: 'Define stacks and tools and break the story into atomic subtasks.'
       -
         key: developing
@@ -1743,7 +1757,7 @@ boards:
       -
         name: Replenishment
         statuses:
-          - ready
+          - delivering
     backlog_statuses:
       - conceptualizing
       - canceled

@@ -6,6 +6,8 @@ namespace App\Application\Runner;
 
 use App\Domain\Contract\Kanban\IssueRepository;
 use App\Domain\Contract\Kanban\StatusRepository;
+use App\Application\Kanban\CreateChildIssue;
+use App\Domain\Contract\Kanban\IssueTypeRepository;
 use App\Domain\Contract\Kanban\StorageUsage;
 use App\Domain\Contract\Kanban\WorkdirRepository;
 use App\Domain\Contract\Runner\RunRepository;
@@ -74,6 +76,8 @@ final readonly class ExecuteSweep
         private RunUsageRepository $usageLedger,
         private ResolveProfile $profiles,
         private TextStyler $styler,
+        private ?IssueTypeRepository $issueTypes = null,
+        private ?CreateChildIssue $childIssues = null,
     ) {
     }
 
@@ -398,6 +402,73 @@ final readonly class ExecuteSweep
         return 'workdir preparation failed: ' . $prepared->message;
     }
 
+    /** @return list<string> */
+    private function childTypeKeys(WorkspaceId $workspaceId, Issue $issue): array
+    {
+        if ($this->issueTypes === null) {
+            return [];
+        }
+        $type = $this->issueTypes->find($workspaceId, $issue->issueTypeId());
+        if ($type === null) {
+            return [];
+        }
+        $level = $type->level()->value() + 1;
+        $keys = [];
+        foreach ($this->issueTypes->forWorkspace($workspaceId) as $candidate) {
+            if ($candidate->level()->value() === $level) {
+                $keys[] = $candidate->key()->value();
+            }
+        }
+
+        return $keys;
+    }
+
+    private function createChildren(Issue $issue, Agent $agent, string $path): int
+    {
+        if (! is_file($path) || $this->childIssues === null) {
+            return 0;
+        }
+        $lines = file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+        if ($lines === false) {
+            return 0;
+        }
+        $created = 0;
+        foreach ($lines as $line) {
+            /** @var mixed $entry */
+            $entry = json_decode($line, true);
+            if (! is_array($entry) || ! isset($entry['type'], $entry['summary']) || ! is_string($entry['type']) || ! is_string($entry['summary'])) {
+                throw new \InvalidArgumentException('invalid child issue entry');
+            }
+            /** @var array<string, mixed> $fields */
+            $fields = isset($entry['fields']) && is_array($entry['fields']) ? $entry['fields'] : [];
+            $assignee = isset($entry['assignee']) && is_string($entry['assignee']) && $entry['assignee'] !== '' ? $entry['assignee'] : null;
+            $this->childIssues->execute(
+                $issue,
+                $entry['type'],
+                $entry['summary'],
+                isset($entry['description']) && is_string($entry['description']) ? $entry['description'] : '',
+                $assignee,
+                $fields,
+                $agent->name(),
+            );
+            $created++;
+        }
+
+        return $created;
+    }
+
+    private function childrenPath(Run $run): string
+    {
+        $directory = sys_get_temp_dir() . '/ensemble-children';
+        if (! is_dir($directory)) {
+            @mkdir($directory, 0775, true);
+        }
+        $path = $directory . '/' . $run->id()->value() . '.jsonl';
+        @unlink($path);
+
+        return $path;
+    }
+
     private function workdirFor(Issue $issue): ?Workdir
     {
         return $issue->workdirId() === null
@@ -419,7 +490,8 @@ final readonly class ExecuteSweep
     ): void {
         $workdir = $this->workdirFor($issue) ?? throw new RuntimeException('The bound workdir vanished.');
         $role = $this->promptRole($agent, $roles);
-        $prompt = $this->prompts->compose($workspaceId, $agent, $issue, $status, $role, $capabilities);
+        $childTypes = $this->childTypeKeys($workspaceId, $issue);
+        $prompt = $this->prompts->compose($workspaceId, $agent, $issue, $status, $role, $capabilities, $childTypes);
         $profile = $this->profiles->execute($workspaceId, $agent->profileId());
         $profilePath = $this->profileFile($agent, $profile);
         $run = $requested ?? new Run(
@@ -433,6 +505,7 @@ final readonly class ExecuteSweep
         $outcomePath = $this->outcomePath($run);
         $commentPath = $this->commentPath($run);
         $descriptionPath = $this->descriptionPath($run);
+        $childrenPath = $this->childrenPath($run);
         $run->start($prompt, $now, self::LEASE_SECONDS);
         if ($requested === null) {
             $this->runs->add($run);
@@ -449,6 +522,8 @@ final readonly class ExecuteSweep
             $descriptionPath,
             $this->remainingBudget($agent, $now),
             $profilePath,
+            $childrenPath,
+            $childTypes,
         );
         $outcome = $this->executor->execute($agent, $workdirPath, $prompt, $context);
         $this->recordUsage($run, $agent, $outcome);

@@ -16,6 +16,8 @@ const schema = {
     { key: 'name', label: 'Name' },
     { key: 'type', label: 'Type' },
     { key: 'color', label: 'Color', type: 'color' },
+    { key: 'decomposes', label: 'Decomposes', format: (row) => (row.decomposes ? 'yes' : 'no') },
+    { key: 'archivesOnEntry', label: 'Archives', format: (row) => (row.archivesOnEntry ? 'yes' : 'no') },
     {
       key: 'roleIds',
       label: 'Roles',
@@ -36,13 +38,25 @@ const schema = {
     },
     { key: 'color', label: 'Color', type: 'color' },
     {
+      key: 'decomposes',
+      label: 'Decomposes into children',
+      type: 'checkbox',
+      hint: 'The agent at this stage must create child issues of the next level',
+    },
+    {
+      key: 'archivesOnEntry',
+      label: 'Archive on entry',
+      type: 'checkbox',
+      hint: 'Final status only: archives the issue and its tree when it enters',
+    },
+    {
       key: 'roleIds',
       label: 'Roles that can pull from this status',
       type: 'multiselect',
       options: () => boardStore.state.roles.map((role) => ({ value: role.id, label: role.name })),
     },
   ],
-  defaults: () => ({ name: '', type: 'transitional', color: '#4c9aff', roleIds: [] }),
+  defaults: () => ({ name: '', type: 'transitional', color: '#4c9aff', roleIds: [], decomposes: false, archivesOnEntry: false }),
 }
 </script>
 
