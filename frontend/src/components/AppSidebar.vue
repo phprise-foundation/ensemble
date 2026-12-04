@@ -248,7 +248,7 @@ function addSource() {
       { key: 'provider', label: 'Provider', type: 'select', options: PROVIDERS },
       { key: 'url', label: 'HTTPS URL', hint: 'https://github.com/owner/repository' },
       { key: 'baseBranch', label: 'Base branch', hint: 'defaults to main' },
-      { key: 'secretId', label: 'Credential (optional)', type: 'select', options: secretOptions },
+      { key: 'secretId', label: 'Credential (optional)', type: 'select', options: secretOptions, hint: 'Create the token in Secrets → Integrations' },
     ],
   )
 }
@@ -562,6 +562,10 @@ async function removeEntity(kind, id, label) {
             <RouterLink class="nav-entry secrets-entry" to="/secrets" title="Secrets">
               <AppIcon name="roles" size="14" />
               <span class="label">Secrets</span>
+            </RouterLink>
+            <RouterLink class="nav-entry" to="/integrations" title="Integrations">
+              <AppIcon name="layers" size="14" />
+              <span class="label">Integrations</span>
             </RouterLink>
           </div>
         </div>

@@ -6,6 +6,7 @@ namespace App\Application\Runner;
 
 use App\Domain\Contract\Kanban\IssueRepository;
 use App\Domain\Contract\Kanban\StatusRepository;
+use App\Domain\Contract\Kanban\StorageUsage;
 use App\Domain\Contract\Kanban\WorkdirRepository;
 use App\Domain\Contract\Runner\RunRepository;
 use App\Domain\Contract\Runner\RunUsageRepository;
@@ -40,6 +41,7 @@ use App\Domain\Team\Profile;
 use App\Domain\Team\AgentId;
 use App\Domain\Team\Role;
 use App\Domain\Team\RoleCapabilities;
+use App\Domain\Tenancy\PlanLimits;
 use App\Domain\Tenancy\WorkspaceId;
 use App\Domain\Vcs\PullRequests;
 use DateTimeImmutable;
@@ -60,6 +62,7 @@ final readonly class ExecuteSweep
         private WorkdirVcs $vcs,
         private RunRepository $runs,
         private WorkdirPaths $paths,
+        private StorageUsage $storage,
         private AgentExecutor $executor,
         private PromptComposer $prompts,
         private AdvanceIssue $advance,
@@ -246,6 +249,11 @@ final readonly class ExecuteSweep
 
             return;
         }
+        if ($this->storage->usedBytes($run->workspaceId()) >= PlanLimits::STORAGE_BYTES_PER_WORKSPACE) {
+            $this->finishRequested($run, 'workspace storage quota exceeded', $now);
+
+            return;
+        }
 
         $reason = $this->prepare($workdir);
         if ($reason !== null) {
@@ -310,6 +318,11 @@ final readonly class ExecuteSweep
         $workdir = $this->workdirFor($issue);
         if ($workdir === null) {
             $this->skip($workspaceId, $agent, $issue, 'the issue has no workdir', $latest, $now);
+
+            return;
+        }
+        if ($this->storage->usedBytes($workspaceId) >= PlanLimits::STORAGE_BYTES_PER_WORKSPACE) {
+            $this->skip($workspaceId, $agent, $issue, 'workspace storage quota exceeded', $latest, $now);
 
             return;
         }

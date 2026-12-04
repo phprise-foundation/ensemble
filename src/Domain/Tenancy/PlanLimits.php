@@ -19,4 +19,5 @@ final class PlanLimits
     public const PROFILES_PER_TEAM = 10;
     public const SOURCES_PER_WORKSPACE = 10;
     public const SECRETS_PER_WORKSPACE = 100;
+    public const STORAGE_BYTES_PER_WORKSPACE = 2147483648;
 }
