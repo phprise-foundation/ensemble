@@ -81,10 +81,19 @@ final class TransitionRecord
     public function createdAt(): DateTimeImmutable { return $this->createdAt; }
     public function updatedAt(): DateTimeImmutable { return $this->updatedAt; }
 
-    public function sync(string $actor, ?string $outcome, DateTimeImmutable $updatedAt): void
-    {
+    public function sync(
+        string $fromStatusId,
+        string $toStatusId,
+        string $actor,
+        ?string $outcome,
+        ?string $name,
+        DateTimeImmutable $updatedAt,
+    ): void {
+        $this->fromStatusId = $fromStatusId;
+        $this->toStatusId = $toStatusId;
         $this->actor = $actor;
         $this->outcome = $outcome;
+        $this->name = $name;
         $this->updatedAt = $updatedAt;
     }
 }
