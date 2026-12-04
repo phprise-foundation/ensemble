@@ -1405,6 +1405,11 @@ final class WorkdirPathsForTest implements WorkdirPaths
     }
 
     #[Override]
+    public function removeWorkspace(WorkspaceId $workspaceId): void
+    {
+    }
+
+    #[Override]
     public function remove(WorkspaceId $workspaceId, WorkdirId $workdirId): void
     {
         $path = $this->path($workspaceId, $workdirId);

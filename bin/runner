@@ -117,7 +117,7 @@ $createIssue = new CreateIssue(
     new ValidateFieldValues(),
     $guard,
 );
-$createChildIssue = new CreateChildIssue($issueTypes, $workspaces, $createIssue);
+$createChildIssue = new CreateChildIssue($issueTypes, $workspaces, $fields, $createIssue);
 
 (new ExecuteSweep(
     $workspaces,

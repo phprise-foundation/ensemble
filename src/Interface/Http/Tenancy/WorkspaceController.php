@@ -7,6 +7,7 @@ namespace App\Interface\Http\Tenancy;
 use App\Application\Security\ReadCurrentUser;
 use App\Application\Tenancy\AddWorkspaceMember;
 use App\Application\Tenancy\CreateWorkspace;
+use App\Application\Tenancy\DeleteWorkspace;
 use App\Application\Tenancy\ListWorkspaceMembers;
 use App\Application\Tenancy\ListWorkspaces;
 use App\Application\Tenancy\ReadWorkspace;
@@ -31,6 +32,7 @@ final readonly class WorkspaceController
         private ReadCurrentUser $currentUser,
         private WorkspaceGuard $guard,
         private UserRepository $users,
+        private DeleteWorkspace $deleteWorkspace,
         private ListWorkspaces $listWorkspaces,
         private CreateWorkspace $createWorkspace,
         private ReadWorkspace $readWorkspace,
@@ -99,6 +101,14 @@ final readonly class WorkspaceController
         return $this->responder->respond([
             'workspace' => $this->workspaces->present($workspace, $this->guard->roleOf($user, $workspaceId)),
         ]);
+    }
+
+    public function delete(ServerRequestInterface $request, WorkspaceId $workspaceId): ResponseInterface
+    {
+        $user = $this->currentUser->execute(BearerToken::fromRequest($request));
+        $this->deleteWorkspace->execute($user, $workspaceId);
+
+        return $this->responder->respond(['deleted' => true]);
     }
 
     public function members(ServerRequestInterface $request, WorkspaceId $workspaceId): ResponseInterface
