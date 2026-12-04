@@ -656,6 +656,11 @@ async function submitComment() {
       <span class="muted small">{{ role || 'No role' }}</span>
     </div>
 
+    <p v-if="transitions.length < 3" class="status-readonly">
+      <span class="muted small">Status</span>
+      <strong>{{ status?.name || '—' }}</strong>
+    </p>
+
     <div v-if="transitions.length > 0 && transitions.length < 3" class="status-actions">
       <button
         v-for="transition in transitions"
@@ -674,10 +679,6 @@ async function submitComment() {
         <option v-for="option in targets" :key="option.id" :value="option.id">{{ option.name }}</option>
       </select>
     </label>
-    <p v-else class="status-readonly">
-      <span class="muted small">Status</span>
-      <strong>{{ status?.name || '—' }}</strong>
-    </p>
 
     <div class="panel-archive">
       <button class="button ghost" :disabled="archiving" @click="toggleArchive">
