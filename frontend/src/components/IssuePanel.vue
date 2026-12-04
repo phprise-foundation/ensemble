@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { boardStore } from '../store/board.js'
 import AppIcon from './AppIcon.vue'
 import Avatar from './Avatar.vue'
@@ -32,6 +32,9 @@ const mentionUsed = ref(false)
 const activeTab = ref('comments')
 const commentsTab = ref(null)
 const historyTab = ref(null)
+const commentsBody = ref(null)
+const pendingComments = ref([])
+let commentsTimer = null
 
 const TABS = [
   { id: 'comments', ref: commentsTab },
@@ -350,6 +353,49 @@ function onTabKeydown(event) {
   }
 }
 
+async function pollComments() {
+  if (!issue.value || comment.value.trim() !== '' || activeTab.value !== 'comments') {
+    return
+  }
+  try {
+    const added = await boardStore.fetchNewComments(issue.value.id)
+    if (added.length === 0) {
+      return
+    }
+    const body = commentsBody.value
+    if (!body || body.scrollTop <= 8) {
+      boardStore.addComments(issue.value.id, added)
+      await nextTick()
+      if (body) body.scrollTop = 0
+      return
+    }
+    pendingComments.value = [...added, ...pendingComments.value]
+  } catch {
+    // keep the last comments on transient failures
+  }
+}
+
+function showPendingComments() {
+  if (!issue.value || pendingComments.value.length === 0) {
+    return
+  }
+  boardStore.addComments(issue.value.id, pendingComments.value)
+  pendingComments.value = []
+  void nextTick(() => {
+    if (commentsBody.value) commentsBody.value.scrollTop = 0
+  })
+}
+
+watch(() => issue.value?.id, () => {
+  pendingComments.value = []
+})
+
+onMounted(() => {
+  commentsTimer = setInterval(pollComments, 5000)
+})
+
+onUnmounted(() => clearInterval(commentsTimer))
+
 async function applyTransition(transition) {
   const statusId = transition.toStatusId ?? transition.to
   await boardStore.moveIssue(issue.value.id, { statusId, columnId: boardStore.columnOf(statusId) })
@@ -610,7 +656,7 @@ async function submitComment() {
       <span class="muted small">{{ role || 'No role' }}</span>
     </div>
 
-    <div v-if="transitions.length" class="status-actions">
+    <div v-if="transitions.length > 0 && transitions.length < 3" class="status-actions">
       <button
         v-for="transition in transitions"
         :key="transition.id"
@@ -622,12 +668,16 @@ async function submitComment() {
       </button>
     </div>
 
-    <label class="field">
+    <label v-else-if="transitions.length >= 3" class="field">
       <span>Status</span>
       <select :value="issue.statusId" @change="changeStatus">
         <option v-for="option in targets" :key="option.id" :value="option.id">{{ option.name }}</option>
       </select>
     </label>
+    <p v-else class="status-readonly">
+      <span class="muted small">Status</span>
+      <strong>{{ status?.name || '—' }}</strong>
+    </p>
 
     <div class="panel-archive">
       <button class="button ghost" :disabled="archiving" @click="toggleArchive">
@@ -832,7 +882,15 @@ async function submitComment() {
         aria-labelledby="issue-tab-comments"
         v-show="activeTab === 'comments'"
       >
-        <div class="comments-body">
+        <div ref="commentsBody" class="comments-body">
+          <button
+            v-if="pendingComments.length"
+            class="button ghost new-comments"
+            type="button"
+            @click="showPendingComments"
+          >
+            {{ pendingComments.length }} new comment{{ pendingComments.length > 1 ? 's' : '' }}
+          </button>
           <div class="comment" v-for="row in commentRows" :key="row.id">
             <div class="comment-header">
               <Avatar

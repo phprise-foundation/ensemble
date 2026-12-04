@@ -2958,3 +2958,15 @@ textarea[aria-invalid='true'] {
 .empty-workspace h2 {
   margin: 0 0 8px;
 }
+
+
+.status-readonly {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.new-comments {
+  margin-bottom: 10px;
+}
