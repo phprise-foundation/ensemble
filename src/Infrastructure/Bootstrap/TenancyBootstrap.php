@@ -388,7 +388,7 @@ final readonly class TenancyBootstrap
                 new ListTransitions($workflows, $transitions, $guard),
                 new CreateTransition($workflows, $statuses, $transitions, $guard),
                 new ReadTransition($transitions, $guard),
-                new UpdateTransition($transitions, $guard),
+                new UpdateTransition($transitions, $statuses, $guard),
                 new DeleteTransition($transitions, $guard),
                 $transitionPresenter,
                 $this->responder,

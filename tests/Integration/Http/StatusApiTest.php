@@ -110,6 +110,39 @@ final class StatusApiTest extends TestCase
         self::assertEqualsCanonicalizing([$initial, $refined], array_column($data['statuses'], 'id'));
     }
 
+    public function testUpdatesTransitionNameFromAndTo(): void
+    {
+        $task = $this->createIssueType('Task', 'task');
+        $initial = $this->createStatus($task, 'Inbox', 'initial');
+        $middle = $this->createStatus($task, 'Middle', 'transitional');
+        $final = $this->createStatus($task, 'Done', 'final');
+        $transition = $this->createTransition($initial, $middle, 'both', null);
+
+        $data = $this->app->json($this->app->handle($this->app->request(
+            'PATCH',
+            '/api/workspaces/' . $this->workspaceId . '/transitions/' . $transition,
+            [
+                'name' => 'advance',
+                'fromStatusId' => $initial,
+                'toStatusId' => $final,
+                'actor' => 'user',
+            ],
+            $this->adminToken,
+        )), 200);
+
+        self::assertSame('advance', $data['transition']['name']);
+        self::assertSame($final, $data['transition']['toStatusId']);
+        self::assertSame('user', $data['transition']['actor']);
+
+        $invalid = $this->app->handle($this->app->request(
+            'PATCH',
+            '/api/workspaces/' . $this->workspaceId . '/transitions/' . $transition,
+            ['toStatusId' => $middle, 'fromStatusId' => $middle],
+            $this->adminToken,
+        ));
+        self::assertSame(422, $invalid->getStatusCode());
+    }
+
     public function testRejectsDuplicateTransition(): void
     {
         $task = $this->createIssueType('Task', 'task');

@@ -1,5 +1,18 @@
 # STATE
 
+## Edição de transições (2026-12-05)
+
+**Branch `fix/transition-update` (ainda não mesclada).**
+
+- `UpdateTransition` agora atualiza **nome, origem, destino, ator e outcome**
+  (antes só ator/outcome eram persistidos, então editar nome/origem/destino não
+  fazia nada e não retornava erro).
+- Domínio `Transition` ganhou `changeFrom`, `changeTo` e `rename`; o endpoint
+  `PATCH /workspaces/{ws}/transitions/{id}` aceita os campos completos e valida
+  workflow, origem != destino e duplicidade.
+- Teste de atualização de transição adicionado.
+- Bar: **244 PHPUnit / 1796 assertions**, Psalm 1.
+
 ## Decomposição e entrega ponta a ponta (2026-12-05)
 
 **Branch `feat/pipeline-decomposition` (ainda não mesclada).**
