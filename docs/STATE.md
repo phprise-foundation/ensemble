@@ -10,8 +10,9 @@
 - O painel da issue não é mais re-hidratado pelo refresh do board. Comentários
   são buscados em delta a cada 5s e aplicados no topo; se o usuário estiver
   lendo (scroll), ficam num botão “N new comments”. Pausa enquanto digita.
-- Transições: até 2 opções → **apenas botões**; 3+ → **apenas seletor**; sem
-  transição → status somente leitura. Fim da redundância botão + seletor.
+- Transições: até 2 opções → **apenas botões**; 3+ → **apenas seletor**; o nome
+  do status atual aparece como rótulo quando não há seletor. Fim da redundância
+  botão + seletor.
 - Frontend: 275 testes; build verde.
 
 ## Avanço de etapas com múltiplas transições (2026-12-05)
