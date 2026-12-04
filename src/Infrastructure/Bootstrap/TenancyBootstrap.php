@@ -7,6 +7,8 @@ namespace App\Infrastructure\Bootstrap;
 use App\Application\Kanban\CreateBoard;
 use App\Application\Kanban\CreateColumn;
 use App\Application\Kanban\ArchiveIssue;
+use App\Application\Kanban\ArchiveWorkdirs;
+use App\Application\Kanban\WorkspaceStorage;
 use App\Application\Kanban\AttachRepository;
 use App\Application\Kanban\CommentIssue;
 use App\Application\Kanban\CreateFieldDefinition;
@@ -196,6 +198,7 @@ use App\Interface\Http\Tenancy\SessionController;
 use App\Interface\Http\Tenancy\TenancyErrorResponder;
 use App\Interface\Http\Tenancy\TenancyRouter;
 use App\Interface\Http\Tenancy\UsageController;
+use App\Interface\Http\Tenancy\WorkdirController;
 use App\Interface\Http\Tenancy\UserController;
 use App\Interface\Http\Tenancy\UserPresenter;
 use App\Interface\Http\Tenancy\WorkspaceController;
@@ -591,6 +594,23 @@ final readonly class TenancyBootstrap
                 $repositoryPresenter,
                 $this->responder,
             ),
+            new WorkdirController(
+                $currentUser,
+                $guard,
+                new ArchiveWorkdirs(
+                    $workdirs,
+                    $issueRepository,
+                    $runs,
+                    new GitWorkdirVcs(
+                        new GitClient(),
+                        $gitRepositories,
+                        $workspaceSecrets,
+                        $secretCipher,
+                    ),
+                    new VarWorkdirPaths($workdirRoot),
+                ),
+                $this->responder,
+            ),
             new TenancyErrorResponder($this->responder),
             $this->responder,
             new UsageController(
@@ -598,6 +618,7 @@ final readonly class TenancyBootstrap
                 $workspaces,
                 $guard,
                 $runUsage,
+                new WorkspaceStorage($workdirs, new VarWorkdirPaths($workdirRoot)),
                 $this->responder,
             ),
         );

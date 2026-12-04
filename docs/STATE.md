@@ -1,5 +1,24 @@
 # STATE
 
+## Cota de storage, Clean e guia de integração (2026-12-04)
+
+**Branch `feat/storage-quota-and-integrations` (ainda não mesclada).**
+
+- `PlanLimits::STORAGE_BYTES_PER_WORKSPACE` = **2 GiB** (somente worktrees
+  `hot`); o runner pula a issue com `workspace storage quota exceeded` ao
+  atingir o limite.
+- `GET /workspaces/{ws}/usage` passou a retornar `storage.usedBytes/limitBytes`.
+- `POST /workspaces/{ws}/workdirs/clean` (owner/admin) reutiliza o sweeper e
+  devolve `archived/skipped/failed/freedBytes`.
+- `UsagePanel` redesenhado (saldo, métricas em cards, barra de storage e botão
+  Clean), com valores rotulados como **USDT** (apenas layout; processamento
+  ainda não decidido).
+- Nova página **Integrations** (`/integrations`) com passo a passo e permissões
+  para GitHub (fine-grained PAT), GitLab (project/personal access token) e
+  Bitbucket (repository access token); atalhos em Secrets e na sidebar.
+- Bar: **240 PHPUnit / 1758 assertions**, frontend 273/273, Psalm nível 1.
+- Pendente: B3 (snapshot no R2 quando o push falhar).
+
 ## Ciclo de vida dos worktrees (2026-12-04)
 
 **Branch `feat/workdir-retention` (ainda não mesclada).**

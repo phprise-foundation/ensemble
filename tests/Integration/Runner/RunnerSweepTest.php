@@ -48,6 +48,7 @@ use App\Domain\Runner\RunUsageId;
 use App\Domain\Runner\UsagePlan;
 use App\Domain\Runner\UsageReport;
 use App\Domain\Runner\WorkdirPaths;
+use App\Domain\Contract\Kanban\StorageUsage;
 use App\Domain\Runner\WorkdirVcs;
 use App\Application\Kanban\ArchiveWorkdirs;
 use App\Domain\Runner\ResolutionStrategy;
@@ -69,6 +70,7 @@ use App\Domain\Security\PasswordHash;
 use App\Infrastructure\Persistence\Doctrine\Mapper\MembershipRecordMapper;
 use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineMembershipRepository;
 use App\Application\Tenancy\WorkspaceGuard;
+use App\Domain\Tenancy\PlanLimits;
 use App\Domain\Tenancy\WorkspaceId;
 use App\Domain\Tenancy\WorkspacePrefix;
 use App\Domain\Vcs\GitRepositoryId;
@@ -135,6 +137,8 @@ final class RunnerSweepTest extends TestCase
     private string $teamId;
     private RoleId $coderRoleId;
     private WorkdirPathsForTest $paths;
+
+    private StorageUsageForTest $storage;
     private WorkspaceId $workspaceId;
     private WorkdirId $workdirId;
     private EntityManagerInterface $entityManager;
@@ -157,6 +161,7 @@ final class RunnerSweepTest extends TestCase
 
         $this->factory = DoctrineEntityManagerFactory::fromEnvironment(true);
         $this->paths = new WorkdirPathsForTest();
+        $this->storage = new StorageUsageForTest();
         $this->vcs = new RecordedVcs();
         $this->pullRequests = new RecordedPullRequests();
         $this->executor = new RecordedExecutor();
@@ -593,6 +598,7 @@ final class RunnerSweepTest extends TestCase
             $this->vcs,
             $this->runs,
             $this->paths,
+            $this->storage,
             $this->executor,
             new PromptComposer(),
             new AdvanceIssue(
@@ -1049,6 +1055,20 @@ final class RunnerSweepTest extends TestCase
         self::assertSame([$path], $this->paths->removed);
     }
 
+    public function testSkipsRunsWhenWorkspaceStorageQuotaIsExceeded(): void
+    {
+        $this->attachPending();
+        $this->storage->bytes = PlanLimits::STORAGE_BYTES_PER_WORKSPACE;
+
+        $this->sweep();
+
+        $runs = $this->runs->forIssue($this->workspaceId, $this->issue->id());
+        self::assertCount(1, $runs);
+        self::assertSame('skipped', $runs[0]->state()->value);
+        self::assertSame('workspace storage quota exceeded', $runs[0]->reason());
+        self::assertSame([], $this->vcs->prepared);
+    }
+
     private function moveIssueTo(StatusId $statusId): void
     {
         $this->issue->moveTo($statusId, new DateTimeImmutable());
@@ -1354,6 +1374,17 @@ final class WorkdirPathsForTest implements WorkdirPaths
         $path = $this->path($workspaceId, $workdirId);
         unset($this->files[$path]);
         $this->removed[] = $path;
+    }
+}
+
+final class StorageUsageForTest implements StorageUsage
+{
+    public int $bytes = 0;
+
+    #[Override]
+    public function usedBytes(WorkspaceId $workspaceId): int
+    {
+        return $this->bytes;
     }
 }
 

@@ -45,4 +45,55 @@ final class UsageApiTest extends TestCase
         self::assertSame(0, $usage['today']['chargedMicros']);
         self::assertSame(0, $usage['month']['chargedMicros']);
     }
+
+    public function testUsageReportsStorageAndOwnerCanCleanIt(): void
+    {
+        $token = $this->app->login('admin', 'admin1234');
+        $created = $this->app->json($this->app->handle($this->app->request(
+            'POST',
+            '/api/workspaces',
+            ['name' => 'Storage', 'prefix' => 'STG'],
+            $token,
+        )), 201);
+        $workspaceId = $created['workspace']['id'];
+
+        $usage = $this->app->json($this->app->handle($this->app->request(
+            'GET',
+            '/api/workspaces/' . $workspaceId . '/usage',
+            [],
+            $token,
+        )));
+        self::assertSame(0, $usage['storage']['usedBytes']);
+        self::assertSame(2_147_483_648, $usage['storage']['limitBytes']);
+
+        $clean = $this->app->json($this->app->handle($this->app->request(
+            'POST',
+            '/api/workspaces/' . $workspaceId . '/workdirs/clean',
+            [],
+            $token,
+        )), 200);
+        self::assertSame(0, $clean['archived']);
+        self::assertSame(0, $clean['freedBytes']);
+
+        $this->app->json($this->app->handle($this->app->request(
+            'POST',
+            '/api/users',
+            ['login' => 'bob', 'password' => 'bob12345', 'displayName' => 'Bob'],
+            $token,
+        )), 201);
+        $this->app->json($this->app->handle($this->app->request(
+            'POST',
+            '/api/workspaces/' . $workspaceId . '/members',
+            ['login' => 'bob', 'role' => 'member'],
+            $token,
+        )), 200);
+        $bob = $this->app->login('bob', 'bob12345');
+        $forbidden = $this->app->handle($this->app->request(
+            'POST',
+            '/api/workspaces/' . $workspaceId . '/workdirs/clean',
+            [],
+            $bob,
+        ));
+        self::assertSame(403, $forbidden->getStatusCode());
+    }
 }

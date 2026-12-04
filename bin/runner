@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Application\Kanban\BackfillIssueWorkdirs;
+use App\Application\Kanban\WorkspaceStorage;
 use App\Application\Runner\AdvanceIssue;
 use App\Application\Runner\ExecuteSweep;
 use App\Application\Runner\PromptComposer;
@@ -87,6 +88,8 @@ $resolveProfile = new ResolveProfile(new DoctrineProfileRepository($entityManage
 
 (new BackfillIssueWorkdirs($issues, $workdirs))->execute();
 
+$workdirPaths = new VarWorkdirPaths((string) (getenv('ENSEMBLE_WORKDIR_ROOT') ?: (getenv('HOME') . '/.local/share/ensemble/workdirs')));
+
 (new ExecuteSweep(
     new DoctrineWorkspaceRepository($entityManager, new WorkspaceRecordMapper()),
     $agents,
@@ -95,7 +98,8 @@ $resolveProfile = new ResolveProfile(new DoctrineProfileRepository($entityManage
     $workdirs,
     $vcs,
     $runs,
-    new VarWorkdirPaths((string) (getenv('ENSEMBLE_WORKDIR_ROOT') ?: (getenv('HOME') . '/.local/share/ensemble/workdirs'))),
+    $workdirPaths,
+    new WorkspaceStorage($workdirs, $workdirPaths),
     new OpenWardenExecutor($catalog),
     new PromptComposer(),
     new AdvanceIssue(

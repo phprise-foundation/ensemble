@@ -113,6 +113,7 @@ function format(value) {
     <header class="crud-header">
       <h2>Secrets</h2>
       <span class="spacer"></span>
+      <RouterLink class="button ghost" to="/integrations"><AppIcon name="roles" size="16" /> How to create a token</RouterLink>
       <button class="button" @click="openCreate"><AppIcon name="plus" size="16" /> New secret</button>
     </header>
 

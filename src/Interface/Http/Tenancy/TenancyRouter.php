@@ -67,6 +67,7 @@ final readonly class TenancyRouter
         private ModelController $models,
         private SecretController $secrets,
         private RepositoryController $repositories,
+        private WorkdirController $workdirs,
         private TenancyErrorResponder $errors,
         private JsonResponder $responder,
         private UsageController $usage,
@@ -107,6 +108,7 @@ final readonly class TenancyRouter
                 $this->workspaceId($segments),
                 new UserId($segments[4] ?? ''),
             ),
+            $method === 'POST' && $this->isWorkdirsClean($segments) => $this->workdirs->clean($request, $this->workspaceId($segments)),
             $method === 'GET' && $this->isWorkflows($segments) => $this->workflows->list($request, $this->workspaceId($segments)),
             $method === 'POST' && $this->isWorkflows($segments) => $this->workflows->create($request, $this->workspaceId($segments)),
             $method === 'GET' && $this->isWorkflow($segments) => $this->workflows->show($request, $this->workspaceId($segments), $this->workflowId($segments)),
@@ -222,6 +224,16 @@ final readonly class TenancyRouter
             && $segments[0] === 'api'
             && $segments[1] === 'workspaces'
             && $segments[3] === 'members';
+    }
+
+    /** @param list<string> $segments */
+    private function isWorkdirsClean(array $segments): bool
+    {
+        return count($segments) === 5
+            && $segments[0] === 'api'
+            && $segments[1] === 'workspaces'
+            && $segments[3] === 'workdirs'
+            && $segments[4] === 'clean';
     }
 
     /** @param list<string> $segments */
