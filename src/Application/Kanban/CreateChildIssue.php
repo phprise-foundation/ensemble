@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Kanban;
 
+use App\Domain\Contract\Kanban\FieldDefinitionRepository;
 use App\Domain\Contract\Kanban\IssueTypeRepository;
 use App\Domain\Contract\Tenancy\WorkspaceRepository;
 use App\Domain\Exception\NotFoundException;
@@ -22,6 +23,7 @@ final readonly class CreateChildIssue
     public function __construct(
         private IssueTypeRepository $issueTypes,
         private WorkspaceRepository $workspaces,
+        private FieldDefinitionRepository $fields,
         private CreateIssue $createIssue,
     ) {
     }
@@ -39,6 +41,11 @@ final readonly class CreateChildIssue
         $parentType = $this->issueTypes->find($parent->workspaceId(), $parent->issueTypeId())
             ?? throw NotFoundException::issueType();
         $childType = $this->childType($parent->workspaceId(), $parentType, $typeKey);
+        $allowed = array_map(
+            static fn(\App\Domain\Kanban\FieldDefinition $definition): string => $definition->key()->value(),
+            $this->fields->forIssueType($parent->workspaceId(), $childType->id()),
+        );
+        $fieldValues = array_intersect_key($fieldValues, array_flip($allowed));
         $workspace = $this->workspaces->find($parent->workspaceId()) ?? throw NotFoundException::workspace();
         $login = new Login('agent-' . substr(Slug::fromName($agentName)->value(), 0, 26));
         $actor = new User(

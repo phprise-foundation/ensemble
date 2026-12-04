@@ -103,6 +103,8 @@ use App\Application\Team\UpdateRole;
 use App\Application\Team\UpdateTeam;
 use App\Application\Tenancy\AddWorkspaceMember;
 use App\Application\Tenancy\CreateWorkspace;
+use App\Application\Tenancy\DeleteUser;
+use App\Application\Tenancy\DeleteWorkspace;
 use App\Application\Tenancy\ListWorkspaceMembers;
 use App\Application\Tenancy\ListWorkspaces;
 use App\Application\Tenancy\ReadWorkspace;
@@ -116,6 +118,7 @@ use App\Infrastructure\Authentication\RandomTokenGenerator;
 use App\Infrastructure\Model\YamlModelCatalog;
 use App\Infrastructure\Workspace\YamlWorkspaceDefaults;
 use App\Infrastructure\Persistence\Doctrine\DoctrineEntityManagerFactory;
+use App\Infrastructure\Persistence\Doctrine\DoctrineWorkspacePurger;
 use App\Infrastructure\Persistence\Doctrine\DoctrineUnitOfWork;
 use App\Infrastructure\Persistence\Doctrine\Mapper\RunUsageRecordMapper;
 use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineRunUsageRepository;
@@ -324,6 +327,7 @@ final readonly class TenancyBootstrap
                 $guard,
                 new RegisterUser($users, $hasher),
                 new AddWorkspaceMember($guard, $users, $memberships),
+                new DeleteUser($users, $memberships, $sessions, $guard),
                 $users,
                 $userPresenter,
                 $this->responder,
@@ -332,6 +336,7 @@ final readonly class TenancyBootstrap
                 $currentUser,
                 $guard,
                 $users,
+                new DeleteWorkspace(new DoctrineWorkspacePurger($entityManager->getConnection()), new VarWorkdirPaths($workdirRoot), $guard),
                 new ListWorkspaces($workspaces, $memberships),
                 new CreateWorkspace($workspaces, $memberships, $workspaceDefaults, $unitOfWork),
                 new ReadWorkspace($guard),

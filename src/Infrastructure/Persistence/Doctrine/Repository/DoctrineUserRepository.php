@@ -41,6 +41,17 @@ final readonly class DoctrineUserRepository implements UserRepository
     }
 
     #[Override]
+    public function delete(User $user): void
+    {
+        $record = $this->entityManager->find(UserRecord::class, $user->id()->value());
+        if ($record === null) {
+            return;
+        }
+        $this->entityManager->remove($record);
+        $this->entityManager->flush();
+    }
+
+    #[Override]
     public function find(UserId $id): ?User
     {
         $record = $this->entityManager->find(UserRecord::class, $id->value());

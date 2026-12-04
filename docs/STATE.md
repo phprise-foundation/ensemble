@@ -1,5 +1,19 @@
 # STATE
 
+## Exclusão de workspace/usuário e fields dos filhos (2026-12-05)
+
+**Branch `feat/tenancy-delete` (ainda não mesclada).**
+
+- `DELETE /api/workspaces/{id}` (owner/admin) purga todos os dados do workspace
+  (issues, runs, usage, boards, workflows, statuses, transições, agents, roles,
+  profiles, teams, sources, secrets, memberships, sequências) e remove o diretório
+  de workdirs.
+- `DELETE /api/users/{id}` (admin) remove memberships e sessões; bloqueia
+  auto-exclusão e exclusão do último admin. Sem UI por enquanto.
+- `CreateChildIssue` filtra `--field` desconhecidos contra as definições do tipo
+  do filho, evitando que o agente invente campos e derrube a decomposição.
+- Bar: **246 PHPUnit / 1815 assertions**, Psalm 1.
+
 ## Transições: persistência de nome/origem/destino (2026-12-05)
 
 **Branch `fix/transition-sync` (ainda não mesclada).**

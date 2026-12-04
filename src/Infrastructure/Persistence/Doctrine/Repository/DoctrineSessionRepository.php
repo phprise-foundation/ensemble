@@ -7,6 +7,7 @@ namespace App\Infrastructure\Persistence\Doctrine\Repository;
 use App\Domain\Contract\Tenancy\SessionRepository;
 use App\Domain\Security\Session;
 use App\Domain\Security\SessionTokenHash;
+use App\Domain\Tenancy\UserId;
 use App\Infrastructure\Persistence\Doctrine\Entity\SessionRecord;
 use App\Infrastructure\Persistence\Doctrine\Mapper\SessionRecordMapper;
 use DateTimeImmutable;
@@ -46,6 +47,18 @@ final readonly class DoctrineSessionRepository implements SessionRepository
 
         $this->entityManager->remove($record);
         $this->entityManager->flush();
+    }
+
+    #[Override]
+    public function deleteForUser(UserId $userId): void
+    {
+        $this->entityManager
+            ->createQueryBuilder()
+            ->delete(SessionRecord::class, 's')
+            ->where('s.userId = :userId')
+            ->setParameter('userId', $userId->value())
+            ->getQuery()
+            ->execute();
     }
 
     #[Override]
