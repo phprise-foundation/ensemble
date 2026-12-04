@@ -15,6 +15,9 @@
 - Correção crítica: o runner **chama** `createChildren` após o run; antes os
   filhos enfileirados pelo `ens issue create` eram ignorados e o stage avançava
   sem criar nada (o agente dizia que decompôs, mas nenhuma issue nascia).
+- Status que **decompõe** avança mesmo com filhos abertos (o Epic vai para
+  `delivering` logo após criar as Stories); o bloqueio por subtasks abertas vale
+  apenas para stages normais e para o `waiting` (Story `developing`).
 - Bar: **246 PHPUnit / 1815 assertions**, Psalm 1.
 
 ## Transições: persistência de nome/origem/destino (2026-12-05)
