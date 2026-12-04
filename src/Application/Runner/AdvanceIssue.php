@@ -48,6 +48,9 @@ final readonly class AdvanceIssue
     /** The subtasks-done trigger: moves a waiting parent since a child reached its final status. */
     public function waiting(Issue $issue): void
     {
+        if ($this->hasUndoneSubtasks($issue)) {
+            return;
+        }
         $target = $this->nextTarget($issue, null);
         if ($target === null) {
             return;
@@ -115,7 +118,7 @@ final readonly class AdvanceIssue
         }
 
         $target = $this->choose($targets, $outcome);
-        if ($this->hasUndoneSubtasks($issue)) {
+        if (! $current->decomposes() && $this->hasUndoneSubtasks($issue)) {
             return null;
         }
         if ($target->archivesOnEntry() && $this->delivery !== null && ! $this->delivery->canDeliver($issue)) {
