@@ -18,6 +18,9 @@ final class Workdir
     private ?GitRepositoryId $repositoryId;
     private ?BaseBranch $branch;
     private ?DateTimeImmutable $updatedAt;
+    private WorkdirStorage $storage;
+    private ?DateTimeImmutable $lastActivityAt;
+    private ?string $snapshotKey;
 
     public function __construct(
         private readonly WorkdirId $id,
@@ -29,6 +32,9 @@ final class Workdir
         ?WorkdirState $state = null,
         private readonly ?DateTimeImmutable $createdAt = null,
         ?DateTimeImmutable $updatedAt = null,
+        ?WorkdirStorage $storage = null,
+        ?DateTimeImmutable $lastActivityAt = null,
+        ?string $snapshotKey = null,
     ) {
         if ($kind === WorkdirKind::Scratch && ($repositoryId !== null || $branch !== null)) {
             throw new ValidationException('workdir', 'A scratch workdir cannot carry a repository or a branch.');
@@ -47,6 +53,9 @@ final class Workdir
             throw new ValidationException('workdir', 'A repository workdir cannot be in the scratch state.');
         }
         $this->updatedAt = $updatedAt;
+        $this->storage = $storage ?? WorkdirStorage::Hot;
+        $this->lastActivityAt = $lastActivityAt;
+        $this->snapshotKey = $snapshotKey;
     }
 
     public function id(): WorkdirId
@@ -94,6 +103,40 @@ final class Workdir
         return $this->updatedAt ?? $this->createdAt();
     }
 
+    public function storage(): WorkdirStorage
+    {
+        return $this->storage;
+    }
+
+    public function lastActivityAt(): DateTimeImmutable
+    {
+        return $this->lastActivityAt ?? $this->updatedAt();
+    }
+
+    public function snapshotKey(): ?string
+    {
+        return $this->snapshotKey;
+    }
+
+    public function markActive(DateTimeImmutable $at): void
+    {
+        $this->touch($at);
+    }
+
+    public function archive(DateTimeImmutable $at, ?string $snapshotKey = null): void
+    {
+        $this->storage = WorkdirStorage::Archived;
+        $this->snapshotKey = $snapshotKey;
+        $this->updatedAt = $at;
+    }
+
+    public function reactivate(DateTimeImmutable $at): void
+    {
+        $this->storage = WorkdirStorage::Hot;
+        $this->snapshotKey = null;
+        $this->touch($at);
+    }
+
     public function bind(GitRepositoryId $repositoryId, BaseBranch $branch): void
     {
         if ($this->kind === WorkdirKind::Repository) {
@@ -138,5 +181,6 @@ final class Workdir
     public function touch(DateTimeImmutable $at): void
     {
         $this->updatedAt = $at;
+        $this->lastActivityAt = $at;
     }
 }

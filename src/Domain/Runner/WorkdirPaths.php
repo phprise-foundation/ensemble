@@ -13,4 +13,10 @@ interface WorkdirPaths
     public function ensure(WorkspaceId $workspaceId, WorkdirId $workdirId): string;
 
     public function path(WorkspaceId $workspaceId, WorkdirId $workdirId): string;
+
+    public function remove(WorkspaceId $workspaceId, WorkdirId $workdirId): void;
+
+    public function size(WorkspaceId $workspaceId, WorkdirId $workdirId): int;
+
+    public function exists(WorkspaceId $workspaceId, WorkdirId $workdirId): bool;
 }

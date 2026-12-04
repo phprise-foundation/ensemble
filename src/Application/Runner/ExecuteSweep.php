@@ -515,6 +515,9 @@ final readonly class ExecuteSweep
             }
         }
 
+        $workdir->markActive(new DateTimeImmutable());
+        $this->workdirs->update($workdir);
+
         $this->mirrorComments($workdir, $run, $prComments);
 
         @unlink($outcomePath);
