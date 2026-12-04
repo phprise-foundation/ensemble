@@ -1,5 +1,19 @@
 # STATE
 
+## Atualizações não disruptivas e transições (2026-12-05)
+
+**Branch `fix/non-disruptive-refresh` (ainda não mesclada).**
+
+- O board deixa de refazer o snapshot inteiro a cada 5s: o polling de `/activity`
+  (3s) aplica status/assignee/posição **no lugar**; o snapshot completo só roda
+  quando surge/desaparece issue (`needsRefresh`) ou a cada ~60s.
+- O painel da issue não é mais re-hidratado pelo refresh do board. Comentários
+  são buscados em delta a cada 5s e aplicados no topo; se o usuário estiver
+  lendo (scroll), ficam num botão “N new comments”. Pausa enquanto digita.
+- Transições: até 2 opções → **apenas botões**; 3+ → **apenas seletor**; sem
+  transição → status somente leitura. Fim da redundância botão + seletor.
+- Frontend: 275 testes; build verde.
+
 ## Avanço de etapas com múltiplas transições (2026-12-05)
 
 **Branch `fix/runner-ambiguous-advance` (ainda não mesclada).**

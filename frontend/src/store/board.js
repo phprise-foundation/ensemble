@@ -198,6 +198,7 @@ const state = reactive({
   experiences: [],
   sources: [],
   secrets: [],
+  needsRefresh: false,
   activityRuns: [],
   activityAgents: [],
   issues: [],
@@ -335,9 +336,7 @@ export const boardStore = {
       (type.fields ?? []).map((field) => ({ ...field, issueTypeId: type.id })))
     Object.assign(state, snapshot)
     boardStore.setBoard(state.boardId)
-    if (state.selectedIssueId) {
-      void hydrateIssue(issueOf(state.selectedIssueId))
-    }
+    state.needsRefresh = false
   },
 
   async load() {
@@ -450,9 +449,13 @@ export const boardStore = {
 
   async refreshActivity() {
     const payload = await request('GET', scoped('/activity'))
+    let unknown = 0
     for (const update of payload.issues ?? []) {
       const issue = state.issues.find((candidate) => candidate.id === update.key)
-      if (!issue) continue
+      if (!issue) {
+        unknown++
+        continue
+      }
       issue.statusId = update.statusId
       issue.assigneeId = update.assigneeId ?? null
       issue.blocked = Boolean(update.blocked)
@@ -461,9 +464,27 @@ export const boardStore = {
       issue.enteredAt = update.enteredAt
       issue.updatedAt = update.updatedAt
     }
+    if (unknown > 0 || (payload.issues ?? []).length !== state.issues.length) {
+      state.needsRefresh = true
+    }
     state.activityRuns = payload.runs ?? []
     state.activityAgents = payload.agents ?? []
     return payload
+  },
+
+  async fetchNewComments(issueId) {
+    const issue = issueOf(issueId)
+    if (!issue?.key) return []
+    const payload = await request('GET', scoped(`/issues/${issue.key}/comments`))
+    const incoming = (payload.comments ?? []).map((entry) => ({ ...entry, at: entry.createdAt ?? entry.at }))
+    const known = new Set((issue.comments ?? []).map((entry) => entry.id))
+    return incoming.filter((entry) => !known.has(entry.id))
+  },
+
+  addComments(issueId, comments) {
+    const issue = issueOf(issueId)
+    if (!issue || comments.length === 0) return
+    issue.comments = [...comments, ...(issue.comments ?? [])]
   },
 
   startActivityPolling(interval = 3000) {
