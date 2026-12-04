@@ -49,6 +49,7 @@ use App\Domain\Runner\UsagePlan;
 use App\Domain\Runner\UsageReport;
 use App\Domain\Runner\WorkdirPaths;
 use App\Domain\Contract\Kanban\StorageUsage;
+use App\Domain\Runner\AgentOutcome;
 use App\Domain\Runner\WorkdirVcs;
 use App\Application\Kanban\ArchiveWorkdirs;
 use App\Domain\Runner\ResolutionStrategy;
@@ -1067,6 +1068,24 @@ final class RunnerSweepTest extends TestCase
         self::assertSame('skipped', $runs[0]->state()->value);
         self::assertSame('workspace storage quota exceeded', $runs[0]->reason());
         self::assertSame([], $this->vcs->prepared);
+    }
+
+    public function testAdvancesThroughTheForwardBranchWhenAStageHasTwoAgentTargets(): void
+    {
+        $this->seedTransition($this->refinedId, $this->testingId, TransitionActor::Agent);
+        $this->seedTransition($this->refinedId, $this->doneId, TransitionActor::Agent);
+        $this->moveIssueTo($this->refinedId);
+        $advance = new AdvanceIssue(
+            $this->issues,
+            $this->statuses,
+            new DoctrineTransitionRepository($this->entityManager, new TransitionRecordMapper()),
+            new DoctrineIssueEventRepository($this->entityManager, new IssueEventRecordMapper()),
+        );
+
+        $advance->afterRun($this->agent, $this->issue, AgentOutcome::none());
+
+        $moved = $this->issues->find($this->workspaceId, $this->issue->key()) ?? self::fail('issue vanished');
+        self::assertSame($this->testingId->value(), $moved->statusId()->value());
     }
 
     private function moveIssueTo(StatusId $statusId): void

@@ -297,6 +297,17 @@ final readonly class ExecuteSweep
         $attempt = 1;
         if ($latest instanceof Run && $latest->createdAt() >= $issue->enteredAt()) {
             if ($latest->state() === RunState::Succeeded) {
+                if (! $capabilities->review()
+                    && ! $capabilities->test()
+                    && $latest->finishedAt() !== null
+                    && $latest->finishedAt() > $issue->updatedAt()
+                ) {
+                    $finishedBy = $this->agents->find($workspaceId, $latest->agentId());
+                    if ($finishedBy !== null) {
+                        $this->advance->afterRun($finishedBy, $issue, null);
+                    }
+                }
+
                 return;
             }
 
@@ -676,7 +687,7 @@ final readonly class ExecuteSweep
         if ($type === AgentOutcomeType::None) {
             return $capabilities->requiresOutcome()
                 ? [Outcome::failed('no review/test result was reported'), ['missing stage result', 'The agent did not report a result with ens.']]
-                : $this->advanceAfter($agent, $issue, 'stage done');
+                : $this->advanceAfter($agent, $issue, 'stage done', $outcome);
         }
 
         if (! in_array($type->value, $this->allowedOutcomes($capabilities), true)) {
@@ -688,7 +699,7 @@ final readonly class ExecuteSweep
             AgentOutcomeType::TestFailed => [Outcome::failed('QA failed: ' . $reason), ['QA failed', $reason]],
             AgentOutcomeType::ChangesRequested => [Outcome::failed('review requested changes: ' . $reason), ['review requested changes', $reason]],
             AgentOutcomeType::TestPassed => $this->qaPassed($issue, $workdir),
-            AgentOutcomeType::ReviewApproved => $this->advanceAfter($agent, $issue, 'review approved'),
+            AgentOutcomeType::ReviewApproved => $this->advanceAfter($agent, $issue, 'review approved', $outcome),
             default => [Outcome::failed('invalid stage result'), ['invalid stage result', $reason]],
         };
     }
@@ -709,9 +720,9 @@ final readonly class ExecuteSweep
     }
 
     /** @return array{0: Outcome, 1: null} */
-    private function advanceAfter(Agent $agent, Issue $issue, string $message): array
+    private function advanceAfter(Agent $agent, Issue $issue, string $message, ?AgentOutcome $outcome = null): array
     {
-        $this->advance->afterRun($agent, $issue);
+        $this->advance->afterRun($agent, $issue, $outcome);
 
         return [Outcome::succeeded($message), null];
     }
