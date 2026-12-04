@@ -285,12 +285,14 @@ export const boardStore = {
   },
 
   userTransitions(fromStatusId, issueTypeId) {
+    const issueType = boardStore.issueType(issueTypeId)
+    const workflowId = issueType?.workflowId
     return boardTransitions.value.filter((transition) => {
       const from = transition.fromStatusId ?? transition.from
       const to = transition.toStatusId ?? transition.to
       const toStatus = boardStore.status(to)
       const source = from === '*' ? toStatus : boardStore.status(from)
-      if (!source || source.issueTypeId !== issueTypeId) {
+      if (!source || (workflowId && source.workflowId !== workflowId)) {
         return false
       }
       if (transition.type === 'agent' || transition.actor === 'agent') {
@@ -301,8 +303,10 @@ export const boardStore = {
   },
 
   userTargets(fromStatusId, issueTypeId) {
+    const issueType = boardStore.issueType(issueTypeId)
     return boardStatuses.value.filter(
-      (status) => status.issueTypeId === issueTypeId && (status.id === fromStatusId || boardStore.canUserMove(fromStatusId, status.id)),
+      (status) => (!issueType || status.workflowId === issueType.workflowId)
+        && (status.id === fromStatusId || boardStore.canUserMove(fromStatusId, status.id)),
     )
   },
 
@@ -320,6 +324,7 @@ export const boardStore = {
 
 
   async refresh() {
+    if (!session.workspaceId) return
     const snapshot = await request('GET', scoped('/snapshot'))
     for (const [key, list] of Object.entries(snapshot)) {
       if (Array.isArray(list)) {
@@ -336,6 +341,7 @@ export const boardStore = {
   },
 
   async load() {
+    if (!session.workspaceId) return
     state.loading = true
     state.error = ''
     try {

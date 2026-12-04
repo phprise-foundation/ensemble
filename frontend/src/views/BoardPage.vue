@@ -9,7 +9,7 @@ import FieldLimit from '../components/FieldLimit.vue'
 import FieldValueInput from '../components/FieldValueInput.vue'
 import MarkdownTextarea from '../components/MarkdownTextarea.vue'
 import { toast } from '../store/toast.js'
-import { DESCRIPTION_LIMIT, countCharacters, limitError, limitExceeded } from '../../shared/limits.js'
+import { DESCRIPTION_LIMIT, SUMMARY_LIMIT, countCharacters, limitError, limitExceeded } from '../../shared/limits.js'
 
 const route = useRoute()
 
@@ -61,7 +61,7 @@ const backlogGroups = computed(() => {
 })
 
 watch(
-  () => [route.params.boardId, boardStore.state.boards.length],
+  [() => route.params.boardId, () => boardStore.state.boards.length],
   () => {
     const id = typeof route.params.boardId === 'string' ? route.params.boardId : null
     activeTab.value = 'board'
@@ -209,7 +209,7 @@ async function save() {
   descriptionError.value = ''
   fieldErrors.value = {}
   if (!draft.value.summary) {
-    summaryError.value = 'O resumo é obrigatório.'
+    summaryError.value = 'Summary is required.'
     summaryInput.value?.focus()
     return
   }
@@ -429,13 +429,18 @@ async function drop(columnId, beforeId) {
               ref="summaryInput"
               type="text"
               v-model="draft.summary"
+              :maxlength="SUMMARY_LIMIT"
               :aria-invalid="Boolean(summaryError)"
-              :aria-describedby="summaryError ? 'create-summary-error' : undefined"
+              aria-describedby="create-summary-limit"
+            />
+            <FieldLimit
+              id="create-summary-limit"
+              field="summary"
+              :text="draft.summary"
+              :limit="SUMMARY_LIMIT"
+              :error="summaryError"
             />
           </label>
-          <p v-if="summaryError" id="create-summary-error" class="error field-error" role="alert">
-            {{ summaryError }}
-          </p>
           <div class="field">
             <label for="create-description">Description</label>
             <MarkdownTextarea

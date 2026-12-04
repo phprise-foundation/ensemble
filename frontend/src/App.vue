@@ -38,7 +38,10 @@ async function submitSignIn() {
   try {
     await session.signIn(signInLogin.value.trim(), signInPassword.value)
     signInPassword.value = ''
-    await boardStore.load()
+    if (session.workspaceId) {
+      await boardStore.load()
+      boardStore.startActivityPolling?.()
+    }
   } catch (error) {
     signInError.value = error.message || 'Sign in failed'
   }
@@ -108,6 +111,9 @@ onMounted(() => {
   updateViewportFlags()
   window.addEventListener('resize', updateViewportFlags)
   session.load().then(async () => {
+    if (!session.signedIn || !session.workspaceId) {
+      return
+    }
     await boardStore.load()
     boardStore.startActivityPolling?.()
   })
@@ -217,7 +223,11 @@ watch([sidebarCollapsed, copilotOpen, consoleOpen, consoleHeight], ([collapsed, 
       </header>
 
       <main class="main">
-        <RouterView />
+        <div v-if="!session.workspaceId" class="empty-workspace">
+          <h2>No workspace yet</h2>
+          <p class="muted">You are not a member of any workspace. Ask an administrator to add you to one.</p>
+        </div>
+        <RouterView v-else />
       </main>
       <AppConsole
         v-if="!isMobile && consoleOpen"

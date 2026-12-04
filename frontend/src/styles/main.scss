@@ -598,7 +598,8 @@ textarea {
 .main {
   flex: 1;
   min-height: 0;
-  overflow: hidden;
+  overflow-y: auto;
+  overflow-x: hidden;
   position: relative;
 }
 
@@ -2944,4 +2945,16 @@ textarea[aria-invalid='true'] {
   margin-top: 8px;
   color: var(--accent);
   font-size: 13px;
+}
+
+
+.empty-workspace {
+  max-width: 520px;
+  margin: 56px auto;
+  padding: 0 20px;
+  text-align: center;
+}
+
+.empty-workspace h2 {
+  margin: 0 0 8px;
 }
