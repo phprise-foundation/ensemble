@@ -12,6 +12,9 @@
   auto-exclusão e exclusão do último admin. Sem UI por enquanto.
 - `CreateChildIssue` filtra `--field` desconhecidos contra as definições do tipo
   do filho, evitando que o agente invente campos e derrube a decomposição.
+- Correção crítica: o runner **chama** `createChildren` após o run; antes os
+  filhos enfileirados pelo `ens issue create` eram ignorados e o stage avançava
+  sem criar nada (o agente dizia que decompôs, mas nenhuma issue nascia).
 - Bar: **246 PHPUnit / 1815 assertions**, Psalm 1.
 
 ## Transições: persistência de nome/origem/destino (2026-12-05)

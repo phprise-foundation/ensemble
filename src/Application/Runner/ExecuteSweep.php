@@ -549,6 +549,20 @@ final readonly class ExecuteSweep
         @unlink($descriptionPath);
         $failure = null;
         $workPublished = false;
+        $createdChildren = 0;
+        if ($outcome->ok && $this->childIssues !== null) {
+            try {
+                $createdChildren = $this->createChildren($issue, $agent, $childrenPath);
+            } catch (\Throwable $error) {
+                $outcome = Outcome::failed('could not create child issues: ' . $error->getMessage());
+                $failure = ['child issue failed', $error->getMessage()];
+            }
+        }
+        @unlink($childrenPath);
+        if ($outcome->ok && $status->decomposes() && $childTypes !== [] && $createdChildren === 0) {
+            $outcome = Outcome::failed('the stage must create at least one child issue');
+            $failure = ['missing child issues', 'Create at least one child with ens issue create.'];
+        }
         if ($outcome->ok) {
             if ($capabilities->implement()) {
                 $blocked = $this->outcomes->execute($outcomePath);
