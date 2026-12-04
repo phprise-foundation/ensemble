@@ -1509,12 +1509,12 @@ workflows:
         to: designing
         actor: user
       -
-        name: finish
+        name: deliver
         from: approved
         to: delivering
         actor: system
       -
-        name: deliver
+        name: finish
         from: delivering
         to: delivered
         actor: system

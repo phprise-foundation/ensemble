@@ -1,5 +1,16 @@
 # STATE
 
+## Transições: persistência de nome/origem/destino (2026-12-05)
+
+**Branch `fix/transition-sync` (ainda não mesclada).**
+
+- `TransitionRecord::sync` passou a gravar **from_status_id, to_status_id e
+  name**; o mapper repassa os três. Antes o sync gravava apenas ator/outcome,
+  então editar nome/origem/destino retornava sucesso mas não persistia.
+- Seeds corrigidas: `approved → delivering` = **deliver**; `delivering →
+  delivered` = **finish**.
+- Bar: **244 PHPUnit / 1796 assertions**, Psalm 1.
+
 ## Edição de transições (2026-12-05)
 
 **Branch `fix/transition-update` (ainda não mesclada).**
