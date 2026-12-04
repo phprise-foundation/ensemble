@@ -1,5 +1,20 @@
 # STATE
 
+## Avanço de etapas com múltiplas transições (2026-12-05)
+
+**Branch `fix/runner-ambiguous-advance` (ainda não mesclada).**
+
+- `AdvanceIssue` deixa de travar quando um status tem mais de uma transição de
+  agente: escolhe pelo resultado do stage (`review_approved`, `test_passed`,
+  `changes_requested`, `test_failed`) e, sem resultado, segue o alvo de maior
+  posição (caminho forward). Corrige o impasse em `assessing` (approve/reject)
+  que prendia a EWS-2 após o Systems Architect.
+- O sweep recupera runs `succeeded` de etapas sem review/test que não moveram a
+  issue (`finished_at > updated_at`), chamando `afterRun` — destrava issues já
+  paradas, como a EWS-2.
+- Teste de branch com dois alvos de agente adicionado.
+- Bar: **241 PHPUnit / 1759 assertions**, Psalm nível 1.
+
 ## Correções de UI dos fluxos (2026-12-05)
 
 **Branch `fix/ui-workflow-transitions` (ainda não mesclada).**
