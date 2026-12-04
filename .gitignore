@@ -9,3 +9,4 @@ node_modules/
 
 # Vite build of the Vue app (npm run build in frontend/)
 public/app/
+.playwright-mcp/

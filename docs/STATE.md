@@ -1,5 +1,23 @@
 # STATE
 
+## Correções de UI dos fluxos (2026-12-05)
+
+**Branch `fix/ui-workflow-transitions` (ainda não mesclada).**
+
+- `userTransitions`/`userTargets` passam a filtrar por **workflow** (não mais
+  `status.issueTypeId`), restaurando o select de status e os botões de ação do
+  painel da issue. A regressão vinha do refactor de statuses do v0.39.
+- Backlog não volta mais para Board a cada polling: o `watch` usa fontes
+  separadas (`route.params.boardId`, `boards.length`) em vez de um array novo.
+- Página **Transitions** sem o campo/coluna “Issue type”; From/To listam os
+  statuses do workflow e a criação volta a funcionar.
+- Mobile: `.main` com `overflow-y: auto`, permitindo rolar Agents e demais CRUD.
+- Estado **sem workspace** na UI: não carrega board/polling quando
+  `workspaceId` é nulo; mostra mensagem para pedir acesso ao admin.
+- Summary da criação com `maxlength=80` e contador (`FieldLimit`), evitando o
+  erro só no submit; mensagem obrigatória em inglês.
+- Frontend: **275 testes**; build verde.
+
 ## Cota de storage, Clean e guia de integração (2026-12-04)
 
 **Branch `feat/storage-quota-and-integrations` (ainda não mesclada).**
