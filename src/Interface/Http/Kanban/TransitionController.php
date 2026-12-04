@@ -92,15 +92,22 @@ final readonly class TransitionController
         $body = JsonBody::from($request);
         $actor = JsonBody::string($body, 'actor');
         $outcome = JsonBody::string($body, 'outcome');
+        $from = JsonBody::string($body, 'fromStatusId');
+        $to = JsonBody::string($body, 'toStatusId');
+        $nameProvided = array_key_exists('name', $body);
 
         return $this->responder->respond([
             'transition' => $this->presenter->present($this->updateTransition->execute(
                 $user,
                 $workspaceId,
                 $id,
+                $from === null ? null : TransitionEndpoint::fromString($from),
+                $to === null || $to === '' ? null : new StatusId($to),
                 $actor === null ? null : TransitionActor::fromString($actor),
                 array_key_exists('outcome', $body),
                 $outcome === null || $outcome === '' ? null : new Slug($outcome),
+                $nameProvided,
+                $nameProvided ? JsonBody::string($body, 'name') : null,
             )),
         ]);
     }
