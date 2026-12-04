@@ -25,5 +25,8 @@ interface IssueTypeRepository
     /** @return list<IssueType> */
     public function forWorkflow(WorkspaceId $workspaceId, WorkflowId $workflowId): array;
 
+    /** @return list<IssueType> */
+    public function forWorkspace(WorkspaceId $workspaceId): array;
+
     public function countForWorkflow(WorkflowId $workflowId): int;
 }

@@ -69,6 +69,8 @@ final readonly class StatusController
             JsonBody::string($body, 'color') ?? '#6b7280',
             new Position(JsonBody::integer($body, 'position') ?? 0),
             $this->roleIdsFrom($body) ?? new RoleIds(),
+            JsonBody::boolean($body, 'decomposes') ?? false,
+            JsonBody::boolean($body, 'archivesOnEntry') ?? false,
         );
 
         return $this->responder->respond(['status' => $this->presenter->present($status)], 201);
@@ -106,6 +108,8 @@ final readonly class StatusController
                 JsonBody::string($body, 'color'),
                 $position === null ? null : new Position($position),
                 $this->roleIdsFrom($body),
+                JsonBody::boolean($body, 'decomposes'),
+                JsonBody::boolean($body, 'archivesOnEntry'),
             )),
         ]);
     }

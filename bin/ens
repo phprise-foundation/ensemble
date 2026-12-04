@@ -6,6 +6,26 @@ declare(strict_types=1);
 $args = array_slice($argv, 1);
 $command = $args[0] ?? '';
 $sub = $args[1] ?? '';
+$options = [];
+$fieldValues = [];
+for ($index = 1; $index < count($args); $index++) {
+    $argument = $args[$index];
+    if (! str_starts_with($argument, '--')) {
+        continue;
+    }
+    $name = substr($argument, 2);
+    $value = $args[$index + 1] ?? '';
+    if ($name === 'field') {
+        $parts = explode('=', $value, 2);
+        if (count($parts) === 2) {
+            $fieldValues[$parts[0]] = $parts[1];
+        }
+        $index++;
+        continue;
+    }
+    $options[$name] = $value;
+    $index++;
+}
 $reason = '';
 $body = '';
 foreach ($args as $index => $argument) {
@@ -15,6 +35,40 @@ foreach ($args as $index => $argument) {
     if ($argument === '--body') {
         $body = $args[$index + 1] ?? '';
     }
+}
+
+if ($command === 'issue' && $sub === 'create') {
+    $childrenPath = getenv('ENS_CHILDREN_FILE');
+    if ($childrenPath === false || $childrenPath === '') {
+        fwrite(STDERR, "ENS_CHILDREN_FILE is not configured\n");
+        exit(1);
+    }
+    $allowed = array_values(array_filter(explode(',', (string) (getenv('ENS_CHILD_TYPES') ?: ''))));
+    $type = trim($options['type'] ?? '');
+    if ($type === '' || ! in_array($type, $allowed, true)) {
+        fwrite(STDERR, 'usage: ens issue create --type <' . implode('|', $allowed) . '> --summary "..." --description "..." [--assignee <login>] [--field key=value]' . "\n");
+        exit(1);
+    }
+    $summary = trim($options['summary'] ?? '');
+    $description = trim($options['description'] ?? '');
+    if ($summary === '' || mb_strlen($summary) > 80) {
+        fwrite(STDERR, "the child summary must have 1 to 80 characters\n");
+        exit(1);
+    }
+    if (mb_strlen($description) > 4095) {
+        fwrite(STDERR, "the child description must have at most 4095 characters\n");
+        exit(1);
+    }
+    $entry = [
+        'type' => $type,
+        'summary' => $summary,
+        'description' => $description,
+        'assignee' => trim($options['assignee'] ?? ''),
+        'fields' => $fieldValues,
+    ];
+    file_put_contents($childrenPath, (string) json_encode($entry, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n", FILE_APPEND);
+    echo "Child issue queued.\n";
+    exit(0);
 }
 
 if ($command === 'profile') {

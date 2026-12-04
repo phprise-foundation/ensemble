@@ -51,6 +51,7 @@ use App\Domain\Runner\WorkdirPaths;
 use App\Domain\Contract\Kanban\StorageUsage;
 use App\Domain\Runner\AgentOutcome;
 use App\Domain\Runner\WorkdirVcs;
+use App\Application\Kanban\ArchiveDeliveredTree;
 use App\Application\Kanban\ArchiveWorkdirs;
 use App\Domain\Runner\ResolutionStrategy;
 use App\Domain\Kanban\Transition;
@@ -1086,6 +1087,22 @@ final class RunnerSweepTest extends TestCase
 
         $moved = $this->issues->find($this->workspaceId, $this->issue->key()) ?? self::fail('issue vanished');
         self::assertSame($this->testingId->value(), $moved->statusId()->value());
+    }
+
+    public function testDeliveredArchivesTheTreeOnlyWhenChildrenAreFinal(): void
+    {
+        $child = $this->seedChildIssue('KAN-2', $this->inboxId);
+        $tree = new ArchiveDeliveredTree($this->issues, $this->statuses);
+        self::assertFalse($tree->canDeliver($this->issue));
+
+        $child->moveTo($this->doneId, new DateTimeImmutable());
+        $this->issues->update($child);
+        self::assertTrue($tree->canDeliver($this->issue));
+
+        $tree->archive($this->issue, new DateTimeImmutable());
+
+        self::assertTrue($this->issues->find($this->workspaceId, $this->issue->key())?->archived());
+        self::assertTrue($this->issues->find($this->workspaceId, $child->key())?->archived());
     }
 
     private function moveIssueTo(StatusId $statusId): void

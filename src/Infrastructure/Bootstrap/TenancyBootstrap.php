@@ -7,6 +7,7 @@ namespace App\Infrastructure\Bootstrap;
 use App\Application\Kanban\CreateBoard;
 use App\Application\Kanban\CreateColumn;
 use App\Application\Kanban\ArchiveIssue;
+use App\Application\Kanban\ArchiveDeliveredTree;
 use App\Application\Kanban\ArchiveWorkdirs;
 use App\Application\Kanban\WorkspaceStorage;
 use App\Application\Kanban\AttachRepository;
@@ -422,7 +423,7 @@ final readonly class TenancyBootstrap
                 new CreateIssue($issueRepository, $issueTypes, $statuses, $fields, $issueEvents, $issueKeys, $workdirs, $gitRepositories, $validateFieldValues, $guard),
                 new ReadIssue($issueRepository, $guard),
                 new UpdateIssue($issueRepository, $fields, $validateFieldValues, $issueEvents, $agents, $guard),
-                new MoveIssue($issueRepository, $issueTypes, $statuses, $transitions, $issueEvents, $guard),
+                new MoveIssue($issueRepository, $issueTypes, $statuses, $transitions, $issueEvents, $guard, new ArchiveDeliveredTree($issueRepository, $statuses)),
                 new CommentIssue($issueRepository, $issueComments, $issueEvents, $guard),
                 new ListIssueComments($issueRepository, $issueComments, $guard),
                 new ListIssueEvents($issueRepository, $issueEvents, $guard),
@@ -438,7 +439,7 @@ final readonly class TenancyBootstrap
                     $workdirs,
                     $issueTypes,
                     $statuses,
-                    new MoveIssue($issueRepository, $issueTypes, $statuses, $transitions, $issueEvents, $guard),
+                    new MoveIssue($issueRepository, $issueTypes, $statuses, $transitions, $issueEvents, $guard, new ArchiveDeliveredTree($issueRepository, $statuses)),
                     new CommentIssue($issueRepository, $issueComments, $issueEvents, $guard),
                     new GitHubPullRequests(
                         $gitRepositories,

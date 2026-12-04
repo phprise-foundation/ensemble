@@ -159,6 +159,8 @@ final readonly class OpenWardenExecutor implements AgentExecutor
             'ENS_COMMENT_FILE' => $context->commentPath(),
             'ENS_DESCRIPTION_FILE' => $context->descriptionPath(),
             'ENS_PROFILE_FILE' => $context->profilePath(),
+            'ENS_CHILDREN_FILE' => $context->childrenPath(),
+            'ENS_CHILD_TYPES' => implode(',', $context->childTypes()),
         ];
         foreach (self::CREDENTIAL_KEYS as $key) {
             $value = getenv($key);

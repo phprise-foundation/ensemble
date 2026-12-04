@@ -37,6 +37,7 @@ final readonly class MoveIssue
         private TransitionRepository $transitions,
         private IssueEventRepository $events,
         private WorkspaceGuard $guard,
+        private ?ArchiveDeliveredTree $delivery = null,
     ) {
     }
 
@@ -60,6 +61,9 @@ final readonly class MoveIssue
             return $issue;
         }
         if (!$sameStatus) {
+            if ($target->archivesOnEntry() && $this->delivery !== null && ! $this->delivery->canDeliver($issue)) {
+                throw new ValidationException('statusId', 'Every child issue must be final before delivery.');
+            }
             $this->guardTransition($issue, $target->workflowId(), $target);
             $at = new DateTimeImmutable();
             $issue->clearReadyToMerge();
@@ -77,6 +81,9 @@ final readonly class MoveIssue
                 $at,
             ));
             $this->reindex($workspaceId, $previous);
+            if ($target->archivesOnEntry() && $this->delivery !== null) {
+                $this->delivery->archive($issue, $at);
+            }
         }
         $this->place($workspaceId, $target->id(), $issue, $position);
 
