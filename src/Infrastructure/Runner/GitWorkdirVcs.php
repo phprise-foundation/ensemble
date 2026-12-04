@@ -81,6 +81,17 @@ final readonly class GitWorkdirVcs implements WorkdirVcs
     }
 
     #[Override]
+    public function isPublished(Workdir $workdir, string $path): bool
+    {
+        $repository = $this->bound($workdir);
+        if ($repository === null) {
+            return false;
+        }
+
+        return $this->git->isPublished($path, $this->branchOr($workdir));
+    }
+
+    #[Override]
     public function discard(Workdir $workdir, string $path): Outcome
     {
         return $this->git->discard($path);

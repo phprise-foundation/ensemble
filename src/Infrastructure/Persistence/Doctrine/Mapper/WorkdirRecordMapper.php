@@ -9,6 +9,7 @@ use App\Domain\Kanban\Workdir;
 use App\Domain\Kanban\WorkdirId;
 use App\Domain\Kanban\WorkdirKind;
 use App\Domain\Kanban\WorkdirState;
+use App\Domain\Kanban\WorkdirStorage;
 use App\Domain\Tenancy\WorkspaceId;
 use App\Domain\Vcs\GitRepositoryId;
 use App\Infrastructure\Persistence\Doctrine\Entity\WorkdirRecord;
@@ -29,6 +30,9 @@ final class WorkdirRecordMapper
             WorkdirState::from($record->state()),
             $record->createdAt(),
             $record->updatedAt(),
+            WorkdirStorage::from($record->storageState()),
+            $record->lastActivityAt(),
+            $record->snapshotKey(),
         );
     }
 
@@ -44,6 +48,9 @@ final class WorkdirRecordMapper
             $workdir->branch()?->value(),
             $workdir->createdAt(),
             $workdir->updatedAt(),
+            $workdir->storage()->value,
+            $workdir->lastActivityAt(),
+            $workdir->snapshotKey(),
         );
     }
 
@@ -55,6 +62,9 @@ final class WorkdirRecordMapper
             $workdir->repositoryId()?->value(),
             $workdir->branch()?->value(),
             $workdir->updatedAt(),
+            $workdir->storage()->value,
+            $workdir->lastActivityAt(),
+            $workdir->snapshotKey(),
         );
     }
 }

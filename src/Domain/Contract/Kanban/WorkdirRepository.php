@@ -24,4 +24,10 @@ interface WorkdirRepository
     public function findMany(WorkspaceId $workspaceId, array $ids): array;
 
     public function findByIssue(WorkspaceId $workspaceId, IssueId $ownerIssueId): ?Workdir;
+
+    /** @return list<Workdir> */
+    public function all(): array;
+
+    /** @return list<Workdir> */
+    public function forWorkspace(WorkspaceId $workspaceId): array;
 }

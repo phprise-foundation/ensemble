@@ -1,5 +1,20 @@
 # STATE
 
+## Ciclo de vida dos worktrees (2026-12-04)
+
+**Branch `feat/workdir-retention` (ainda não mesclada).**
+
+- `Workdir` ganhou `storage_state` (`hot`/`archived`), `last_activity_at` e
+  `snapshot_key`; a cada run o worktree é marcado como ativo.
+- `bin/workdirs archive [--days=7] [--workspace=<id>]` arquiva worktrees
+  ociosos ou de issues arquivadas **somente** quando a árvore está limpa e a
+  branch está no remote; se estiver sujo, tenta `preserve`; se o push falhar,
+  mantém quente e conta `failed`.
+- Scratch e issues com run ativo são ignorados; o comando reporta bytes
+  liberados.
+- Snapshot no R2 (B3) ainda não implementado; cota/uso/Clean (B4) pendentes.
+- Bar: **238 PHPUnit / 1742 assertions**, Psalm nível 1.
+
 ## Garantia de push ao fim de todo run (2026-12-03)
 
 **Branch `fix/preserve-work-on-failure` (ainda não mesclada).**

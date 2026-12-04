@@ -1,0 +1,61 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+use App\Application\Kanban\ArchiveWorkdirs;
+use App\Domain\Tenancy\WorkspaceId;
+use App\Infrastructure\Persistence\Doctrine\DoctrineEntityManagerFactory;
+use App\Infrastructure\Persistence\Doctrine\Mapper\GitRepositoryRecordMapper;
+use App\Infrastructure\Persistence\Doctrine\Mapper\IssueRecordMapper;
+use App\Infrastructure\Persistence\Doctrine\Mapper\RunRecordMapper;
+use App\Infrastructure\Persistence\Doctrine\Mapper\WorkdirRecordMapper;
+use App\Infrastructure\Persistence\Doctrine\Mapper\WorkspaceSecretRecordMapper;
+use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineGitRepositories;
+use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineIssueRepository;
+use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineRunRepository;
+use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineWorkdirRepository;
+use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineWorkspaceSecretRepository;
+use App\Infrastructure\Runner\GitClient;
+use App\Infrastructure\Runner\GitWorkdirVcs;
+use App\Infrastructure\Runner\VarWorkdirPaths;
+use App\Infrastructure\Security\SodiumSecretCipher;
+
+require 'vendor/autoload.php';
+
+$command = $argv[1] ?? 'archive';
+if ($command !== 'archive') {
+    fwrite(STDERR, "usage: bin/workdirs archive [--days=7] [--workspace=<id>]\n");
+    exit(2);
+}
+
+$options = getopt('', ['days:', 'workspace:']);
+$days = isset($options['days']) ? (int) $options['days'] : 7;
+$workspaceId = isset($options['workspace']) && $options['workspace'] !== ''
+    ? new WorkspaceId((string) $options['workspace'])
+    : null;
+
+$entityManager = DoctrineEntityManagerFactory::fromEnvironment()->create();
+$vcs = new GitWorkdirVcs(
+    new GitClient(),
+    new DoctrineGitRepositories($entityManager, new GitRepositoryRecordMapper()),
+    new DoctrineWorkspaceSecretRepository($entityManager, new WorkspaceSecretRecordMapper()),
+    SodiumSecretCipher::fromEnvironment(),
+);
+$paths = new VarWorkdirPaths((string) (getenv('ENSEMBLE_WORKDIR_ROOT') ?: '/var/lib/ensemble/workdirs'));
+
+$report = (new ArchiveWorkdirs(
+    new DoctrineWorkdirRepository($entityManager, new WorkdirRecordMapper()),
+    new DoctrineIssueRepository($entityManager, new IssueRecordMapper()),
+    new DoctrineRunRepository($entityManager, new RunRecordMapper()),
+    $vcs,
+    $paths,
+))->execute($workspaceId, new DateTimeImmutable(), $days);
+
+printf(
+    "archived=%d skipped=%d failed=%d freed=%d bytes\n",
+    $report->archived,
+    $report->skipped,
+    $report->failed,
+    $report->freedBytes,
+);

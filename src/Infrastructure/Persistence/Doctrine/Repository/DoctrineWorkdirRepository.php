@@ -98,4 +98,36 @@ final readonly class DoctrineWorkdirRepository implements WorkdirRepository
 
         return $record === null ? null : $this->mapper->toDomain($record);
     }
+
+    #[Override]
+    public function all(): array
+    {
+        /** @var list<WorkdirRecord> $records */
+        $records = $this->entityManager
+            ->createQueryBuilder()
+            ->select('w')
+            ->from(WorkdirRecord::class, 'w')
+            ->orderBy('w.updatedAt', 'ASC')
+            ->getQuery()
+            ->getResult();
+
+        return array_map(fn(WorkdirRecord $record): Workdir => $this->mapper->toDomain($record), $records);
+    }
+
+    #[Override]
+    public function forWorkspace(WorkspaceId $workspaceId): array
+    {
+        /** @var list<WorkdirRecord> $records */
+        $records = $this->entityManager
+            ->createQueryBuilder()
+            ->select('w')
+            ->from(WorkdirRecord::class, 'w')
+            ->where('w.workspaceId = :workspaceId')
+            ->setParameter('workspaceId', $workspaceId->value())
+            ->orderBy('w.updatedAt', 'ASC')
+            ->getQuery()
+            ->getResult();
+
+        return array_map(fn(WorkdirRecord $record): Workdir => $this->mapper->toDomain($record), $records);
+    }
 }

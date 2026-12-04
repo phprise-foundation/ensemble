@@ -36,6 +36,7 @@ use App\Domain\Kanban\Workdir;
 use App\Domain\Kanban\WorkdirId;
 use App\Domain\Kanban\WorkdirKind;
 use App\Domain\Kanban\WorkdirState;
+use App\Domain\Kanban\WorkdirStorage;
 use App\Domain\Model\ModelId;
 use App\Domain\Runner\ModelUsage;
 use App\Domain\Runner\Outcome;
@@ -48,6 +49,7 @@ use App\Domain\Runner\UsagePlan;
 use App\Domain\Runner\UsageReport;
 use App\Domain\Runner\WorkdirPaths;
 use App\Domain\Runner\WorkdirVcs;
+use App\Application\Kanban\ArchiveWorkdirs;
 use App\Domain\Runner\ResolutionStrategy;
 use App\Domain\Kanban\Transition;
 use App\Domain\Kanban\TransitionId;
@@ -988,6 +990,65 @@ final class RunnerSweepTest extends TestCase
         self::assertCount(3, $this->vcs->preserved);
     }
 
+    public function testArchivesAnIdlePublishedWorkdir(): void
+    {
+        $this->attachPending();
+        $path = $this->paths->path($this->workspaceId, $this->workdirId);
+        $this->paths->files[$path] = 1234;
+        $workdir = $this->workdirs->find($this->workspaceId, $this->workdirId) ?? self::fail('workdir vanished');
+        $workdir->markActive(new DateTimeImmutable('-10 days'));
+        $this->workdirs->update($workdir);
+
+        $report = (new ArchiveWorkdirs($this->workdirs, $this->issues, $this->runs, $this->vcs, $this->paths))
+            ->execute($this->workspaceId, new DateTimeImmutable(), 7);
+
+        self::assertSame(1, $report->archived);
+        self::assertSame(1234, $report->freedBytes);
+        self::assertSame([$path], $this->paths->removed);
+        self::assertSame(
+            WorkdirStorage::Archived,
+            $this->workdirs->find($this->workspaceId, $this->workdirId)?->storage(),
+        );
+    }
+
+    public function testKeepsAnUnpublishedWorkdirWhenPreserveFails(): void
+    {
+        $this->attachPending();
+        $path = $this->paths->path($this->workspaceId, $this->workdirId);
+        $this->paths->files[$path] = 900;
+        $workdir = $this->workdirs->find($this->workspaceId, $this->workdirId) ?? self::fail('workdir vanished');
+        $workdir->markActive(new DateTimeImmutable('-10 days'));
+        $this->workdirs->update($workdir);
+        $this->vcs->publishedToRemote = false;
+        $this->vcs->preserveFailure = 'push failed';
+
+        $report = (new ArchiveWorkdirs($this->workdirs, $this->issues, $this->runs, $this->vcs, $this->paths))
+            ->execute($this->workspaceId, new DateTimeImmutable(), 7);
+
+        self::assertSame(0, $report->archived);
+        self::assertSame(1, $report->failed);
+        self::assertSame([], $this->paths->removed);
+        self::assertSame(
+            WorkdirStorage::Hot,
+            $this->workdirs->find($this->workspaceId, $this->workdirId)?->storage(),
+        );
+    }
+
+    public function testArchivesTheWorktreeOfAnArchivedIssueImmediately(): void
+    {
+        $this->attachPending();
+        $path = $this->paths->path($this->workspaceId, $this->workdirId);
+        $this->paths->files[$path] = 500;
+        $this->issue->archive(new DateTimeImmutable());
+        $this->issues->update($this->issue);
+
+        $report = (new ArchiveWorkdirs($this->workdirs, $this->issues, $this->runs, $this->vcs, $this->paths))
+            ->execute($this->workspaceId, new DateTimeImmutable(), 7);
+
+        self::assertSame(1, $report->archived);
+        self::assertSame([$path], $this->paths->removed);
+    }
+
     private function moveIssueTo(StatusId $statusId): void
     {
         $this->issue->moveTo($statusId, new DateTimeImmutable());
@@ -1083,6 +1144,8 @@ final class RecordedVcs implements WorkdirVcs
 
     public ?string $preserveFailure = null;
 
+    public bool $publishedToRemote = true;
+
     public ?string $publishFailure = null;
 
     public function __construct()
@@ -1122,6 +1185,12 @@ final class RecordedVcs implements WorkdirVcs
         $this->preserved[] = $path;
 
         return Outcome::succeeded('wip pushed ' . $workdir->branch()->value());
+    }
+
+    #[Override]
+    public function isPublished(Workdir $workdir, string $path): bool
+    {
+        return $this->publishedToRemote;
     }
 
     #[Override]
@@ -1249,6 +1318,12 @@ final class RecordedExecutor implements AgentExecutor
 
 final class WorkdirPathsForTest implements WorkdirPaths
 {
+    /** @var array<string, int> */
+    public array $files = [];
+
+    /** @var list<string> */
+    public array $removed = [];
+
     #[Override]
     public function ensure(WorkspaceId $workspaceId, WorkdirId $workdirId): string
     {
@@ -1259,6 +1334,26 @@ final class WorkdirPathsForTest implements WorkdirPaths
     public function path(WorkspaceId $workspaceId, WorkdirId $workdirId): string
     {
         return 'var/workdirs/' . $workspaceId->value() . '/' . $workdirId->value();
+    }
+
+    #[Override]
+    public function exists(WorkspaceId $workspaceId, WorkdirId $workdirId): bool
+    {
+        return array_key_exists($this->path($workspaceId, $workdirId), $this->files);
+    }
+
+    #[Override]
+    public function size(WorkspaceId $workspaceId, WorkdirId $workdirId): int
+    {
+        return $this->files[$this->path($workspaceId, $workdirId)] ?? 0;
+    }
+
+    #[Override]
+    public function remove(WorkspaceId $workspaceId, WorkdirId $workdirId): void
+    {
+        $path = $this->path($workspaceId, $workdirId);
+        unset($this->files[$path]);
+        $this->removed[] = $path;
     }
 }
 

@@ -24,4 +24,7 @@ interface WorkdirVcs
 
     /** Updates a published work branch with the repository base branch. */
     public function sync(Workdir $workdir, string $path, BranchSyncStrategy $strategy): Outcome;
+
+    /** True when the working tree is clean and the branch is on the remote. */
+    public function isPublished(Workdir $workdir, string $path): bool;
 }

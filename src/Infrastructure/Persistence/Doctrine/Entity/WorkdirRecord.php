@@ -35,6 +35,15 @@ final class WorkdirRecord
     #[ORM\Column(type: 'string', length: 100, nullable: true)]
     private ?string $branch;
 
+    #[ORM\Column(name: 'storage_state', type: 'string', length: 16, options: ['default' => 'hot'])]
+    private string $storageState;
+
+    #[ORM\Column(name: 'last_activity_at', type: 'datetime_immutable', nullable: true)]
+    private ?DateTimeImmutable $lastActivityAt;
+
+    #[ORM\Column(name: 'snapshot_key', type: 'string', length: 255, nullable: true)]
+    private ?string $snapshotKey;
+
     #[ORM\Column(name: 'created_at', type: 'datetime_immutable')]
     private DateTimeImmutable $createdAt;
 
@@ -51,6 +60,9 @@ final class WorkdirRecord
         ?string $branch,
         DateTimeImmutable $createdAt,
         DateTimeImmutable $updatedAt,
+        string $storageState = 'hot',
+        ?DateTimeImmutable $lastActivityAt = null,
+        ?string $snapshotKey = null,
     ) {
         $this->id = $id;
         $this->workspaceId = $workspaceId;
@@ -61,6 +73,9 @@ final class WorkdirRecord
         $this->branch = $branch;
         $this->createdAt = $createdAt;
         $this->updatedAt = $updatedAt;
+        $this->storageState = $storageState;
+        $this->lastActivityAt = $lastActivityAt;
+        $this->snapshotKey = $snapshotKey;
     }
 
     public function id(): string
@@ -108,17 +123,38 @@ final class WorkdirRecord
         return $this->updatedAt;
     }
 
+    public function storageState(): string
+    {
+        return $this->storageState;
+    }
+
+    public function lastActivityAt(): ?DateTimeImmutable
+    {
+        return $this->lastActivityAt;
+    }
+
+    public function snapshotKey(): ?string
+    {
+        return $this->snapshotKey;
+    }
+
     public function sync(
         string $kind,
         string $state,
         ?string $repositoryId,
         ?string $branch,
         DateTimeImmutable $updatedAt,
+        string $storageState,
+        ?DateTimeImmutable $lastActivityAt,
+        ?string $snapshotKey,
     ): void {
         $this->kind = $kind;
         $this->state = $state;
         $this->repositoryId = $repositoryId;
         $this->branch = $branch;
         $this->updatedAt = $updatedAt;
+        $this->storageState = $storageState;
+        $this->lastActivityAt = $lastActivityAt;
+        $this->snapshotKey = $snapshotKey;
     }
 }

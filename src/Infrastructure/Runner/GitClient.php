@@ -76,6 +76,24 @@ final class GitClient implements RepositoryProbe
         return $this->push($path, $branch, false, $token, $provider);
     }
 
+    public function isPublished(string $path, string $branch): bool
+    {
+        if (!is_dir($path . '/.git')) {
+            return false;
+        }
+        $status = $this->git($path, ['status', '--porcelain']);
+        if ($status['exit'] !== 0 || trim($status['output']) !== '') {
+            return false;
+        }
+        $remote = $this->git($path, ['rev-parse', '--verify', 'origin/' . $branch]);
+        if ($remote['exit'] !== 0) {
+            return false;
+        }
+        $ahead = $this->git($path, ['rev-list', '--count', 'origin/' . $branch . '..HEAD']);
+
+        return $ahead['exit'] === 0 && trim($ahead['output']) === '0';
+    }
+
     public function discard(string $path): Outcome
     {
         $reset = $this->git($path, ['reset', '--hard', 'HEAD']);
