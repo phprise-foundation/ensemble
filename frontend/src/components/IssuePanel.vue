@@ -593,12 +593,13 @@ async function submitComment() {
       <AppIcon name="check" size="16" />
       <div>
         <strong>Ready to merge</strong>
-        <p v-if="pullRequestUrl" class="muted small">QA passed on the branch. Merge the PR to move the issue to Done.</p>
-        <p v-else class="muted small">
-          QA passed, but this issue shares the work branch with its parent. Merge the pull request from the issue that opened it.
+        <p v-if="!issue.canMerge" class="muted small">
+          QA passed, but this issue shares the work branch of its Story. Merge the pull request from the Story that owns the branch.
         </p>
+        <p v-else-if="pullRequestUrl" class="muted small">QA passed on the branch. Merge the PR to move the issue to Done.</p>
+        <p v-else class="muted small">QA passed. The pull request is being opened; refresh in a moment.</p>
       </div>
-      <button v-if="pullRequestUrl" class="button" :disabled="merging" @click="mergePullRequest">
+      <button v-if="issue.canMerge && pullRequestUrl" class="button" :disabled="merging" @click="mergePullRequest">
         {{ merging ? 'Merging…' : 'Merge PR' }}
       </button>
     </div>

@@ -1,5 +1,16 @@
 # STATE
 
+## Merge apenas no dono do workdir (2026-12-07)
+
+**Branch `fix/merge-owner-visibility` (ainda não mesclada).**
+
+- O presenter de issue expõe `canMerge` (a issue é dona do workdir). A UI só
+  mostra o botão **Merge PR** quando `canMerge` e existe `pullRequestUrl`;
+  subtasks mostram o aviso para mergear na Story.
+- Evita que Feats/Fixes legados (que compartilham o workdir do Epic) exibam um
+  botão que o backend agora recusa.
+- Bar: **257 PHPUnit / 1864 assertions**, Psalm 1, **277 frontend**.
+
 ## Story como unidade de integração (2026-12-07)
 
 **Branch `feat/story-integration-point` (ainda não mesclada).**
