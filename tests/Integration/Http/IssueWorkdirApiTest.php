@@ -86,6 +86,8 @@ final class IssueWorkdirApiTest extends TestCase
         self::assertSame('pending', $story['workdirState']);
         self::assertSame($story['workdirId'], $feat['workdirId']);
         self::assertSame($repository, $feat['repositoryId']);
+        self::assertTrue($story['canMerge']);
+        self::assertFalse($feat['canMerge']);
     }
 
     public function testAttachIsIdempotentAndConflictsOnAnotherRepository(): void
