@@ -36,7 +36,7 @@ const balancePercent = computed(() => {
 })
 const level = computed(() => {
   if (!data.value || data.value.creditMicros === null) return null
-  return balanceLevel(balancePercent.value).level
+  return balanceLevel(balancePercent.value)
 })
 const levelClass = computed(() => (level.value ? `usage-balance-${level.value.toLowerCase()}` : ''))
 const storagePercent = computed(() => {
