@@ -4,16 +4,20 @@ import AgentMonitor from '../src/components/AgentMonitor.vue'
 import IssueCard from '../src/components/IssueCard.vue'
 import StatusBadge from '../src/components/StatusBadge.vue'
 import BoardPage from '../src/views/BoardPage.vue'
+import ColumnsPage from '../src/views/ColumnsPage.vue'
+import StatusesPage from '../src/views/StatusesPage.vue'
+import TransitionsPage from '../src/views/TransitionsPage.vue'
 import { boardStore } from '../src/store/board.js'
 
 const seed = vi.hoisted(() => {
   const status = { id: 'todo', name: 'Todo', color: '#0052cc' }
+  const doing = { id: 'doing', name: 'Doing', color: '#2fbf71' }
   const issue = { id: 'i1', key: 'KANB-1', statusId: status.id, summary: 'Backlog item' }
-  return { status, issue }
+  return { status, doing, issue }
 })
 
 vi.mock('vue-router', () => ({
-  useRoute: () => ({ params: { boardId: 'b1' } }),
+  useRoute: () => ({ params: { boardId: 'b1', workflowId: 'w1' } }),
 }))
 
 vi.mock('../src/store/board.js', async () => {
@@ -22,7 +26,7 @@ vi.mock('../src/store/board.js', async () => {
     boardStore: {
       board: ref({ id: 'b1', name: 'Board', backlogStatusIds: [seed.status.id] }),
       boardColumns: ref([]),
-      boardStatuses: ref([seed.status]),
+      boardStatuses: ref([seed.status, seed.doing]),
       boardIssueTypes: ref([]),
       state: {
         boards: [],
@@ -30,13 +34,24 @@ vi.mock('../src/store/board.js', async () => {
         sources: [],
         agents: [],
         issues: [],
+        roles: [],
+        columns: [
+          { id: 'c1', boardId: 'b1', workflowId: 'w1', name: 'Todo', position: 0, wip: null, statusIds: [seed.status.id, seed.doing.id] },
+          { id: 'c2', boardId: 'b1', workflowId: 'w1', name: 'Empty', position: 1, wip: null, statusIds: [] },
+        ],
         loading: false,
         error: '',
       },
       setBoard: vi.fn(),
       loadBacklog: vi.fn(async () => [seed.issue]),
       searchIssues: vi.fn(async () => [seed.issue]),
-      status: (id) => (id === seed.status.id ? seed.status : undefined),
+      status: (id) => [seed.status, seed.doing].find((status) => status.id === id),
+      statusesOf: () => [seed.status, seed.doing],
+      transitionsOf: () => [
+        { id: 't1', name: 'Start', from: '*', to: seed.status.id, type: 'user' },
+        { id: 't2', name: '', from: seed.status.id, to: 'ghost', type: 'user' },
+      ],
+      role: () => null,
       agent: () => null,
       isOverdue: () => false,
       activityRunFor: () => null,
@@ -103,5 +118,50 @@ describe('StatusBadge parity on the agent monitor', () => {
     expect(badge.html()).toBe(expected.html())
 
     monitor.unmount()
+  })
+})
+
+describe('StatusBadge parity on the CRUD status surfaces', () => {
+  it('renders the status page title as a badge and keeps the color field in the editor', async () => {
+    const page = mount(StatusesPage)
+    const badge = page.find('.crud-card-title .status-badge')
+
+    expect(badge.exists()).toBe(true)
+    expect(badge.html()).toBe(mount(StatusBadge, { props: { status: seed.status } }).html())
+    expect(page.text()).not.toContain('Color')
+
+    await page.find('button[title="Edit"]').trigger('click')
+    const colorField = page.findAll('.modal-card .field').find((field) => field.text().includes('Color'))
+    expect(colorField.find('input[type="color"]').exists()).toBe(true)
+
+    page.unmount()
+  })
+
+  it('renders column status ids as badges and keeps the empty column fallback', () => {
+    const page = mount(ColumnsPage)
+    const cards = page.findAll('.crud-card')
+    const badges = cards[0].findAll('.crud-card-meta .status-badge')
+
+    expect(badges.map((badge) => badge.find('.status-badge-name').text())).toEqual(['Todo', 'Doing'])
+    expect(badges[0].html()).toBe(mount(StatusBadge, { props: { status: seed.status } }).html())
+    expect(badges[1].html()).toBe(mount(StatusBadge, { props: { status: seed.doing } }).html())
+    expect(cards[1].find('.crud-card-meta .status-list').text()).toBe('—')
+
+    page.unmount()
+  })
+
+  it('renders transition from/to as badges and keeps Any status for *', () => {
+    const page = mount(TransitionsPage)
+    const cards = page.findAll('.crud-card')
+    const first = cards[0].findAll('.crud-card-meta .status-badge')
+    const second = cards[1].findAll('.crud-card-meta .status-badge')
+    const anyStatus = { id: '*', name: 'Any status' }
+
+    expect(first.map((badge) => badge.find('.status-badge-name').text())).toEqual(['Any status', 'Todo'])
+    expect(first[0].html()).toBe(mount(StatusBadge, { props: { status: anyStatus } }).html())
+    expect(first[1].html()).toBe(mount(StatusBadge, { props: { status: seed.status } }).html())
+    expect(second.map((badge) => badge.find('.status-badge-name').text())).toEqual(['Todo', 'ghost'])
+
+    page.unmount()
   })
 })
