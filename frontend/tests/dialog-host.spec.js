@@ -107,6 +107,16 @@ describe('DialogHost', () => {
     await expect(alert).resolves.toBe(false)
   })
 
+  it('foca o confirmar quando a variante não tem cancelar', async () => {
+    for (const variant of ['info', 'success', 'warning']) {
+      const alert = dialog.alert({ title: 'Aviso', message: 'Tudo certo', variant })
+      await flush()
+      expect(document.activeElement).toBe(document.querySelector('.dialog-confirm'))
+      dialog.finish(true)
+      await expect(alert).resolves.toBe(true)
+    }
+  })
+
   it('permite uma caixa por vez', async () => {
     const { result: first } = await openConfirm()
     await expect(dialog.confirm({ title: 'Outra' })).resolves.toBe(false)

@@ -24,6 +24,7 @@ import {
 } from '../../shared/limits.js'
 
 const issue = boardStore.selectedIssue
+const panel = ref(null)
 const summaryInput = ref(null)
 const comment = ref('')
 const commentInput = ref(null)
@@ -177,6 +178,7 @@ watch(
     resolving.value = ''
     syncingConflict.value = ''
     mergeConflict.value = false
+    nextTick(() => panel.value?.focus())
   },
   { immediate: true },
 )
@@ -502,7 +504,7 @@ async function submitComment() {
 </script>
 
 <template>
-  <aside class="issue-panel" v-if="issue">
+  <aside ref="panel" class="issue-panel" tabindex="-1" v-if="issue">
     <header class="panel-header">
       <span class="card-id muted">{{ issue.id }}</span>
       <div class="spacer"></div>

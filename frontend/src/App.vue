@@ -133,12 +133,23 @@ watch([sidebarOpen, isNarrow], ([isOpen, narrow]) => {
 })
 
 watch(sidebarOpen, (isOpen, wasOpen) => {
-  if (wasOpen && !isOpen) {
-    nextTick(() => {
-      menuToggle.value?.focus()
-    })
+  if (!wasOpen || isOpen) {
+    return
   }
+  nextTick(() => {
+    if (focusBelongsToDrawer()) {
+      menuToggle.value?.focus()
+    }
+  })
 })
+
+function focusBelongsToDrawer() {
+  const active = document.activeElement
+  if (!active || active === document.body) {
+    return true
+  }
+  return Boolean(active.closest('#app-sidebar, .scrim'))
+}
 
 watch([sidebarCollapsed, copilotOpen, consoleOpen, consoleHeight], ([collapsed, copilot, console, height]) => {
   savePanels({
@@ -222,7 +233,7 @@ watch([sidebarCollapsed, copilotOpen, consoleOpen, consoleHeight], ([collapsed, 
         </div>
       </header>
 
-      <main class="main">
+      <main class="main" tabindex="-1" data-view-focus>
         <div v-if="!session.workspaceId" class="empty-workspace">
           <h2>No workspace yet</h2>
           <p class="muted">You are not a member of any workspace. Ask an administrator to add you to one.</p>

@@ -25,10 +25,16 @@ const sidebar = ref(null)
 
 const isModal = computed(() => props.isMobile && props.open)
 
+function focusViewContainer() {
+  const view = document.querySelector('[data-view-focus]') ?? document.querySelector('main')
+  view?.focus()
+}
+
 router.afterEach(() => {
   if (props.open) {
     emit('close')
   }
+  nextTick(focusViewContainer)
 })
 
 function focusableElements() {
