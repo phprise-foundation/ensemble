@@ -948,7 +948,7 @@ body.drawer-locked {
 .flag {
   font-size: 10px;
   font-weight: 600;
-  color: #04101f;
+  color: var(--text);
   border-radius: 3px;
   padding: 1px 6px;
 }
@@ -958,8 +958,40 @@ body.drawer-locked {
   color: #1a1000;
 }
 
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 20px;
+  max-width: 160px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  vertical-align: middle;
+}
+
+.status-badge-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--status-color, var(--border));
+  flex: 0 0 auto;
+}
+
+.status-badge-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
 .overdue-flag {
-  color: var(--sim);
+  color: var(--warning);
 }
 
 .avatar {

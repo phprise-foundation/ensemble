@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import { boardStore } from '../store/board.js'
+import { readableInk } from '../lib/readable-ink.js'
 import AppIcon from './AppIcon.vue'
 import Avatar from './Avatar.vue'
 
@@ -13,6 +14,7 @@ const props = defineProps({
 const emit = defineEmits(['dragstart', 'dragend', 'over', 'drop'])
 
 const status = computed(() => boardStore.status(props.issue.statusId))
+const statusInk = computed(() => readableInk(status.value?.color))
 const agent = computed(() => boardStore.agent(props.issue.assigneeId))
 const overdue = computed(() => boardStore.isOverdue(props.issue))
 const running = computed(() => boardStore.activityRunFor?.(props.issue.id) ?? null)
@@ -55,7 +57,7 @@ function onDragStart(event) {
     </div>
     <p class="card-summary">{{ issue.summary }}</p>
     <div class="card-flags">
-      <span class="flag" :style="{ background: status?.color }">{{ status?.name }}</span>
+      <span class="flag" :style="{ background: status?.color, color: statusInk }">{{ status?.name }}</span>
       <span v-if="overdue" class="flag overdue">aging</span>
       <span v-if="running" class="card-running" :title="`${runningAgent?.name ?? 'agent'} está executando`">
         <span class="card-running-dot" aria-hidden="true"></span>

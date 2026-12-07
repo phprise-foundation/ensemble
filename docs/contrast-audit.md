@@ -8,7 +8,9 @@ placeholders, error and warning notice text, status labels and badges.
 
 Method: WCAG 2.1 relative-luminance formula over sRGB. Alpha and `color-mix`
 values are first composited over the actual parent surface. Ratios are rounded
-to two decimals. Target: **>= 4.5:1** for normal text.
+to two decimals. Target: **>= 4.5:1** for normal text. Data-driven backgrounds
+(status colors and avatar colors) select `#000000` or `#ffffff` ink by luminance
+(`frontend/src/lib/readable-ink.js`), which keeps every valid hex at **>= 4.58:1**.
 
 Excluded by spec: logos, decorative imagery and disabled controls. Primary body
 text, headings, buttons and primary navigation labels are outside this audit.

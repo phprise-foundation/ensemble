@@ -98,6 +98,14 @@ describe('IssueCard: assignee renderiza via Avatar (KAN-128)', () => {
     expect(avatar.attributes('title'), 'sem agente, o tooltip e o termo do painel').toBe('Unassigned')
     expect(avatar.text(), 'o fallback neutro mostra "?" como conteudo').toBe('?')
   })
+
+  it('aplica tinta legivel sobre a cor do status', () => {
+    const card = mount(IssueCard, { props: { issue } })
+    const flag = card.find('.flag')
+
+    expect(flag.element.style.color, 'status escuro pede tinta clara').toBe('rgb(255, 255, 255)')
+    expect(flag.text()).toBe('In Progress')
+  })
 })
 
 describe('store real: contrato do POST de comentarios (KAN-128 onda 1)', () => {
