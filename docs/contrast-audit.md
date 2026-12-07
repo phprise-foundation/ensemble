@@ -28,6 +28,7 @@ backgrounds.
 | `--danger` | light | `#de350b` | `#bf3000` | Failed on `--bg` (4.17), `--surface-2` (4.05) and `--surface-3` (3.84) |
 | `--accent` | dark | `#3794ff` | `#4da3ff` | Failed on `--surface-2` (4.49) and `--surface-3` (4.12) |
 | `--syntax-comment` | dark | `#6a9955` | `#7fae6a` | Failed on `--surface-3` (3.79) and `--surface-2` (4.13) |
+| `--success` | light | `#1a7f37` | `#187a34` | Failed on `--surface-3` (4.29) once EWS-19 checked every tier |
 
 `--warn` and `--warning` were unified in the light theme. Dark `--warn`
 (`#ffab00`) and dark `--warning` (`#d29922`) already passed and were kept.
@@ -81,8 +82,9 @@ The proposed light `--danger: #c93400` did not survive verification against
 | `--accent` / `--surface-3` | 5.76 | 4.81 |
 | `--accent` / `--bg` | 6.25 | 6.35 |
 | `--accent` / 8% accent ready tint | 6.01 | 5.15 |
-| `--success` / `--surface` | 5.08 | 6.03 |
-| `--success` / `--surface-2` | 4.53 | 5.42 |
+| `--success` / `--surface` | 5.42 | 6.03 |
+| `--success` / `--surface-2` | 4.84 | 5.42 |
+| `--success` / `--surface-3` | 4.58 | 4.97 |
 | `--ok` / `--surface` | 7.04 | 8.65 |
 | `--syntax-type` / `--surface` | 6.82 (accent fallback) | 7.52 |
 | `--syntax-comment` / `--surface-3` | n/a (not declared; no light-theme usage) | 4.91 |
@@ -143,7 +145,7 @@ Files: `BoardPage.vue`, `BoardColumn.vue`, `IssueCard.vue`, `IssuePanel.vue`,
 | Panel role metadata (`.panel-meta .muted.small`) | `--muted` | `--surface` | 6.13 | 5.86 |
 | Workdir metadata and scratch hint (`.muted.small`) | `--muted` | `--surface` | 6.13 | 5.86 |
 | Register-repository / no-runs / no-comments empty text | `--muted` | `--surface` | 6.13 | 5.86 |
-| Run succeeded (`.run-succeeded`) | `--success` | `--surface-2` | 4.53 | 5.42 |
+| Run succeeded (`.run-succeeded`) | `--success` | `--surface-2` | 4.84 | 5.42 |
 | Run failed (`.run-failed`) | `--danger` | `--surface-2` | 5.15 | 4.96 |
 | Run running / claimed / leased | `--accent` | `--surface-2` | 6.08 | 5.25 |
 | Run skipped / cancelled | `--muted` | `--surface-2` | 5.46 | 5.27 |
@@ -342,7 +344,7 @@ Files: `AppCopilot.vue`, `UsagePanel.vue`.
 | Balance, Today, This month, Total charged, Tokens, Requests, Worktree storage labels | `--muted` | worst `--surface-2` | 5.46 | 5.27 |
 | Unit label ("USDT", storage value) | `--muted` | worst `--surface-2` | 5.46 | 5.27 |
 | Usage caption (`.usage-caption`) | `--muted` | worst `--surface-2` | 5.46 | 5.27 |
-| Healthy level label | `--success` | worst `--surface-2` | 4.53 | 5.42 |
+| Healthy level label | `--success` | worst `--surface-2` | 4.84 | 5.42 |
 | Low level label | `--warning` | worst `--surface-2` | 4.92 | 5.46 |
 | Critical level label | `--danger` | worst `--surface-2` | 5.15 | 4.96 |
 | Storage warning value (`.usage-warn`) | `--warning` | `--surface` | 5.52 | 6.07 |
@@ -372,7 +374,9 @@ other decorative imagery are excluded by spec.
 ## Verification
 
 - `npm run build` — passes.
-- `npm run test:unit` — 35 test files, 285 tests, all passing (Node 24.15.0).
+- `npm run test:unit` — 36 test files, 297 tests, all passing (Node 24.15.0).
+- `tests/theme-contrast.spec.js` keeps the token x surface matrix (including
+  tier-on-tier layering) at **>= 4.5:1** for both themes on every CI run.
 - `node --test tests/dark-theme.test.mjs` — 9 tests, all passing, including the
   new light-theme contrast guard.
 - Every row above is **>= 4.5:1** in both themes.
