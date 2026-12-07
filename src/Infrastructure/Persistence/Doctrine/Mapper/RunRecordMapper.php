@@ -31,6 +31,7 @@ final class RunRecordMapper
             $record->message(),
             $record->finishedAt(),
             $record->pullRequestUrl(),
+            $record->budgetMicros(),
         );
     }
 
@@ -51,6 +52,7 @@ final class RunRecordMapper
             $run->finishedAt(),
             $run->createdAt(),
             $run->pullRequestUrl(),
+            $run->budgetMicros(),
         );
     }
 
@@ -66,6 +68,7 @@ final class RunRecordMapper
             $run->startedAt(),
             $run->finishedAt(),
             $run->pullRequestUrl(),
+            $run->budgetMicros(),
         );
     }
 }
