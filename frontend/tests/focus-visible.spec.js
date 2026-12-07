@@ -55,4 +55,9 @@ describe('focus-visible baseline', () => {
       /\.profile-item:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--accent\)/,
     )
   })
+
+  it('marks the view container and the issue panel when they receive focus', () => {
+    expect(css).toMatch(/\.main:focus\s*\{[^}]*outline:\s*2px solid var\(--accent\)/)
+    expect(css).toMatch(/\.issue-panel:focus\s*\{[^}]*outline:\s*2px solid var\(--accent\)/)
+  })
 })

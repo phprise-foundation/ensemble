@@ -59,6 +59,26 @@ describe('AppSidebar drawer accessibility', () => {
     expect(document.activeElement?.closest('#app-sidebar')).toBeTruthy()
   })
 
+  it('returns focus to the trigger when the overlay drawer closes', async () => {
+    const trigger = document.createElement('button')
+    trigger.textContent = 'Open menu'
+    document.body.append(trigger)
+    trigger.focus()
+    const wrapper = mountSidebar({ open: false, isMobile: true })
+
+    await wrapper.setProps({ open: true })
+    await nextTick()
+    expect(document.activeElement?.closest('#app-sidebar')).toBeTruthy()
+
+    await wrapper.setProps({ open: false })
+    await nextTick()
+    await nextTick()
+    expect(document.activeElement).toBe(trigger)
+
+    wrapper.unmount()
+    trigger.remove()
+  })
+
   it('emits close on Escape and detaches the listener when the parent closes the drawer', async () => {
     const wrapper = mountSidebar({ open: true, isMobile: true })
     await nextTick()

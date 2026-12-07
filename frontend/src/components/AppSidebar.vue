@@ -24,6 +24,8 @@ const router = useRouter()
 const sidebar = ref(null)
 
 const isModal = computed(() => props.isMobile && props.open)
+let returnFocusTarget = null
+let navigationFocusPending = false
 
 function focusViewContainer() {
   const view = document.querySelector('[data-view-focus]') ?? document.querySelector('main')
@@ -31,10 +33,14 @@ function focusViewContainer() {
 }
 
 router.afterEach(() => {
+  navigationFocusPending = true
   if (props.open) {
     emit('close')
   }
-  nextTick(focusViewContainer)
+  nextTick(() => {
+    focusViewContainer()
+    navigationFocusPending = false
+  })
 })
 
 function focusableElements() {
@@ -99,7 +105,27 @@ function focusFirst() {
   first?.focus()
 }
 
+function captureReturnFocus() {
+  const active = document.activeElement
+  if (active && active !== document.body && typeof active.focus === 'function') {
+    returnFocusTarget = active
+  }
+}
+
+function restoreReturnFocus() {
+  const target = returnFocusTarget
+  returnFocusTarget = null
+  if (target?.isConnected) {
+    target.focus()
+    return
+  }
+  focusViewContainer()
+}
+
 function activateTrap() {
+  if (!returnFocusTarget?.isConnected) {
+    captureReturnFocus()
+  }
   attachKeydown()
   nextTick(focusFirst)
 }
@@ -111,9 +137,18 @@ watch(
       activateTrap()
       return
     }
-    if (wasOpen) {
-      detachKeydown()
+    if (!wasOpen) {
+      return
     }
+    detachKeydown()
+    if (!props.isMobile) {
+      return
+    }
+    if (navigationFocusPending) {
+      returnFocusTarget = null
+      return
+    }
+    nextTick(restoreReturnFocus)
   }
 )
 
