@@ -23,8 +23,8 @@ $mobile-breakpoint: 768px;
   --surface-3: #333333;
   --border: #454545;
   --text: #d4d4d4;
-  --muted: #858585;
-  --accent: #3794ff;
+  --muted: #a0a0a0;
+  --accent: #4da3ff;
   --accent-contrast: #ffffff;
   --selection: #264f78;
   --button-bg: #0e639c;
@@ -32,7 +32,7 @@ $mobile-breakpoint: 768px;
   --syntax-keyword: #c586c0;
   --syntax-function: #dcdcaa;
   --syntax-type: #4ec9b0;
-  --syntax-comment: #6a9955;
+  --syntax-comment: #7fae6a;
   --syntax-number: #b5cea8;
   --danger: #ff6b6b;
   --warn: #ffab00;
@@ -48,14 +48,14 @@ $mobile-breakpoint: 768px;
   --surface-3: #e9ecf1;
   --border: #dfe1e6;
   --text: #172b4d;
-  --muted: #6b778c;
+  --muted: #576279;
   --accent: #0052cc;
   --accent-contrast: #ffffff;
-  --danger: #de350b;
-  --warn: #ff8b00;
+  --danger: #bf3000;
+  --warn: #8f5f00;
   --ok: #006644;
   --success: #1a7f37;
-  --warning: #9a6700;
+  --warning: #8f5f00;
 }
 
 :root[data-theme='dark'] ::selection {
@@ -98,6 +98,12 @@ select {
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   padding: 7px 9px;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--muted);
+  opacity: 1;
 }
 
 textarea {
@@ -328,7 +334,6 @@ textarea {
   padding: 3px 6px;
   font-size: 11px;
   color: var(--muted);
-  opacity: 0.8;
 }
 
 .nav-entry > .label {
@@ -347,7 +352,6 @@ textarea {
   white-space: nowrap;
   font-size: 10.5px;
   color: var(--muted);
-  opacity: 0.75;
 }
 
 .icon-btn {
@@ -1153,7 +1157,7 @@ body.drawer-locked {
   align-items: center;
   gap: 6px;
   font-size: 12px;
-  color: var(--sim);
+  color: var(--warning);
   margin-bottom: 14px;
 }
 
@@ -1274,7 +1278,7 @@ body.drawer-locked {
 }
 
 .run-succeeded {
-  color: #46a758;
+  color: var(--success);
 }
 
 .run-failed {
@@ -2071,7 +2075,7 @@ body.drawer-locked {
   padding: 2px 8px;
   font: inherit;
   color: var(--accent-contrast, #fff);
-  background: var(--accent);
+  background: var(--button-bg, var(--accent));
   border: none;
   border-radius: 999px;
   cursor: pointer;
@@ -2326,7 +2330,7 @@ textarea[aria-invalid='true'] {
 
 .toast.error {
   border-left-width: 5px;
-  background: color-mix(in srgb, var(--danger) 8%, var(--surface-2));
+  background: color-mix(in srgb, var(--danger) 4%, var(--surface-2));
   padding: 12px 14px;
   box-shadow: 0 8px 24px color-mix(in srgb, var(--danger) 18%, transparent), var(--shadow);
 }
@@ -2790,7 +2794,7 @@ textarea[aria-invalid='true'] {
 }
 
 .usage-balance-low .usage-level {
-  color: #f59e0b;
+  color: var(--warning);
 }
 
 .usage-balance-critical .usage-level {
@@ -2819,7 +2823,7 @@ textarea[aria-invalid='true'] {
 }
 
 .usage-bar-warn span {
-  background: #f59e0b;
+  background: var(--warning);
 }
 
 .usage-caption {
@@ -2867,7 +2871,7 @@ textarea[aria-invalid='true'] {
 }
 
 .usage-warn {
-  color: #f59e0b;
+  color: var(--warning);
 }
 
 .usage-clean {
