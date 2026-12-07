@@ -1,6 +1,7 @@
 import { beforeEach, describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
 import CrudPage from '../src/components/CrudPage.vue'
+import StatusBadge from '../src/components/StatusBadge.vue'
 import { boardStore } from '../src/store/board.js'
 
 const statuses = [
@@ -138,6 +139,7 @@ describe('CrudPage status surfaces', () => {
     expect(first.map((badge) => badge.find('.status-badge-name').text())).toEqual(['Todo', 'Doing'])
     expect(first[0].attributes('style')).toContain('--status-color: #4c9aff')
     expect(first[1].attributes('style')).toContain('--status-color: #2fbf71')
+    expect(first[0].html()).toBe(mount(StatusBadge, { props: { status: statuses[0] } }).html())
     expect(second.map((badge) => badge.find('.status-badge-name').text())).toEqual(['Any status', 'ghost'])
   })
 
@@ -148,6 +150,7 @@ describe('CrudPage status surfaces', () => {
 
     expect(badges).toHaveLength(2)
     expect(badges.map((badge) => badge.find('.status-badge-name').text())).toEqual(['Todo', 'Doing'])
+    expect(badges[0].html()).toBe(mount(StatusBadge, { props: { status: statuses[0] } }).html())
     expect(cards[1].find('.crud-card-meta .status-badge').exists()).toBe(false)
     expect(cards[1].find('.crud-card-meta dd').text()).toBe('—')
   })
@@ -158,7 +161,9 @@ describe('CrudPage status surfaces', () => {
 
     expect(badge.exists()).toBe(true)
     expect(badge.find('.status-badge-name').text()).toBe('Todo')
+    expect(badge.find('.status-badge-dot').exists()).toBe(true)
     expect(badge.attributes('style')).toContain('--status-color: #4c9aff')
+    expect(badge.html()).toBe(mount(StatusBadge, { props: { status: { id: 'todo', name: 'Todo', color: '#4c9aff' } } }).html())
     expect(wrapper.find('.crud-card-title').text()).toBe('Todo')
   })
 })

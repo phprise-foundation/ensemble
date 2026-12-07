@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
+import AgentMonitor from '../src/components/AgentMonitor.vue'
 import IssueCard from '../src/components/IssueCard.vue'
+import StatusBadge from '../src/components/StatusBadge.vue'
 import BoardPage from '../src/views/BoardPage.vue'
+import { boardStore } from '../src/store/board.js'
 
 const seed = vi.hoisted(() => {
   const status = { id: 'todo', name: 'Todo', color: '#0052cc' }
@@ -81,5 +84,24 @@ describe('StatusBadge parity on the board', () => {
     expect(cardBadge.find('.status-badge-name').text()).toBe(seed.status.name)
 
     board.unmount()
+  })
+})
+
+describe('StatusBadge parity on the agent monitor', () => {
+  it('renders the running status with the same badge markup as the board', () => {
+    boardStore.state.activityAgents = [{ id: 'a1', name: 'Ken Kaneki', active: true, roleIds: [] }]
+    boardStore.state.activityRuns = [
+      { id: 'r1', agentId: 'a1', statusId: seed.status.id, issueKey: 'KANB-1', issueSummary: 'Work' },
+    ]
+
+    const monitor = mount(AgentMonitor)
+    const badge = monitor.find('[data-agent-state="running"] .status-badge')
+    const expected = mount(StatusBadge, { props: { status: seed.status } })
+
+    expect(badge.exists()).toBe(true)
+    expect(badge.find('.status-badge-dot').exists()).toBe(true)
+    expect(badge.html()).toBe(expected.html())
+
+    monitor.unmount()
   })
 })

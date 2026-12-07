@@ -222,6 +222,7 @@ describe('IssuePanel abas Comments e History', () => {
 
     const badge = wrapper.find('.field-status .status-badge')
     expect(badge.exists()).toBe(true)
+    expect(badge.find('.status-badge-dot').exists()).toBe(true)
     expect(badge.find('.status-badge-name').text()).toBe('To Develop')
     expect(badge.attributes('style')).toContain('--status-color: #4c9aff')
     wrapper.unmount()
@@ -234,6 +235,7 @@ describe('IssuePanel abas Comments e History', () => {
 
     const actions = wrapper.findAll('.status-action')
     expect(actions).toHaveLength(2)
+    expect(actions[0].find('.status-badge-dot').exists()).toBe(true)
     expect(actions[0].find('.status-badge-name').text()).toBe('In Development')
     expect(actions[0].find('.status-badge').attributes('style')).toContain('--status-color: #2fbf71')
     expect(actions[0].find('.status-action-name').text()).toBe('Start work')
@@ -319,6 +321,8 @@ describe('IssueHistory timeline', () => {
     const badges = entry.findAll('.history-text .status-badge')
 
     expect(badges).toHaveLength(2)
+    expect(badges[0].find('.status-badge-dot').exists()).toBe(true)
+    expect(badges[1].find('.status-badge-dot').exists()).toBe(true)
     expect(badges[0].find('.status-badge-name').text()).toBe('To Develop')
     expect(badges[1].find('.status-badge-name').text()).toBe('In Development')
     expect(badges[0].attributes('style')).toContain('--status-color: #4c9aff')

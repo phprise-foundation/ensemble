@@ -41,10 +41,6 @@ function resolveAgent(id) {
   return boardStore.agent(id)?.name ?? id
 }
 
-function resolveText(id) {
-  return id ? String(id) : '—'
-}
-
 const TEXT_FOR = {
   created: (event) => event.summary ?? 'Issue created',
   assignee: (event) =>

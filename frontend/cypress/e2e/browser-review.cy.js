@@ -137,6 +137,7 @@ describe('browser review: editors, columns and history', () => {
     cy.intercept('POST', '**/api/workspaces/*/boards/*/columns/reorder').as('reorderColumns')
 
     cy.visitApp(`/#/boards/${kanban.id}/columns`)
+    cy.get('.table-row .crud-card-meta .status-badge').should('have.length.at.least', 1)
     cy.contains('button', 'New column').click()
     field('Name').find('input').type(name)
     field('Position').find('input').clear().type('5')
