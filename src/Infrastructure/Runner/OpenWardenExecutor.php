@@ -41,10 +41,17 @@ final readonly class OpenWardenExecutor implements AgentExecutor
         AgentRunContext $context,
     ): Outcome
     {
+        $budget = $context->remainingBudgetMicros();
+        if ($budget !== null && $budget <= 0) {
+            return Outcome::failed('the run has no budget available');
+        }
         $internal = $this->catalog->resolve($agent->model())->internal();
         $result = $this->run($internal, $workdirPath, $prompt, $context);
         if ($result['exit'] === 0) {
             return Outcome::succeeded($this->trim($result['output']), $result['usage']);
+        }
+        if ($result['exit'] === 3) {
+            return Outcome::failed('the run reached its cost budget', $result['usage']);
         }
 
         return Outcome::failed('open-warden failed: ' . $this->trim($result['output']), $result['usage']);

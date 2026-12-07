@@ -79,7 +79,31 @@ final readonly class YamlModelCatalog
             $this->optional($entry, 'fallback_model'),
             $this->optional($entry, 'subagent'),
             $this->optional($entry, 'fallback_subagent'),
+            $this->factor($entry, $id),
         );
+    }
+
+    /** @param array<array-key, mixed> $entry */
+    private function factor(array $entry, string $id): float
+    {
+        if (! isset($entry['budget_factor'])) {
+            return 0.2;
+        }
+        if (! is_numeric($entry['budget_factor'])) {
+            throw new ValidationException(
+                'models',
+                sprintf('Model "%s" needs a numeric "budget_factor".', $id),
+            );
+        }
+        $factor = (float) $entry['budget_factor'];
+        if ($factor <= 0.0 || $factor > 1.0) {
+            throw new ValidationException(
+                'models',
+                sprintf('Model "%s" needs a "budget_factor" between 0 and 1.', $id),
+            );
+        }
+
+        return $factor;
     }
 
     /** @param array<array-key, mixed> $entry */

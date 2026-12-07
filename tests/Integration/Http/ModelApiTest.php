@@ -37,9 +37,9 @@ final class ModelApiTest extends TestCase
 
         $flash = $body['models'][1];
         self::assertSame('Ensemble 26.1 Flash', $flash['name']);
-        self::assertEquals(0.02, $flash['pricePerMillion']['cachedInputTokens']);
-        self::assertEquals(0.3, $flash['pricePerMillion']['inputTokens']);
-        self::assertEquals(1.0, $flash['pricePerMillion']['outputTokens']);
+        self::assertEquals(0.01, $flash['pricePerMillion']['cachedInputTokens']);
+        self::assertEquals(0.31, $flash['pricePerMillion']['inputTokens']);
+        self::assertEquals(1.2, $flash['pricePerMillion']['outputTokens']);
         self::assertArrayNotHasKey('internal', $flash);
         self::assertArrayNotHasKey('model', $flash);
     }
