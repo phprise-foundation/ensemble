@@ -8,6 +8,7 @@ import {
   extractThemeTokens,
   isHexColor,
   parseHexColor,
+  relativeLuminance,
   resolveLayers,
 } from './support/contrast.js'
 
@@ -110,6 +111,30 @@ function unclassifiedTokens(tokens) {
   )
 }
 
+function failingInkOver(tokens, tier) {
+  return relativeLuminance(surfaceColor(tokens, tier)) < 0.5 ? '#000000' : '#ffffff'
+}
+
+function regressionPairs(tokens) {
+  return TEXT_TOKENS.filter((token) => tokens.has(token)).flatMap((token) =>
+    SURFACE_TIERS.map((tier) => ({ token, tier })),
+  )
+}
+
+function undetectedRegressions(tokens) {
+  return regressionPairs(tokens).filter(({ token, tier }) => {
+    const regressed = new Map(tokens)
+    regressed.set(token, failingInkOver(tokens, tier))
+    return !failingPairs(regressed).some((failure) =>
+      failure.startsWith(`${token} over ${tier.name} =`),
+    )
+  })
+}
+
+function regressionLabel({ token, tier }) {
+  return `${token} over ${tier.name}`
+}
+
 describe.each(Object.entries(THEMES))('%s theme contrast guard', (theme, selector) => {
   const tokens = extractThemeTokens(css, selector)
 
@@ -127,12 +152,9 @@ describe.each(Object.entries(THEMES))('%s theme contrast guard', (theme, selecto
     expect(failures, failures.join('\n')).toEqual([])
   })
 
-  it('flags a token that drops below WCAG AA on any tier', () => {
-    const regressed = new Map(tokens)
-    regressed.set(theme === 'dark' ? '--muted' : '--success', theme === 'dark' ? '#858585' : '#1a7f37')
-    const failures = failingPairs(regressed)
-    expect(failures).not.toEqual([])
-    expect(failures.some((failure) => failure.includes('--surface-3'))).toBe(true)
+  it('flags every text token when it drops below WCAG AA on any tier', () => {
+    const undetected = undetectedRegressions(tokens).map(regressionLabel)
+    expect(undetected, undetected.join('\n')).toEqual([])
   })
 })
 
