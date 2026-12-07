@@ -4,6 +4,8 @@ COPY composer.json composer.lock ./
 RUN composer install --no-dev --no-scripts --no-interaction --prefer-dist --optimize-autoloader
 
 FROM node:24 AS frontend
+ARG ENSEMBLE_VERSION=dev
+ENV VITE_ENSEMBLE_VERSION=$ENSEMBLE_VERSION
 WORKDIR /frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci

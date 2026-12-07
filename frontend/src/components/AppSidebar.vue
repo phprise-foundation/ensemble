@@ -10,6 +10,7 @@ import { session } from '../store/session.js'
 import { dialog } from '../store/dialog.js'
 import { toast } from '../store/toast.js'
 import { isActiveLeaf, sidebarNavigation, railSections } from '../navigation.js'
+import { appVersion } from '../version.js'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -571,6 +572,8 @@ async function removeEntity(kind, id, label) {
         </div>
       </div>
     </nav>
+
+    <p v-if="!collapsed" class="sidebar-version" :title="`Ensemble ${appVersion}`">{{ appVersion }}</p>
 
   </aside>
   <Teleport to="body">
