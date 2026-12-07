@@ -6,12 +6,16 @@ import { dialog } from '../store/dialog.js'
 import { toast } from '../store/toast.js'
 import AppIcon from './../components/AppIcon.vue'
 import ToggleSwitch from './../components/ToggleSwitch.vue'
+import { useDialogFocus } from '../composables/useDialogFocus.js'
 
 const route = useRoute()
 const types = computed(() => boardStore.issueTypesOf(route.params.workflowId))
 const editing = ref(false)
 const draft = ref({})
 const error = ref('')
+const modalCard = ref(null)
+
+useDialogFocus(modalCard, editing)
 
 const slugify = (text) =>
   String(text || '')
@@ -182,7 +186,7 @@ async function remove(type) {
     </div>
 
     <div v-if="editing" class="modal" @click.self="editing = false">
-      <div class="modal-card">
+      <div ref="modalCard" class="modal-card">
         <header class="modal-header">
           <h3>{{ draft.id ? 'Edit issue type' : 'New issue type' }}</h3>
           <button class="icon-btn" title="Close" aria-label="Close" @click="editing = false"><AppIcon name="close" size="20" /></button>

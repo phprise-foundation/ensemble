@@ -9,6 +9,7 @@ import Avatar from '../components/Avatar.vue'
 import MarkdownText from '../components/MarkdownText.vue'
 import MarkdownTextarea from '../components/MarkdownTextarea.vue'
 import { imageFileError, readImageFile } from '../lib/image-upload.js'
+import { useDialogFocus } from '../composables/useDialogFocus.js'
 
 const route = useRoute()
 const agents = computed(() => boardStore.agentsOf(route.params.teamId))
@@ -16,10 +17,13 @@ const roles = computed(() => boardStore.rolesOf(route.params.teamId))
 const profiles = computed(() => boardStore.profilesOf(route.params.teamId))
 const models = computed(() => boardStore.state.models || [])
 const defaultModel = computed(() => boardStore.state.defaultModel || '')
+const modalCard = ref(null)
 
 const editing = ref(false)
 const draft = ref({})
 const error = ref('')
+
+useDialogFocus(modalCard, editing)
 
 function openCreate() {
   draft.value = { teamId: route.params.teamId, name: '', whoAmI: '', age: null, maritalStatus: 'single', roleIds: [], profileId: profiles.value[0]?.id || '', portrait: '', avatarColor: '#4c9aff', language: 'en', modelId: defaultModel.value, dailyBudgetUsd: 0, requestsPerMinute: 0, tokensPerMinute: 0, gender: 'not_informed' }
@@ -147,7 +151,7 @@ onMounted(() => {
     </div>
 
     <div v-if="editing" class="modal" @click.self="editing = false">
-      <div class="modal-card">
+      <div ref="modalCard" class="modal-card">
         <header class="modal-header">
           <h3>{{ draft.id ? 'Edit agent' : 'New agent' }}</h3>
           <button class="icon-btn" title="Close" aria-label="Close" @click="editing = false"><AppIcon name="close" size="20" /></button>

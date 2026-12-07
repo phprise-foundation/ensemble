@@ -5,6 +5,7 @@ import SecretsSkeleton from '../components/skeletons/SecretsSkeleton.vue'
 import { boardStore } from '../store/board.js'
 import { dialog } from '../store/dialog.js'
 import { toast } from '../store/toast.js'
+import { useDialogFocus } from '../composables/useDialogFocus.js'
 
 const secrets = computed(() => boardStore.state.secrets)
 const loading = ref(true)
@@ -14,6 +15,11 @@ const rotating = ref(null)
 const draft = ref({ name: '', value: '' })
 const formError = ref('')
 const saving = ref(false)
+const createCard = ref(null)
+const rotateCard = ref(null)
+
+useDialogFocus(createCard, creating)
+useDialogFocus(rotateCard, () => Boolean(rotating.value))
 
 onMounted(load)
 
@@ -149,7 +155,7 @@ function format(value) {
     </div>
 
     <div v-if="creating" class="modal" @click.self="close">
-      <div class="modal-card">
+      <div ref="createCard" class="modal-card">
         <header class="modal-header">
           <h3>New secret</h3>
           <button class="icon-btn" title="Close" aria-label="Close" @click="close">
@@ -175,7 +181,7 @@ function format(value) {
     </div>
 
     <div v-if="rotating" class="modal" @click.self="close">
-      <div class="modal-card">
+      <div ref="rotateCard" class="modal-card">
         <header class="modal-header">
           <h3>Rotate "{{ rotating.name }}"</h3>
           <button class="icon-btn" title="Close" aria-label="Close" @click="close">

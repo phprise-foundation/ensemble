@@ -4,6 +4,7 @@ import { boardStore } from '../store/board.js'
 import { dialog } from '../store/dialog.js'
 import { toast } from '../store/toast.js'
 import { useFocusFallback } from '../composables/useFocusFallback.js'
+import { useDialogFocus } from '../composables/useDialogFocus.js'
 import AppIcon from './AppIcon.vue'
 import ToggleSwitch from './ToggleSwitch.vue'
 import MarkdownTextarea from './MarkdownTextarea.vue'
@@ -15,6 +16,7 @@ import { statusOf } from '../lib/status.js'
 const props = defineProps({ schema: { type: Object, required: true } })
 
 const crudRoot = ref(null)
+const modalCard = ref(null)
 
 useFocusFallback({
   root: crudRoot,
@@ -34,6 +36,8 @@ const error = ref('')
 const dragRowId = ref(null)
 const dropRowId = ref(null)
 const canReorder = computed(() => typeof props.schema.reorder === 'function')
+
+useDialogFocus(modalCard, editing)
 
 function optionsFor(field) {
   return typeof field.options === 'function' ? field.options(draft.value) : field.options || []
@@ -246,7 +250,7 @@ async function remove(row) {
     </div>
 
     <div v-if="editing" class="modal" @click.self="editing = false">
-      <div class="modal-card">
+      <div ref="modalCard" class="modal-card">
         <header class="modal-header">
           <h3>{{ draft.id ? `Edit ${schema.singular}` : `New ${schema.singular}` }}</h3>
           <button class="icon-btn" title="Close" aria-label="Close" @click="editing = false"><AppIcon name="close" size="20" /></button>
