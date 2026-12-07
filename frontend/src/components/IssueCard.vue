@@ -1,9 +1,10 @@
 <script setup>
 import { computed } from 'vue'
 import { boardStore } from '../store/board.js'
-import { readableInk } from '../lib/readable-ink.js'
+import { statusOf } from '../lib/status.js'
 import AppIcon from './AppIcon.vue'
 import Avatar from './Avatar.vue'
+import StatusBadge from './StatusBadge.vue'
 
 const props = defineProps({
   issue: { type: Object, required: true },
@@ -13,8 +14,7 @@ const props = defineProps({
 
 const emit = defineEmits(['dragstart', 'dragend', 'over', 'drop'])
 
-const status = computed(() => boardStore.status(props.issue.statusId))
-const statusInk = computed(() => readableInk(status.value?.color))
+const status = computed(() => statusOf(props.issue.statusId))
 const agent = computed(() => boardStore.agent(props.issue.assigneeId))
 const overdue = computed(() => boardStore.isOverdue(props.issue))
 const running = computed(() => boardStore.activityRunFor?.(props.issue.id) ?? null)
@@ -35,7 +35,6 @@ function onDragStart(event) {
   <article
     class="card"
     :class="{ dragging, 'drop-target': dropTarget, overdue }"
-    :style="{ '--status-color': status?.color }"
     draggable="true"
     @dragstart="onDragStart"
     @dragend="emit('dragend')"
@@ -57,7 +56,7 @@ function onDragStart(event) {
     </div>
     <p class="card-summary">{{ issue.summary }}</p>
     <div class="card-flags">
-      <span class="flag" :style="{ background: status?.color, color: statusInk }">{{ status?.name }}</span>
+      <StatusBadge :status="status" />
       <span v-if="overdue" class="flag overdue">aging</span>
       <span v-if="running" class="card-running" :title="`${runningAgent?.name ?? 'agent'} está executando`">
         <span class="card-running-dot" aria-hidden="true"></span>

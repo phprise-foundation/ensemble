@@ -4,10 +4,12 @@ import { useRoute } from 'vue-router'
 import { boardStore } from '../store/board.js'
 import BoardColumn from '../components/BoardColumn.vue'
 import IssuePanel from '../components/IssuePanel.vue'
+import StatusBadge from '../components/StatusBadge.vue'
 import AppIcon from '../components/AppIcon.vue'
 import FieldLimit from '../components/FieldLimit.vue'
 import FieldValueInput from '../components/FieldValueInput.vue'
 import MarkdownTextarea from '../components/MarkdownTextarea.vue'
+import { statusOf } from '../lib/status.js'
 import { toast } from '../store/toast.js'
 import { DESCRIPTION_LIMIT, SUMMARY_LIMIT, countCharacters, limitError, limitExceeded } from '../../shared/limits.js'
 
@@ -364,7 +366,7 @@ async function drop(columnId, beforeId) {
         <button v-for="issue in searchResults" :key="issue.id" class="search-result" @click="openFound(issue)">
           <strong>{{ issue.key }}</strong>
           <span>{{ issue.summary }}</span>
-          <span class="muted small">{{ boardStore.status(issue.statusId)?.name || issue.statusId }}</span>
+          <StatusBadge :status="statusOf(issue.statusId)" />
           <span v-if="issue.archived" class="badge">archived</span>
         </button>
       </div>
@@ -376,7 +378,7 @@ async function drop(columnId, beforeId) {
         <p v-if="backlogLoading" class="muted pad">Loading backlog…</p>
         <p v-else-if="!backlogGroups.length" class="muted pad">No issues in the backlog.</p>
         <div v-for="group in backlogGroups" :key="group.status.id" class="backlog-group">
-          <h3>{{ group.status.name }} <span class="muted small">{{ group.issues.length }}</span></h3>
+          <h3><StatusBadge :status="group.status" /> <span class="muted small">{{ group.issues.length }}</span></h3>
           <button v-for="issue in group.issues" :key="issue.id" class="backlog-card" @click="openFound(issue)">
             <strong>{{ issue.key }}</strong>
             <span>{{ issue.summary }}</span>

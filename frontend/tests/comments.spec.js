@@ -99,12 +99,13 @@ describe('IssueCard: assignee renderiza via Avatar (KAN-128)', () => {
     expect(avatar.text(), 'o fallback neutro mostra "?" como conteudo').toBe('?')
   })
 
-  it('aplica tinta legivel sobre a cor do status', () => {
+  it('renders the shared StatusBadge for the card status', () => {
     const card = mount(IssueCard, { props: { issue } })
-    const flag = card.find('.flag')
+    const badge = card.find('.card-flags .status-badge')
 
-    expect(flag.element.style.color, 'status escuro pede tinta clara').toBe('rgb(255, 255, 255)')
-    expect(flag.text()).toBe('In Progress')
+    expect(badge.exists(), 'card status uses the shared StatusBadge').toBe(true)
+    expect(badge.find('.status-badge-name').text()).toBe('In Progress')
+    expect(badge.attributes('style')).toContain('--status-color: #0052cc')
   })
 })
 

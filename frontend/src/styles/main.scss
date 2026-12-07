@@ -854,7 +854,6 @@ body.drawer-locked {
 .card {
   background: var(--surface-2);
   border: 1px solid var(--border);
-  border-left: 4px solid var(--status-color, var(--border));
   border-radius: var(--radius-sm);
   padding: 9px 10px;
   cursor: pointer;
