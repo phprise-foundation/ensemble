@@ -507,7 +507,17 @@ async function removeEntity(kind, id, label) {
 
         <div class="submenu">
           <!-- Boards -->
-          <div class="nav-entry" :class="{ open: openBoards }" title="Boards" @click="openBoards = !openBoards">
+          <div
+            class="nav-entry"
+            :class="{ open: openBoards }"
+            title="Boards"
+            role="button"
+            tabindex="0"
+            :aria-expanded="openBoards"
+            @click="openBoards = !openBoards"
+            @keydown.enter.prevent.self="openBoards = !openBoards"
+            @keydown.space.prevent.self="openBoards = !openBoards"
+          >
             <AppIcon name="board" size="18" />
             <span>Boards</span>
             <AppIcon class="chevron" name="chevron" size="14" />
@@ -529,7 +539,17 @@ async function removeEntity(kind, id, label) {
           </div>
 
           <!-- Workflows -->
-          <div class="nav-entry" :class="{ open: openWorkflows }" title="Workflows" @click="openWorkflows = !openWorkflows">
+          <div
+            class="nav-entry"
+            :class="{ open: openWorkflows }"
+            title="Workflows"
+            role="button"
+            tabindex="0"
+            :aria-expanded="openWorkflows"
+            @click="openWorkflows = !openWorkflows"
+            @keydown.enter.prevent.self="openWorkflows = !openWorkflows"
+            @keydown.space.prevent.self="openWorkflows = !openWorkflows"
+          >
             <AppIcon name="layers" size="18" />
             <span>Workflows</span>
             <AppIcon class="chevron" name="chevron" size="14" />
@@ -556,7 +576,17 @@ async function removeEntity(kind, id, label) {
           </div>
 
           <!-- Teams -->
-          <div class="nav-entry" :class="{ open: openTeams }" title="Teams" @click="openTeams = !openTeams">
+          <div
+            class="nav-entry"
+            :class="{ open: openTeams }"
+            title="Teams"
+            role="button"
+            tabindex="0"
+            :aria-expanded="openTeams"
+            @click="openTeams = !openTeams"
+            @keydown.enter.prevent.self="openTeams = !openTeams"
+            @keydown.space.prevent.self="openTeams = !openTeams"
+          >
             <AppIcon name="agents" size="18" />
             <span>Teams</span>
             <AppIcon class="chevron" name="chevron" size="14" />
@@ -583,7 +613,17 @@ async function removeEntity(kind, id, label) {
           </div>
 
           <!-- Sources -->
-          <div class="nav-entry" :class="{ open: openSources }" title="Sources" @click="openSources = !openSources">
+          <div
+            class="nav-entry"
+            :class="{ open: openSources }"
+            title="Sources"
+            role="button"
+            tabindex="0"
+            :aria-expanded="openSources"
+            @click="openSources = !openSources"
+            @keydown.enter.prevent.self="openSources = !openSources"
+            @keydown.space.prevent.self="openSources = !openSources"
+          >
             <AppIcon name="folder" size="18" />
             <span>Sources</span>
             <AppIcon class="chevron" name="chevron" size="14" />
