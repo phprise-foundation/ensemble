@@ -140,7 +140,10 @@ final readonly class MergePullRequest
             }
         }
 
-        throw new ValidationException('pullRequest', 'The issue has no pull request to merge.');
+        throw new ValidationException(
+            'pullRequest',
+            'The issue has no pull request of its own; its work is on a shared branch. Merge from the issue that opened the pull request.',
+        );
     }
 
     private function pullRequestNumber(string $url): int
