@@ -1,5 +1,16 @@
 # STATE
 
+## Versão da release na UI (2026-12-07)
+
+**Branch `feat/ui-version` (ainda não mesclada).**
+
+- O build do frontend recebe a tag da release (`ENSEMBLE_VERSION` como build-arg
+  do Docker) e injeta em `VITE_ENSEMBLE_VERSION`; a sidebar exibe a versão
+  discretamente no rodapé (`user-select: all`), oculta no modo rail.
+- Builds sem tag mostram `dev`. Sem endpoint novo: o valor vai no bundle e
+  aparece nos prints de teste para identificar a versão exata.
+- Bar: **250 PHPUnit / 1824 assertions**, Psalm 1, **277 frontend**.
+
 ## DeepSeek primário e orçamento em custo real (2026-12-07)
 
 **Branch `feat/model-catalog-cost-budget` (ainda não mesclada).**

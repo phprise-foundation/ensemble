@@ -26,6 +26,8 @@ jobs:
           tags: |
             esdrasschonevald/ensemble:${{ github.ref_name }}
             esdrasschonevald/ensemble:latest
+          build-args: |
+            ENSEMBLE_VERSION=${{ github.ref_name }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
