@@ -29,18 +29,27 @@ function onDragStart(event) {
   event.dataTransfer.setData('text/plain', props.issue.id)
   emit('dragstart')
 }
+
+function select() {
+  boardStore.select(props.issue.id)
+}
 </script>
 
 <template>
   <article
     class="card"
     :class="{ dragging, 'drop-target': dropTarget, overdue }"
+    role="button"
+    tabindex="0"
+    :aria-label="issue.summary"
     draggable="true"
     @dragstart="onDragStart"
     @dragend="emit('dragend')"
     @dragover.prevent.stop="emit('over')"
     @drop.prevent.stop="emit('drop')"
-    @click="boardStore.select(issue.id)"
+    @click="select"
+    @keydown.enter.prevent="select"
+    @keydown.space.prevent="select"
   >
     <div class="card-top">
       <Avatar
