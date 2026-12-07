@@ -20,10 +20,14 @@ final class Workspace
         WorkspacePrefix $prefix,
         private readonly ?DateTimeImmutable $createdAt = null,
         ?int $creditMicros = null,
+        private int $bonusMicros = 0,
+        private int $bonusConsumedMicros = 0,
+        private ?DateTimeImmutable $bonusExpiresAt = null,
     ) {
         $this->name = new StringObject($this->validName($name));
         $this->prefix = $prefix;
         $this->creditMicros = $this->validCredit($creditMicros);
+        $this->validBonus($bonusMicros, $bonusConsumedMicros);
     }
 
     public function id(): WorkspaceId
@@ -56,6 +60,57 @@ final class Workspace
         $this->creditMicros = $this->validCredit($creditMicros);
     }
 
+    public function bonusMicros(): int
+    {
+        return $this->bonusMicros;
+    }
+
+    public function bonusConsumedMicros(): int
+    {
+        return $this->bonusConsumedMicros;
+    }
+
+    public function bonusExpiresAt(): ?DateTimeImmutable
+    {
+        return $this->bonusExpiresAt;
+    }
+
+    public function grantBonus(int $micros, DateTimeImmutable $expiresAt): void
+    {
+        if ($micros < 0) {
+            throw new ValidationException('bonusMicros', 'The bonus must not be negative.');
+        }
+        $this->bonusMicros = $micros;
+        $this->bonusConsumedMicros = 0;
+        $this->bonusExpiresAt = $expiresAt;
+    }
+
+    public function consumeBonus(int $chargedMicros, DateTimeImmutable $now): void
+    {
+        $used = min(max(0, $chargedMicros), $this->bonusRemainingMicros($now));
+        $this->bonusConsumedMicros += $used;
+    }
+
+    public function bonusRemainingMicros(DateTimeImmutable $now): int
+    {
+        if ($this->bonusExpiresAt === null || $this->bonusExpiresAt <= $now) {
+            return 0;
+        }
+
+        return max(0, $this->bonusMicros - $this->bonusConsumedMicros);
+    }
+
+    public function availableMicros(int $chargedMicros, DateTimeImmutable $now): ?int
+    {
+        if ($this->creditMicros === null) {
+            return null;
+        }
+        $paidUsed = max(0, $chargedMicros - $this->bonusConsumedMicros);
+        $paidRemaining = max(0, $this->creditMicros - $paidUsed);
+
+        return $this->bonusRemainingMicros($now) + $paidRemaining;
+    }
+
     public function rename(string $name): void
     {
         $this->name = new StringObject($this->validName($name));
@@ -73,6 +128,13 @@ final class Workspace
         }
 
         return $creditMicros;
+    }
+
+    private function validBonus(int $micros, int $consumed): void
+    {
+        if ($micros < 0 || $consumed < 0 || $consumed > $micros) {
+            throw new ValidationException('bonusMicros', 'The bonus counters are invalid.');
+        }
     }
 
     private function validName(string $name): string

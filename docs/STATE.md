@@ -1,5 +1,21 @@
 # STATE
 
+## Trial de $5 e saldo bônus/pago (2026-12-07)
+
+**Branch `feat/credit-bonus` (ainda não mesclada).**
+
+- Todo workspace novo nasce com **bônus de $5** (5.000.000 micros) válido por
+  **30 dias**; `credit_micros` passa a ser o saldo **pago** (0 no trial).
+- O consumo usa o bônus primeiro; depois de expirado/reconsumido, só o pago.
+  `Workspace::availableMicros()` combina os dois e é o novo gate do runner.
+- `run_usage` continua cobrando o valor de venda; o runner consome o bônus
+  (`bonus_consumed_micros`) após gravar o uso.
+- `GET /usage` expõe `bonusMicros`, `bonusRemainingMicros`, `bonusExpiresAt` e
+  `paidRemainingMicros`; o painel mostra a linha de bônus e o total concedido.
+- Ajuste de crédito continua manual (SQL); o grant auditável/CLI entra na
+  sequência do ledger.
+- Bar: **256 PHPUnit / 1842 assertions**, Psalm 1, **277 frontend**.
+
 ## Reserva de orçamento por run (2026-12-07)
 
 **Branch `feat/run-budget-reservation` (ainda não mesclada).**

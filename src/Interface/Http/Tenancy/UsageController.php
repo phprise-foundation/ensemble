@@ -40,11 +40,18 @@ final readonly class UsageController
         $today = $this->usage->summaryForWorkspace($workspaceId, new DateTimeImmutable('today'));
         $month = $this->usage->summaryForWorkspace($workspaceId, new DateTimeImmutable('first day of this month'));
         $credit = $workspace->creditMicros();
+        $now = new DateTimeImmutable();
+        $available = $workspace->availableMicros($all->chargedMicros(), $now);
+        $bonusRemaining = $workspace->bonusRemainingMicros($now);
 
         return $this->responder->respond([
             'creditMicros' => $credit,
             'chargedMicros' => $all->chargedMicros(),
-            'remainingMicros' => $credit === null ? null : max(0, $credit - $all->chargedMicros()),
+            'remainingMicros' => $available,
+            'bonusMicros' => $workspace->bonusMicros(),
+            'bonusRemainingMicros' => $bonusRemaining,
+            'bonusExpiresAt' => $workspace->bonusExpiresAt()?->format(DATE_ATOM),
+            'paidRemainingMicros' => $available === null ? null : max(0, $available - $bonusRemaining),
             'all' => $this->present($all),
             'today' => $this->present($today),
             'month' => $this->present($month),

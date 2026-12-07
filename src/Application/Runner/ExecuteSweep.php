@@ -98,7 +98,7 @@ final readonly class ExecuteSweep
     /** @param list<string> $requestedIssues */
     private function sweepWorkspace(WorkspaceId $workspaceId, DateTimeImmutable $now, array $requestedIssues): void
     {
-        if (! $this->hasBalance($workspaceId)) {
+        if (! $this->hasBalance($workspaceId, $now)) {
             return;
         }
         foreach ($this->issues->forWorkspace($workspaceId) as $issue) {
@@ -486,7 +486,7 @@ final readonly class ExecuteSweep
         ?Run $requested = null,
     ): void {
         $factor = $this->catalog->resolve($agent->model())->internal()->budgetFactor();
-        $available = $this->availableRetail($agent, $requested);
+        $available = $this->availableRetail($agent, $now, $requested);
         $reserve = $available === null ? null : min($available, $this->runReserve($factor));
         $budget = $this->runBudget($agent, $now, $factor, $reserve);
         if ($budget !== null && $budget <= 0) {
@@ -691,11 +691,12 @@ final readonly class ExecuteSweep
         return null;
     }
 
-    private function availableRetail(Agent $agent, ?Run $excluding = null): ?int
+    private function availableRetail(Agent $agent, DateTimeImmutable $now, ?Run $excluding = null): ?int
     {
         $workspace = $this->workspaces->find($agent->workspaceId());
-        $credit = $workspace?->creditMicros();
-        if ($credit === null) {
+        $charged = $this->usageLedger->chargedForWorkspace($agent->workspaceId());
+        $available = $workspace?->availableMicros($charged, $now);
+        if ($available === null) {
             return null;
         }
         $reserved = 0;
@@ -706,7 +707,7 @@ final readonly class ExecuteSweep
             $reserved += $run->budgetMicros() ?? 0;
         }
 
-        return max(0, $credit - $this->usageLedger->chargedForWorkspace($agent->workspaceId()) - $reserved);
+        return max(0, $available - $reserved);
     }
 
     private function runBudget(Agent $agent, DateTimeImmutable $now, float $factor, ?int $reserve): ?int
@@ -734,11 +735,12 @@ final readonly class ExecuteSweep
         return (int) floor((float) $retailMicros * $factor);
     }
 
-    private function hasBalance(WorkspaceId $workspaceId): bool
+    private function hasBalance(WorkspaceId $workspaceId, DateTimeImmutable $now): bool
     {
         $workspace = $this->workspaces->find($workspaceId);
-        $credit = $workspace?->creditMicros();
-        if ($credit === null) {
+        $charged = $this->usageLedger->chargedForWorkspace($workspaceId);
+        $available = $workspace?->availableMicros($charged, $now);
+        if ($available === null) {
             return true;
         }
         $reserved = 0;
@@ -746,7 +748,7 @@ final readonly class ExecuteSweep
             $reserved += $run->budgetMicros() ?? 0;
         }
 
-        return $this->usageLedger->chargedForWorkspace($workspaceId) + $reserved < $credit;
+        return $available > $reserved;
     }
 
     private function usd(int $micros): string
@@ -778,6 +780,8 @@ final readonly class ExecuteSweep
             return;
         }
         $definition = $this->catalog->resolve($agent->model());
+        $now = new DateTimeImmutable();
+        $chargedTotal = 0;
         foreach ($report->entries() as $entry) {
             $charged = $definition->price()->costMicros(
                 $entry->inputTokens() + $entry->cacheWriteTokens(),
@@ -785,6 +789,7 @@ final readonly class ExecuteSweep
                 $entry->cacheReadTokens(),
                 $entry->reasoningTokens(),
             );
+            $chargedTotal += $charged;
             $this->usageLedger->record(new RunUsage(
                 RunUsageId::generate(),
                 $run->id(),
@@ -794,9 +799,23 @@ final readonly class ExecuteSweep
                 $definition->id(),
                 $entry,
                 $charged,
-                new DateTimeImmutable(),
+                $now,
             ));
         }
+        $this->consumeBonus($run->workspaceId(), $chargedTotal, $now);
+    }
+
+    private function consumeBonus(WorkspaceId $workspaceId, int $chargedMicros, DateTimeImmutable $now): void
+    {
+        if ($chargedMicros <= 0) {
+            return;
+        }
+        $workspace = $this->workspaces->find($workspaceId);
+        if ($workspace === null || $workspace->creditMicros() === null || $workspace->bonusMicros() === 0) {
+            return;
+        }
+        $workspace->consumeBonus($chargedMicros, $now);
+        $this->workspaces->update($workspace);
     }
 
     /**
