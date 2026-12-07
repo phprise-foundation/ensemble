@@ -11,6 +11,12 @@ const root = ref(null)
 const trigger = ref(null)
 const focusFallback = useFocusFallback()
 
+useFocusFallback({
+  root,
+  itemSelector: '[role="menuitem"]',
+  fallback: trigger,
+})
+
 function closeMenu(restore = true) {
   if (!open.value) {
     return

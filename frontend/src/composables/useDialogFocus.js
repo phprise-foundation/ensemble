@@ -1,15 +1,21 @@
 import { nextTick, watch } from 'vue'
 import { FOCUSABLE_SELECTOR, focusElement } from './useFocusFallback.js'
 
-const PREFERRED_SELECTOR = [
+const PREFERRED_SELECTORS = [
   'input:not([disabled]):not([type="hidden"]):not([type="file"]):not([type="checkbox"]):not([type="radio"])',
   'select:not([disabled])',
   'textarea:not([disabled])',
   FOCUSABLE_SELECTOR,
-].join(', ')
+]
 
 function firstTarget(container) {
-  return container?.querySelector(PREFERRED_SELECTOR) ?? container
+  if (!container) {
+    return null
+  }
+  const preferred = PREFERRED_SELECTORS
+    .map((selector) => container.querySelector(selector))
+    .find(Boolean)
+  return preferred ?? container
 }
 
 export function useDialogFocus(container, isOpen = () => true) {

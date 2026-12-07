@@ -38,6 +38,13 @@ const commentsTab = ref(null)
 const historyTab = ref(null)
 const focusFallback = useFocusFallback()
 
+useFocusFallback({
+  root: panel,
+  groupSelector: '.panel-tabs',
+  headerSelector: '.tabs',
+  sectionSelector: '.issue-panel',
+})
+
 const TABS = [
   { id: 'comments', ref: commentsTab },
   { id: 'history', ref: historyTab },
@@ -333,12 +340,20 @@ function focusActiveTab(tabId) {
   focusElement(TABS.find((tab) => tab.id === tabId)?.ref.value)
 }
 
+function focusInsideTabPanel() {
+  const tabPanel = document.activeElement?.closest?.('[role="tabpanel"]')
+  return Boolean(tabPanel && panel.value?.contains(tabPanel))
+}
+
 watch(activeTab, (tabId) => {
   const focusedTab = TABS.find((tab) => tab.ref.value === document.activeElement)
-  if (!focusedTab || focusedTab.id === tabId) {
+  if (focusedTab && focusedTab.id !== tabId) {
+    nextTick(() => focusActiveTab(tabId))
     return
   }
-  nextTick(() => focusActiveTab(tabId))
+  if (focusInsideTabPanel()) {
+    nextTick(() => focusActiveTab(tabId))
+  }
 })
 
 watch(

@@ -1,4 +1,4 @@
-import { nextTick, onBeforeUnmount, onMounted, ref, unref } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, ref, unref, watch } from 'vue'
 
 export const FOCUSABLE_SELECTOR = [
   'a[href]',
@@ -102,6 +102,8 @@ function focusRemovalFallback({ record }, options) {
 export function useFocusFallback(options = {}) {
   const lastFocused = ref(null)
   let stopObserving = null
+  let stopWatchingRoot = null
+  let observedRoot = null
 
   function remember(element = document.activeElement) {
     if (!isElement(element) || element === document.body || element === document.documentElement) {
@@ -153,11 +155,25 @@ export function useFocusFallback(options = {}) {
     }
   }
 
+  function syncRoot() {
+    const element = resolveElement(options.root)
+    if (element === observedRoot) {
+      return
+    }
+    stopObserving?.()
+    observedRoot = element
+    stopObserving = observe(element)
+  }
+
   if (options.root) {
     onMounted(() => {
-      stopObserving = observe(options.root)
+      syncRoot()
+      stopWatchingRoot = watch(() => resolveElement(options.root), syncRoot)
     })
-    onBeforeUnmount(() => stopObserving?.())
+    onBeforeUnmount(() => {
+      stopWatchingRoot?.()
+      stopObserving?.()
+    })
   }
 
   return { lastFocused, remember, restore, focus, focusElement, observe }

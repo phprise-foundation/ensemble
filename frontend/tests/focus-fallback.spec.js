@@ -81,4 +81,42 @@ describe('useFocusFallback', () => {
     expect(document.activeElement).toBe(wrapper.findAll('[data-item]')[0].element)
     wrapper.unmount()
   })
+
+  it('observes a root that appears after mount', async () => {
+    const Delayed = defineComponent({
+      setup() {
+        const items = ref(['first', 'second'])
+        const visible = ref(false)
+        const root = ref(null)
+        useFocusFallback({
+          root,
+          itemSelector: '[data-item]',
+          groupSelector: '[data-group]',
+          headerSelector: '[data-group-header]',
+          sectionSelector: '[data-section]',
+        })
+        return { items, visible, root }
+      },
+      template: `
+        <div data-section tabindex="-1">
+          <section v-if="visible" ref="root" data-group>
+            <header data-group-header tabindex="-1">Group</header>
+            <div>
+              <button v-for="item in items" :key="item" data-item type="button">{{ item }}</button>
+            </div>
+          </section>
+        </div>
+      `,
+    })
+    const wrapper = mount(Delayed, { attachTo: document.body })
+    wrapper.vm.visible = true
+    await flush()
+
+    wrapper.findAll('[data-item]')[1].element.focus()
+    wrapper.vm.items = []
+    await flush()
+
+    expect(document.activeElement).toBe(wrapper.find('[data-group-header]').element)
+    wrapper.unmount()
+  })
 })
