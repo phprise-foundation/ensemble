@@ -836,7 +836,7 @@ body.drawer-locked {
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 14px;
   min-height: 80px;
 }
 
@@ -2715,7 +2715,7 @@ textarea[aria-invalid='true'] {
 }
 
 .backlog-card {
-  margin-bottom: 6px;
+  margin-bottom: 14px;
 }
 
 .panel-archived {
