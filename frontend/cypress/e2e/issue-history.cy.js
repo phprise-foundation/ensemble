@@ -76,6 +76,9 @@ describe('issue history tab', () => {
       .first()
       .should('contain.text', 'Status')
       .and('contain.text', 'In Test → Done')
+    cy.get('#issue-panel-history [data-history-type="status"]').each(($entry) => {
+      expect($entry.find('.history-text .status-badge').length, 'from/to badges').to.equal(2)
+    })
     cy.then(() => expect(errors, `erros de runtime:\n${errors.join('\n')}`).to.deep.equal([]))
   })
 

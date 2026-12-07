@@ -98,6 +98,15 @@ describe('IssueCard: assignee renderiza via Avatar (KAN-128)', () => {
     expect(avatar.attributes('title'), 'sem agente, o tooltip e o termo do painel').toBe('Unassigned')
     expect(avatar.text(), 'o fallback neutro mostra "?" como conteudo').toBe('?')
   })
+
+  it('renders the shared StatusBadge for the card status', () => {
+    const card = mount(IssueCard, { props: { issue } })
+    const badge = card.find('.card-flags .status-badge')
+
+    expect(badge.exists(), 'card status uses the shared StatusBadge').toBe(true)
+    expect(badge.find('.status-badge-name').text()).toBe('In Progress')
+    expect(badge.attributes('style')).toContain('--status-color: #0052cc')
+  })
 })
 
 describe('store real: contrato do POST de comentarios (KAN-128 onda 1)', () => {

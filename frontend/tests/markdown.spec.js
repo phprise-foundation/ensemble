@@ -1,8 +1,22 @@
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
 import MarkdownText from '../src/components/MarkdownText.vue'
 import MarkdownTextarea from '../src/components/MarkdownTextarea.vue'
 import { renderMarkdown } from '../src/lib/markdown.js'
+
+const here = dirname(fileURLToPath(import.meta.url))
+const css = readFileSync(join(here, '..', 'src', 'styles', 'main.scss'), 'utf8')
+
+function ruleBody(selector) {
+  const start = css.indexOf(`${selector} {`)
+  if (start === -1) {
+    return ''
+  }
+  return css.slice(start + selector.length, css.indexOf('}', start))
+}
 
 describe('markdown renderer', () => {
   it('renders headings, paragraphs, line breaks and lists', () => {
@@ -44,6 +58,32 @@ describe('markdown renderer', () => {
   it('returns an empty string for blank content', () => {
     expect(renderMarkdown('')).toBe('')
     expect(renderMarkdown('   \n  ')).toBe('')
+  })
+
+  it('wraps only backticked identifiers in code', () => {
+    const html = renderMarkdown('Run `EWS-9` now')
+
+    expect(html).toBe('<p>Run <code>EWS-9</code> now</p>')
+  })
+
+  it('renders prose without backticks outside code', () => {
+    const html = renderMarkdown('Run EWS-9 now')
+
+    expect(html).toBe('<p>Run EWS-9 now</p>')
+    expect(html).not.toContain('<code>')
+  })
+})
+
+describe('markdown typography', () => {
+  it('uses the mono token for inline code', () => {
+    const body = ruleBody('.markdown code')
+
+    expect(body).toContain('font-family: var(--font-mono);')
+    expect(body).not.toMatch(/ui-monospace|SFMono-Regular|Menlo|Consolas/)
+  })
+
+  it('keeps prose on the body font', () => {
+    expect(ruleBody('.markdown')).not.toContain('font-family')
   })
 })
 

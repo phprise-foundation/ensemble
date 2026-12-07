@@ -25,11 +25,23 @@ const router = useRouter()
 const sidebar = ref(null)
 
 const isModal = computed(() => props.isMobile && props.open)
+let returnFocusTarget = null
+let navigationFocusPending = false
+
+function focusViewContainer() {
+  const view = document.querySelector('[data-view-focus]') ?? document.querySelector('main')
+  view?.focus()
+}
 
 router.afterEach(() => {
+  navigationFocusPending = true
   if (props.open) {
     emit('close')
   }
+  nextTick(() => {
+    focusViewContainer()
+    navigationFocusPending = false
+  })
 })
 
 function focusableElements() {
@@ -94,7 +106,27 @@ function focusFirst() {
   first?.focus()
 }
 
+function captureReturnFocus() {
+  const active = document.activeElement
+  if (active && active !== document.body && typeof active.focus === 'function') {
+    returnFocusTarget = active
+  }
+}
+
+function restoreReturnFocus() {
+  const target = returnFocusTarget
+  returnFocusTarget = null
+  if (target?.isConnected) {
+    target.focus()
+    return
+  }
+  focusViewContainer()
+}
+
 function activateTrap() {
+  if (!returnFocusTarget?.isConnected) {
+    captureReturnFocus()
+  }
   attachKeydown()
   nextTick(focusFirst)
 }
@@ -106,9 +138,18 @@ watch(
       activateTrap()
       return
     }
-    if (wasOpen) {
-      detachKeydown()
+    if (!wasOpen) {
+      return
     }
+    detachKeydown()
+    if (!props.isMobile) {
+      return
+    }
+    if (navigationFocusPending) {
+      returnFocusTarget = null
+      return
+    }
+    nextTick(restoreReturnFocus)
   }
 )
 
@@ -160,6 +201,12 @@ const slugify = (text) =>
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
+
+const PEOPLE_LEAF_FEATURES = ['agents', 'roles', 'profiles']
+
+function isPeopleLeaf(leaf) {
+  return PEOPLE_LEAF_FEATURES.includes(leaf.feature)
+}
 
 function openEditor(kind, draft, title, fields) {
   emit('close')
@@ -461,7 +508,17 @@ async function removeEntity(kind, id, label) {
 
         <div class="submenu">
           <!-- Boards -->
-          <div class="nav-entry" :class="{ open: openBoards }" title="Boards" @click="openBoards = !openBoards">
+          <div
+            class="nav-entry"
+            :class="{ open: openBoards }"
+            title="Boards"
+            role="button"
+            tabindex="0"
+            :aria-expanded="openBoards"
+            @click="openBoards = !openBoards"
+            @keydown.enter.prevent.self="openBoards = !openBoards"
+            @keydown.space.prevent.self="openBoards = !openBoards"
+          >
             <AppIcon name="board" size="18" />
             <span>Boards</span>
             <AppIcon class="chevron" name="chevron" size="14" />
@@ -483,7 +540,17 @@ async function removeEntity(kind, id, label) {
           </div>
 
           <!-- Workflows -->
-          <div class="nav-entry" :class="{ open: openWorkflows }" title="Workflows" @click="openWorkflows = !openWorkflows">
+          <div
+            class="nav-entry"
+            :class="{ open: openWorkflows }"
+            title="Workflows"
+            role="button"
+            tabindex="0"
+            :aria-expanded="openWorkflows"
+            @click="openWorkflows = !openWorkflows"
+            @keydown.enter.prevent.self="openWorkflows = !openWorkflows"
+            @keydown.space.prevent.self="openWorkflows = !openWorkflows"
+          >
             <AppIcon name="layers" size="18" />
             <span>Workflows</span>
             <AppIcon class="chevron" name="chevron" size="14" />
@@ -510,7 +577,17 @@ async function removeEntity(kind, id, label) {
           </div>
 
           <!-- Teams -->
-          <div class="nav-entry" :class="{ open: openTeams }" title="Teams" @click="openTeams = !openTeams">
+          <div
+            class="nav-entry"
+            :class="{ open: openTeams }"
+            title="Teams"
+            role="button"
+            tabindex="0"
+            :aria-expanded="openTeams"
+            @click="openTeams = !openTeams"
+            @keydown.enter.prevent.self="openTeams = !openTeams"
+            @keydown.space.prevent.self="openTeams = !openTeams"
+          >
             <AppIcon name="agents" size="18" />
             <span>Teams</span>
             <AppIcon class="chevron" name="chevron" size="14" />
@@ -530,14 +607,24 @@ async function removeEntity(kind, id, label) {
               <div class="submenu">
                 <RouterLink v-for="leaf in entry.leaves" :key="leaf.key" class="leaf" :to="leaf.to" :title="leaf.title">
                   <AppIcon :name="leaf.icon" size="14" />
-                  <span class="label">{{ leaf.label }}</span>
+                  <span class="label" :class="{ 'mono-label': isPeopleLeaf(leaf) }">{{ leaf.label }}</span>
                 </RouterLink>
               </div>
             </div>
           </div>
 
           <!-- Sources -->
-          <div class="nav-entry" :class="{ open: openSources }" title="Sources" @click="openSources = !openSources">
+          <div
+            class="nav-entry"
+            :class="{ open: openSources }"
+            title="Sources"
+            role="button"
+            tabindex="0"
+            :aria-expanded="openSources"
+            @click="openSources = !openSources"
+            @keydown.enter.prevent.self="openSources = !openSources"
+            @keydown.space.prevent.self="openSources = !openSources"
+          >
             <AppIcon name="folder" size="18" />
             <span>Sources</span>
             <AppIcon class="chevron" name="chevron" size="14" />

@@ -62,8 +62,8 @@ const palette = {
   '--surface-3': '#333333',
   '--border': '#454545',
   '--text': '#d4d4d4',
-  '--muted': '#858585',
-  '--accent': '#3794ff',
+  '--muted': '#a0a0a0',
+  '--accent': '#4da3ff',
   '--accent-contrast': '#ffffff',
   '--selection': '#264f78',
 }
@@ -73,7 +73,7 @@ const syntax = {
   '--syntax-keyword': '#c586c0',
   '--syntax-function': '#dcdcaa',
   '--syntax-type': '#4ec9b0',
-  '--syntax-comment': '#6a9955',
+  '--syntax-comment': '#7fae6a',
   '--syntax-number': '#b5cea8',
 }
 
@@ -84,14 +84,14 @@ const frozenLight = {
   '--surface-3': '#e9ecf1',
   '--border': '#dfe1e6',
   '--text': '#172b4d',
-  '--muted': '#6b778c',
+  '--muted': '#576279',
   '--accent': '#0052cc',
   '--accent-contrast': '#ffffff',
 }
 
 const minAa = 4.5
 
-test('tokens base fiéis ao Dark+', () => {
+test('tokens base do tema escuro (Dark+ ajustado para AA)', () => {
   const mismatches = tokenMismatches(palette, dark)
   assert.equal(mismatches.length, 0, `tokens divergentes do Dark+: ${mismatches.join('; ')}`)
 })
@@ -126,12 +126,53 @@ test('contraste do texto atende WCAG AA no tema escuro', () => {
     ['--text', '--surface-3'],
     ['--accent', '--bg'],
     ['--accent', '--surface'],
+    ['--accent', '--surface-2'],
+    ['--accent', '--surface-3'],
     ['--muted', '--bg'],
+    ['--muted', '--surface'],
+    ['--muted', '--surface-2'],
+    ['--muted', '--surface-3'],
+    ['--danger', '--surface-3'],
+    ['--warning', '--surface-3'],
   ]
   const failures = []
   for (const [foregroundName, backgroundName] of pairs) {
     const foreground = dark.get(foregroundName)
     const background = dark.get(backgroundName)
+    if (foreground === undefined || background === undefined) {
+      failures.push(`${foregroundName}/${backgroundName}: token ausente`)
+      continue
+    }
+    const ratio = contrastRatio(foreground, background)
+    if (ratio < minAa) {
+      failures.push(`${foregroundName} sobre ${backgroundName} = ${ratio.toFixed(2)}:1 (mínimo ${minAa}:1)`)
+    }
+  }
+  assert.equal(failures.length, 0, `pares abaixo de AA: ${failures.join('; ')}`)
+})
+
+test('contraste do texto atende WCAG AA no tema claro', () => {
+  const pairs = [
+    ['--text', '--bg'],
+    ['--text', '--surface'],
+    ['--text', '--surface-2'],
+    ['--text', '--surface-3'],
+    ['--accent', '--bg'],
+    ['--accent', '--surface'],
+    ['--accent', '--surface-2'],
+    ['--accent', '--surface-3'],
+    ['--muted', '--bg'],
+    ['--muted', '--surface'],
+    ['--muted', '--surface-2'],
+    ['--muted', '--surface-3'],
+    ['--danger', '--surface-3'],
+    ['--warning', '--surface-3'],
+    ['--success', '--surface-2'],
+  ]
+  const failures = []
+  for (const [foregroundName, backgroundName] of pairs) {
+    const foreground = light.get(foregroundName)
+    const background = light.get(backgroundName)
     if (foreground === undefined || background === undefined) {
       failures.push(`${foregroundName}/${backgroundName}: token ausente`)
       continue

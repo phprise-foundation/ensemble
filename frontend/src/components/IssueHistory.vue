@@ -2,6 +2,8 @@
 import { computed } from 'vue'
 import { boardStore } from '../store/board.js'
 import AppIcon from './AppIcon.vue'
+import StatusBadge from './StatusBadge.vue'
+import { statusOf } from '../lib/status.js'
 
 const props = defineProps({
   events: { type: Array, default: () => [] },
@@ -29,8 +31,9 @@ function transitionLabel(from, to, resolve) {
   return `: ${resolve(from)} → ${resolve(to)}`
 }
 
-function resolveStatus(id) {
-  return id ? boardStore.status(id)?.name ?? id : '—'
+function isStatusEvent(event) {
+  if (event.type === 'status' || event.type === 'transition') return true
+  return !(event.type in TEXT_FOR) && (event.from !== undefined || event.to !== undefined)
 }
 
 function resolveAgent(id) {
@@ -38,27 +41,17 @@ function resolveAgent(id) {
   return boardStore.agent(id)?.name ?? id
 }
 
-function resolveText(id) {
-  return id ? String(id) : '—'
-}
-
 const TEXT_FOR = {
   created: (event) => event.summary ?? 'Issue created',
-  status: (event) => `Status ${transitionLabel(event.from, event.to, resolveStatus)}`,
   assignee: (event) =>
     event.summary ? `Assignee ${event.summary}` : `Assignee ${transitionLabel(event.from, event.to, resolveAgent)}`,
   summary: (event) => event.summary ?? `Summary changed to “${event.to}”`,
   description: (event) => event.summary ?? 'Description updated',
   comment: (event) => (event.summary ? `Commented: ${event.summary}` : 'Comment added'),
-  transition: (event) => `Status ${transitionLabel(event.from, event.to, resolveStatus)}`,
 }
 
 function textOf(event) {
-  const known = event.type in TEXT_FOR
-  const build = known ? TEXT_FOR[event.type] : null
-  if (!known && (event.from !== undefined || event.to !== undefined)) {
-    return TEXT_FOR.transition(event)
-  }
+  const build = TEXT_FOR[event.type]
   return build ? build(event) : event.summary ?? 'Issue updated'
 }
 
@@ -79,7 +72,14 @@ function format(value) {
       <span class="history-icon"><AppIcon :name="iconOf(event)" size="14" /></span>
       <div>
         <p class="history-text">
-          <span class="history-actor">{{ event.actor || '—' }}</span> {{ textOf(event) }}
+          <span class="history-actor">{{ event.actor || '—' }}</span>
+          <template v-if="isStatusEvent(event)">
+            Status
+            <StatusBadge :status="statusOf(event.from)" />
+            →
+            <StatusBadge :status="statusOf(event.to)" />
+          </template>
+          <template v-else> {{ textOf(event) }}</template>
         </p>
         <p class="history-meta">
           <time :datetime="event.at">{{ format(event.at) }}</time>

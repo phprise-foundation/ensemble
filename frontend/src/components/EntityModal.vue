@@ -1,6 +1,8 @@
 <script setup>
+import { ref } from 'vue'
 import AppIcon from './AppIcon.vue'
 import MarkdownTextarea from './MarkdownTextarea.vue'
+import { useDialogFocus } from '../composables/useDialogFocus.js'
 
 const props = defineProps({
   title: { type: String, default: '' },
@@ -12,6 +14,9 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['save', 'close', 'extra'])
+const card = ref(null)
+
+useDialogFocus(card)
 
 function optionsFor(field) {
   return typeof field.options === 'function' ? field.options() : field.options || []
@@ -29,7 +34,7 @@ function toggle(field, value) {
 
 <template>
   <div class="modal" @click.self="emit('close')">
-    <div class="modal-card">
+    <div ref="card" class="modal-card">
       <header class="modal-header">
         <h3>{{ title }}</h3>
         <button class="icon-btn" title="Close" aria-label="Close" @click="emit('close')"><AppIcon name="close" size="20" /></button>

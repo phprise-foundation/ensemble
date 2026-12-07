@@ -1,5 +1,5 @@
 # language: pt-BR
-Funcionalidade: Tema escuro alinhado à paleta do VSCode Dark+
+Funcionalidade: Tema escuro alinhado à paleta do VSCode Dark+ com contraste AA
   Origem: RFC KAN-8. O usuário que trabalha diariamente no VSCode compara o
   quadro, lado a lado, com o VSCode Dark+ e valida o resultado sem ajustes
   adicionais (critério de aceitação).
@@ -19,12 +19,16 @@ Funcionalidade: Tema escuro alinhado à paleta do VSCode Dark+
   Desvios conscientes da fidelidade ao Dark+ (não são cenários bloqueantes; a
   decisão final é do usuário no "lado a lado"):
   - borda #454545 sobre #1e1e1e ~ 1.74:1 (WCAG 1.4.11 de não-texto pede 3:1);
-  - muted #858585 sobre #252526 ~ 4.15:1 e sobre #2d2d2d ~ 3.73:1 em labels de
-    11-13px (AA pede 4.5:1);
-  - #ffffff sobre --accent #3794ff ~ 3.07:1 em botões (o VSCode usa #0E639C em
-    botões, ~ 4.5:1 com branco; #3794ff é a cor de links/foco).
+  - muted passou de #858585 para #a0a0a0 (escuro) e de #6b778c para #576279
+    (claro) para atingir 4.5:1 em labels de 11-13px sobre todas as superfícies
+    (EWS-18);
+  - --accent passou de #3794ff para #4da3ff no escuro para links, status e
+    metadados atingirem 4.5:1 sobre --surface-2 e --surface-3; botões continuam
+    usando --button-bg #0E639C com texto branco;
+  - --syntax-comment passou de #6a9955 para #7fae6a no escuro para comentários
+    de código atingirem 4.5:1 sobre --surface-3.
 
-  Esquema do Cenário: Tokens base fiéis ao Dark+
+  Esquema do Cenário: Tokens base do tema escuro (Dark+ ajustado para AA)
     Dado que o tema escuro está aplicado a partir de 'data-theme="dark"'
     Então o token <token> vale <valor>
 
@@ -36,8 +40,8 @@ Funcionalidade: Tema escuro alinhado à paleta do VSCode Dark+
       | --surface-3       | #333333 |
       | --border          | #454545 |
       | --text            | #d4d4d4 |
-      | --muted           | #858585 |
-      | --accent          | #3794ff |
+      | --muted           | #a0a0a0 |
+      | --accent          | #4da3ff |
       | --accent-contrast | #ffffff |
       | --selection       | #264f78 |
 
@@ -51,7 +55,7 @@ Funcionalidade: Tema escuro alinhado à paleta do VSCode Dark+
       | --syntax-keyword  | #c586c0 |
       | --syntax-function | #dcdcaa |
       | --syntax-type     | #4ec9b0 |
-      | --syntax-comment  | #6a9955 |
+      | --syntax-comment  | #7fae6a |
       | --syntax-number   | #b5cea8 |
 
   Cenário: Seleção de texto usa o destaque do Dark+
@@ -79,7 +83,14 @@ Funcionalidade: Tema escuro alinhado à paleta do VSCode Dark+
       | --text   | --surface-3 |
       | --accent | --bg        |
       | --accent | --surface   |
+      | --accent | --surface-2 |
+      | --accent | --surface-3 |
       | --muted  | --bg        |
+      | --muted  | --surface   |
+      | --muted  | --surface-2 |
+      | --muted  | --surface-3 |
+      | --danger | --surface-3 |
+      | --warning | --surface-3 |
 
   Cenário: Seleção de texto continua com cor definida no tema claro
     Dado que o tema claro está aplicado
@@ -90,7 +101,7 @@ Funcionalidade: Tema escuro alinhado à paleta do VSCode Dark+
 
   Esquema do Cenário: Tema claro congelado (sem regressão)
     Dado que o tema claro está aplicado
-    Então o token <token> mantém o valor vigente em 2026-10-15
+    Então o token <token> mantém o valor vigente após EWS-18
 
     Exemplos:
       | token             | valor    |
@@ -100,7 +111,7 @@ Funcionalidade: Tema escuro alinhado à paleta do VSCode Dark+
       | --surface-3       | #e9ecf1  |
       | --border          | #dfe1e6  |
       | --text            | #172b4d  |
-      | --muted           | #6b778c  |
+      | --muted           | #576279  |
       | --accent          | #0052cc  |
       | --accent-contrast | #ffffff  |
 

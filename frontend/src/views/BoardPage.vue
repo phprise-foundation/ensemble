@@ -4,10 +4,16 @@ import { useRoute } from 'vue-router'
 import { boardStore } from '../store/board.js'
 import BoardColumn from '../components/BoardColumn.vue'
 import IssuePanel from '../components/IssuePanel.vue'
+import BoardSkeleton from '../components/skeletons/BoardSkeleton.vue'
+import BacklogSkeleton from '../components/skeletons/BacklogSkeleton.vue'
+import SearchSkeleton from '../components/skeletons/SearchSkeleton.vue'
+import StatusBadge from '../components/StatusBadge.vue'
 import AppIcon from '../components/AppIcon.vue'
 import FieldLimit from '../components/FieldLimit.vue'
 import FieldValueInput from '../components/FieldValueInput.vue'
 import MarkdownTextarea from '../components/MarkdownTextarea.vue'
+import { useFocusFallback } from '../composables/useFocusFallback.js'
+import { statusOf } from '../lib/status.js'
 import { toast } from '../store/toast.js'
 import { DESCRIPTION_LIMIT, SUMMARY_LIMIT, countCharacters, limitError, limitExceeded } from '../../shared/limits.js'
 
@@ -31,6 +37,15 @@ const backlogLoading = ref(false)
 const searchQuery = ref('')
 const searchResults = ref([])
 const searchLoading = ref(false)
+const boardRoot = ref(null)
+
+useFocusFallback({
+  root: boardRoot,
+  itemSelector: '[data-issue-id]',
+  groupSelector: '[data-column-id]',
+  headerSelector: '[data-column-header]',
+  sectionSelector: '[data-board-section]',
+})
 
 const board = computed(() => boardStore.board.value)
 const columns = computed(() => boardStore.boardColumns.value)
@@ -346,7 +361,7 @@ async function drop(columnId, beforeId) {
 
 <template>
   <div class="board-layout">
-    <div class="board-main">
+    <div ref="boardRoot" class="board-main" data-board-section tabindex="-1">
       <div class="board-toolbar">
         <strong>{{ board?.name || 'Board' }}</strong>
         <div class="board-tabs">
@@ -363,24 +378,24 @@ async function drop(columnId, beforeId) {
         </button>
       </div>
 
-      <div v-if="searchLoading || searchResults.length" class="board-search-results">
-        <p v-if="searchLoading" class="muted small">Searching…</p>
+      <SearchSkeleton v-if="searchLoading" />
+      <div v-else-if="searchResults.length" class="board-search-results">
         <button v-for="issue in searchResults" :key="issue.id" class="search-result" @click="openFound(issue)">
           <strong>{{ issue.key }}</strong>
           <span>{{ issue.summary }}</span>
-          <span class="muted small">{{ boardStore.status(issue.statusId)?.name || issue.statusId }}</span>
+          <StatusBadge :status="statusOf(issue.statusId)" />
           <span v-if="issue.archived" class="badge">archived</span>
         </button>
       </div>
 
-      <p v-if="boardStore.state.loading" class="muted pad">Loading board…</p>
+      <BoardSkeleton v-if="boardStore.state.loading" />
       <p v-else-if="boardStore.state.error" class="error pad">{{ boardStore.state.error }}</p>
 
+      <BacklogSkeleton v-else-if="activeTab === 'backlog' && backlogLoading" />
       <div v-else-if="activeTab === 'backlog'" class="backlog">
-        <p v-if="backlogLoading" class="muted pad">Loading backlog…</p>
-        <p v-else-if="!backlogGroups.length" class="muted pad">No issues in the backlog.</p>
+        <p v-if="!backlogGroups.length" class="muted pad">No issues in the backlog.</p>
         <div v-for="group in backlogGroups" :key="group.status.id" class="backlog-group">
-          <h3>{{ group.status.name }} <span class="muted small">{{ group.issues.length }}</span></h3>
+          <h3><StatusBadge :status="group.status" /> <span class="muted small">{{ group.issues.length }}</span></h3>
           <button v-for="issue in group.issues" :key="issue.id" class="backlog-card" @click="openFound(issue)">
             <strong>{{ issue.key }}</strong>
             <span>{{ issue.summary }}</span>

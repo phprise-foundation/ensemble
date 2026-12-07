@@ -3,13 +3,28 @@ import { computed, ref } from 'vue'
 import { boardStore } from '../store/board.js'
 import { dialog } from '../store/dialog.js'
 import { toast } from '../store/toast.js'
+import { useFocusFallback } from '../composables/useFocusFallback.js'
+import { useDialogFocus } from '../composables/useDialogFocus.js'
 import AppIcon from './AppIcon.vue'
 import ToggleSwitch from './ToggleSwitch.vue'
 import MarkdownTextarea from './MarkdownTextarea.vue'
 import ProfileAdvancedEditor from './ProfileAdvancedEditor.vue'
+import StatusBadge from './StatusBadge.vue'
 import { plainText } from '../lib/plain-text.js'
+import { statusOf } from '../lib/status.js'
 
 const props = defineProps({ schema: { type: Object, required: true } })
+
+const crudRoot = ref(null)
+const modalCard = ref(null)
+
+useFocusFallback({
+  root: crudRoot,
+  itemSelector: '.crud-card',
+  groupSelector: '.crud',
+  headerSelector: '[data-crud-header]',
+  sectionSelector: '[data-view-focus]',
+})
 
 const items = computed(() => {
   const base = props.schema.items ? props.schema.items() : boardStore.state[props.schema.collection] || []
@@ -21,6 +36,8 @@ const error = ref('')
 const dragRowId = ref(null)
 const dropRowId = ref(null)
 const canReorder = computed(() => typeof props.schema.reorder === 'function')
+
+useDialogFocus(modalCard, editing)
 
 function optionsFor(field) {
   return typeof field.options === 'function' ? field.options(draft.value) : field.options || []
@@ -44,6 +61,10 @@ function openEdit(row) {
 
 function cellValue(row, column) {
   return column.format ? column.format(row) : row[column.key]
+}
+
+function statusListOf(row, column) {
+  return (cellValue(row, column) ?? []).map(statusOf)
 }
 
 function isMarkdownColumn(column) {
@@ -167,8 +188,8 @@ async function remove(row) {
 </script>
 
 <template>
-  <div class="crud">
-    <header class="crud-header">
+  <div ref="crudRoot" class="crud">
+    <header class="crud-header" data-crud-header tabindex="-1">
       <h2>{{ schema.title }}</h2>
       <div class="spacer"></div>
       <button class="button" @click="openCreate"><AppIcon name="plus" size="16" /> New {{ schema.singular }}</button>
@@ -188,7 +209,10 @@ async function remove(row) {
         @drop.prevent="onRowDrop(row)"
       >
         <header class="crud-card-head">
-          <h3 class="crud-card-title">{{ cardTitle(row) }}</h3>
+          <h3 class="crud-card-title">
+            <StatusBadge v-if="schema.titleBadge" :status="schema.titleBadge(row)" />
+            <template v-else>{{ cardTitle(row) }}</template>
+          </h3>
           <span class="actions">
             <button class="icon-btn" title="Edit" aria-label="Edit" @click="openEdit(row)"><AppIcon name="edit" size="14" /></button>
             <button class="icon-btn" title="Delete" aria-label="Delete" @click="remove(row)"><AppIcon name="delete" size="14" /></button>
@@ -202,6 +226,17 @@ async function remove(row) {
             <dt>{{ column.label }}</dt>
             <dd>
               <span v-if="column.type === 'color'" class="swatch" :style="{ background: row[column.key] }"></span>
+              <template v-else-if="column.type === 'status'">
+                <StatusBadge :status="statusOf(cellValue(row, column))" />
+              </template>
+              <span v-else-if="column.type === 'status-list'" class="status-list">
+                <StatusBadge
+                  v-for="status in statusListOf(row, column)"
+                  :key="status.id"
+                  :status="status"
+                />
+                <span v-if="!statusListOf(row, column).length" class="muted">—</span>
+              </span>
               <template v-else>{{ cellValue(row, column) }}</template>
             </dd>
           </template>
@@ -215,7 +250,7 @@ async function remove(row) {
     </div>
 
     <div v-if="editing" class="modal" @click.self="editing = false">
-      <div class="modal-card">
+      <div ref="modalCard" class="modal-card">
         <header class="modal-header">
           <h3>{{ draft.id ? `Edit ${schema.singular}` : `New ${schema.singular}` }}</h3>
           <button class="icon-btn" title="Close" aria-label="Close" @click="editing = false"><AppIcon name="close" size="20" /></button>

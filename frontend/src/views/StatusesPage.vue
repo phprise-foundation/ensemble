@@ -12,10 +12,9 @@ const schema = {
   feature: 'statuses',
   items: () => boardStore.statusesOf(route.params.workflowId),
   inject: () => ({ workflowId: route.params.workflowId }),
+  titleBadge: (row) => row,
   columns: [
-    { key: 'name', label: 'Name' },
     { key: 'type', label: 'Type' },
-    { key: 'color', label: 'Color', type: 'color' },
     { key: 'decomposes', label: 'Decomposes', format: (row) => (row.decomposes ? 'yes' : 'no') },
     { key: 'archivesOnEntry', label: 'Archives', format: (row) => (row.archivesOnEntry ? 'yes' : 'no') },
     {

@@ -6,8 +6,12 @@ vi.mock('../src/store/board.js', async () => {
   const { computed, reactive, ref } = await import('vue')
   const selectedIssue = ref(null)
   const statuses = [
-    { id: 'to-develop', name: 'To Develop' },
-    { id: 'in-development', name: 'In Development' },
+    { id: 'to-develop', name: 'To Develop', color: '#4c9aff' },
+    { id: 'in-development', name: 'In Development', color: '#2fbf71' },
+  ]
+  const transitions = [
+    { id: 'start', name: 'Start work', toStatusId: 'in-development' },
+    { id: 'back', toStatusId: 'to-develop' },
   ]
   const agents = [
     { id: 'vivy', name: 'Vivy', roleIds: ['po'] },
@@ -23,7 +27,9 @@ vi.mock('../src/store/board.js', async () => {
       agent: (id) => agents.find((agent) => agent.id === id),
       role: (id) => roles.find((role) => role.id === id),
       userTargets: () => statuses,
+      userTransitions: () => transitions,
       isOverdue: () => false,
+      columnOf: () => null,
       clearSelection: vi.fn(),
       moveIssue: vi.fn(),
       updateIssue: vi.fn(),
@@ -35,6 +41,7 @@ vi.mock('../src/store/board.js', async () => {
 import { boardStore } from '../src/store/board.js'
 import IssuePanel from '../src/components/IssuePanel.vue'
 import IssueHistory from '../src/components/IssueHistory.vue'
+import StatusBadge from '../src/components/StatusBadge.vue'
 
 const ISO_OLD = '2024-01-01T10:00:00.000Z'
 const ISO_MID = '2024-01-02T10:00:00.000Z'
@@ -209,6 +216,51 @@ describe('IssuePanel abas Comments e History', () => {
     wrapper.unmount()
   })
 
+  it('mostra o status atual como StatusBadge no campo Status', async () => {
+    boardStore.selectedIssue.value = makeIssue()
+    const wrapper = mountPanel()
+    await nextTick()
+
+    const badge = wrapper.find('.field-status .status-badge')
+    expect(badge.exists()).toBe(true)
+    expect(badge.find('.status-badge-dot').exists()).toBe(true)
+    expect(badge.find('.status-badge-name').text()).toBe('To Develop')
+    expect(badge.attributes('style')).toContain('--status-color: #4c9aff')
+    expect(badge.html()).toBe(
+      mount(StatusBadge, {
+        props: { status: { id: 'to-develop', name: 'To Develop', color: '#4c9aff' } },
+      }).html(),
+    )
+    wrapper.unmount()
+  })
+
+  it('usa StatusBadge para o status alvo e mantém o nome custom da transição como texto', async () => {
+    boardStore.selectedIssue.value = makeIssue()
+    const wrapper = mountPanel()
+    await nextTick()
+
+    const actions = wrapper.findAll('.status-action')
+    expect(actions).toHaveLength(2)
+    expect(actions[0].find('.status-badge-dot').exists()).toBe(true)
+    expect(actions[0].find('.status-badge-name').text()).toBe('In Development')
+    expect(actions[0].find('.status-badge').attributes('style')).toContain('--status-color: #2fbf71')
+    expect(actions[0].find('.status-action-name').text()).toBe('Start work')
+    expect(actions[1].find('.status-badge-name').text()).toBe('To Develop')
+    expect(actions[1].find('.status-action-name').exists()).toBe(false)
+    expect(actions[0].attributes('style')).toBeUndefined()
+    expect(actions[0].find('.status-badge').html()).toBe(
+      mount(StatusBadge, {
+        props: { status: { id: 'in-development', name: 'In Development', color: '#2fbf71' } },
+      }).html(),
+    )
+    expect(actions[1].find('.status-badge').html()).toBe(
+      mount(StatusBadge, {
+        props: { status: { id: 'to-develop', name: 'To Develop', color: '#4c9aff' } },
+      }).html(),
+    )
+    wrapper.unmount()
+  })
+
 })
 
 describe('IssueHistory timeline', () => {
@@ -274,6 +326,52 @@ describe('IssueHistory timeline', () => {
     const entry = wrapper.find('.history-entry')
     expect(entry.attributes('data-history-type')).toBe('status')
     expect(entry.text()).toContain('To Develop → In Development')
+    wrapper.unmount()
+  })
+
+  it('renderiza from/to como dois StatusBadge na linha de Status', () => {
+    const wrapper = mount(IssueHistory, {
+      props: { events: [{ type: 'status', actor: 'user', at: ISO_NEW, from: 'to-develop', to: 'in-development' }] },
+    })
+    const entry = wrapper.find('.history-entry')
+    const badges = entry.findAll('.history-text .status-badge')
+
+    expect(badges).toHaveLength(2)
+    expect(badges[0].find('.status-badge-dot').exists()).toBe(true)
+    expect(badges[1].find('.status-badge-dot').exists()).toBe(true)
+    expect(badges[0].find('.status-badge-name').text()).toBe('To Develop')
+    expect(badges[1].find('.status-badge-name').text()).toBe('In Development')
+    expect(badges[0].attributes('style')).toContain('--status-color: #4c9aff')
+    expect(badges[1].attributes('style')).toContain('--status-color: #2fbf71')
+    expect(badges[0].html()).toBe(
+      mount(StatusBadge, {
+        props: { status: { id: 'to-develop', name: 'To Develop', color: '#4c9aff' } },
+      }).html(),
+    )
+    expect(badges[1].html()).toBe(
+      mount(StatusBadge, {
+        props: { status: { id: 'in-development', name: 'In Development', color: '#2fbf71' } },
+      }).html(),
+    )
+    expect(entry.find('.history-text').text()).toContain('Status To Develop → In Development')
+    wrapper.unmount()
+  })
+
+  it('mantém o id bruto dentro do StatusBadge quando o status é desconhecido', () => {
+    const wrapper = mount(IssueHistory, {
+      props: { events: [{ type: 'status', actor: 'Kaio', at: ISO_MID, from: 'ghost', to: 'phantom' }] },
+    })
+    const badges = wrapper.findAll('.history-text .status-badge')
+
+    expect(badges).toHaveLength(2)
+    expect(badges.map((badge) => badge.find('.status-badge-name').text())).toEqual(['ghost', 'phantom'])
+    expect(badges.map((badge) => badge.attributes('data-status-id'))).toEqual(['ghost', 'phantom'])
+    expect(badges[0].html()).toBe(
+      mount(StatusBadge, { props: { status: { id: 'ghost', name: 'ghost' } } }).html(),
+    )
+    expect(badges[1].html()).toBe(
+      mount(StatusBadge, { props: { status: { id: 'phantom', name: 'phantom' } } }).html(),
+    )
     wrapper.unmount()
   })
 

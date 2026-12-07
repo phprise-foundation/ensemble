@@ -9,7 +9,10 @@ import FieldValueInput from './FieldValueInput.vue'
 import MarkdownText from './MarkdownText.vue'
 import MarkdownTextarea from './MarkdownTextarea.vue'
 import IssueHistory from './IssueHistory.vue'
+import StatusBadge from './StatusBadge.vue'
+import { focusElement, useFocusFallback } from '../composables/useFocusFallback.js'
 import { formatCommentTimestamp, resolveAuthor } from '../lib/comment-author.js'
+import { statusOf } from '../lib/status.js'
 import { session } from '../store/session.js'
 import { toast } from '../store/toast.js'
 import { dialog } from '../store/dialog.js'
@@ -22,6 +25,7 @@ import {
 } from '../../shared/limits.js'
 
 const issue = boardStore.selectedIssue
+const panel = ref(null)
 const summaryInput = ref(null)
 const comment = ref('')
 const commentInput = ref(null)
@@ -32,6 +36,14 @@ const mentionUsed = ref(false)
 const activeTab = ref('comments')
 const commentsTab = ref(null)
 const historyTab = ref(null)
+const focusFallback = useFocusFallback()
+
+useFocusFallback({
+  root: panel,
+  groupSelector: '.panel-tabs',
+  headerSelector: '.tabs',
+  sectionSelector: '.issue-panel',
+})
 const commentsBody = ref(null)
 const pendingComments = ref([])
 let commentsTimer = null
@@ -78,13 +90,11 @@ const commentRows = computed(() =>
   })),
 )
 
-const status = computed(() => (issue.value ? boardStore.status(issue.value.statusId) : null))
+const status = computed(() => (issue.value ? statusOf(issue.value.statusId) : null))
 const agent = computed(() => (issue.value ? boardStore.agent(issue.value.assigneeId) : null))
 const role = computed(() => (agent.value ? agent.value.roleIds.map((id) => boardStore.role(id)?.name).filter(Boolean).join(', ') : ''))
 const targets = computed(() => (issue.value ? boardStore.userTargets(issue.value.statusId, issue.value.issueTypeId) : []))
 const transitions = computed(() => (issue.value && typeof boardStore.userTransitions === 'function' ? boardStore.userTransitions(issue.value.statusId, issue.value.issueTypeId) : []))
-const statusName = (id) => boardStore.status(id)?.name || id
-const statusColor = (id) => boardStore.status(id)?.color || 'var(--border)'
 const overdue = computed(() => (issue.value ? boardStore.isOverdue(issue.value) : false))
 const typeFields = computed(
   () => (issue.value ? boardStore.issueType(issue.value.issueTypeId)?.fields ?? [] : []),
@@ -166,6 +176,7 @@ const mentionCandidates = computed(() => {
 watch(
   () => issue.value?.id,
   () => {
+    rememberPanelTrigger()
     activeTab.value = 'comments'
     editingSummary.value = false
     editingDescription.value = false
@@ -180,6 +191,7 @@ watch(
     resolving.value = ''
     syncingConflict.value = ''
     mergeConflict.value = false
+    nextTick(() => panel.value?.focus())
   },
   { immediate: true },
 )
@@ -324,8 +336,84 @@ async function saveFields() {
 
 function selectTab(tabId) {
   activeTab.value = tabId
-  const target = TABS.find((tab) => tab.id === tabId)?.ref
-  nextTick(() => target?.value?.focus())
+  nextTick(() => focusActiveTab(tabId))
+}
+
+function focusActiveTab(tabId) {
+  focusElement(TABS.find((tab) => tab.id === tabId)?.ref.value)
+}
+
+function focusInsideTabPanel() {
+  const tabPanel = document.activeElement?.closest?.('[role="tabpanel"]')
+  return Boolean(tabPanel && panel.value?.contains(tabPanel))
+}
+
+watch(activeTab, (tabId) => {
+  const focusedTab = TABS.find((tab) => tab.ref.value === document.activeElement)
+  if (focusedTab && focusedTab.id !== tabId) {
+    nextTick(() => focusActiveTab(tabId))
+    return
+  }
+  if (focusInsideTabPanel()) {
+    nextTick(() => focusActiveTab(tabId))
+  }
+})
+
+watch(
+  issue,
+  (current, previous) => {
+    if (!current && previous) {
+      focusAfterPanelClose(previous.id, previous.statusId)
+    }
+  },
+  { flush: 'post' },
+)
+
+function rememberPanelTrigger() {
+  if (panel.value?.contains(document.activeElement)) {
+    return
+  }
+  focusFallback.remember(document.activeElement)
+}
+
+function boardCard(issueId) {
+  return Array.from(document.querySelectorAll('[data-issue-id]'))
+    .find((card) => card.dataset.issueId === issueId) ?? null
+}
+
+function columnFor(statusId) {
+  const columnId = boardStore.columnOf?.(statusId)
+  return Array.from(document.querySelectorAll('[data-column-id]'))
+    .find((column) => column.dataset.columnId === columnId) ?? null
+}
+
+function focusColumnFallback(statusId) {
+  const column = columnFor(statusId)
+  if (focusElement(column?.querySelector('[data-issue-id]'))) {
+    return
+  }
+  if (focusElement(column?.querySelector('[data-column-header]'))) {
+    return
+  }
+  focusElement(document.querySelector('[data-board-section]'))
+}
+
+function focusAfterPanelClose(issueId, statusId) {
+  if (focusElement(boardCard(issueId))) {
+    return
+  }
+  if (focusFallback.restore()) {
+    return
+  }
+  focusColumnFallback(statusId)
+}
+
+async function closePanel() {
+  const closedIssueId = issue.value?.id
+  const statusId = issue.value?.statusId
+  boardStore.clearSelection()
+  await nextTick()
+  focusAfterPanelClose(closedIssueId, statusId)
 }
 
 function onTabKeydown(event) {
@@ -351,6 +439,10 @@ function onTabKeydown(event) {
     event.preventDefault()
     event.target.click()
   }
+}
+
+function transitionTarget(transition) {
+  return statusOf(transition.toStatusId ?? transition.to)
 }
 
 async function pollComments() {
@@ -544,11 +636,11 @@ async function submitComment() {
 </script>
 
 <template>
-  <aside class="issue-panel" v-if="issue">
+  <aside ref="panel" class="issue-panel" tabindex="-1" v-if="issue">
     <header class="panel-header">
       <span class="card-id muted">{{ issue.id }}</span>
       <div class="spacer"></div>
-      <button class="icon-btn" title="Close" aria-label="Close" @click="boardStore.clearSelection()">
+      <button class="icon-btn" title="Close" aria-label="Close" @click="closePanel">
         <AppIcon name="close" size="20" />
       </button>
     </header>
@@ -660,25 +752,28 @@ async function submitComment() {
       <span class="muted small">{{ role || 'No role' }}</span>
     </div>
 
-    <p v-if="transitions.length < 3" class="status-readonly">
+    <div v-if="transitions.length < 3" class="field-status status-readonly">
       <span class="muted small">Status</span>
-      <strong>{{ status?.name || '—' }}</strong>
-    </p>
+      <StatusBadge :status="status" />
+    </div>
 
     <div v-if="transitions.length > 0 && transitions.length < 3" class="status-actions">
       <button
         v-for="transition in transitions"
         :key="transition.id"
         class="button ghost status-action"
-        :style="{ borderLeftColor: statusColor(transition.toStatusId ?? transition.to) }"
         @click="applyTransition(transition)"
       >
-        {{ transition.name || statusName(transition.toStatusId ?? transition.to) }}
+        <StatusBadge :status="transitionTarget(transition)" />
+        <span v-if="transition.name" class="status-action-name">{{ transition.name }}</span>
       </button>
     </div>
 
     <label v-else-if="transitions.length >= 3" class="field">
       <span>Status</span>
+      <div class="field-status">
+        <StatusBadge :status="status" />
+      </div>
       <select :value="issue.statusId" @change="changeStatus">
         <option v-for="option in targets" :key="option.id" :value="option.id">{{ option.name }}</option>
       </select>
@@ -859,7 +954,7 @@ async function submitComment() {
           :aria-selected="activeTab === 'comments'"
           aria-controls="issue-panel-comments"
           :tabindex="activeTab === 'comments' ? 0 : -1"
-          @click="activeTab = 'comments'"
+          @click="selectTab('comments')"
           @keydown="onTabKeydown"
         >
           <AppIcon name="comment" size="16" />
@@ -874,7 +969,7 @@ async function submitComment() {
           :aria-selected="activeTab === 'history'"
           aria-controls="issue-panel-history"
           :tabindex="activeTab === 'history' ? 0 : -1"
-          @click="activeTab = 'history'"
+          @click="selectTab('history')"
           @keydown="onTabKeydown"
         >
           History
@@ -947,7 +1042,7 @@ async function submitComment() {
                     :color="person.color"
                     decorative
                   />
-                  <span>{{ person.name }}</span>
+                  <span class="mention-name">{{ person.name }}</span>
                 </button>
               </li>
             </ul>

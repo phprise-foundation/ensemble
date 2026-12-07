@@ -1,7 +1,8 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import AppIcon from './AppIcon.vue'
 import { boardStore } from '../store/board.js'
+import { useDialogFocus } from '../composables/useDialogFocus.js'
 
 const props = defineProps({
   draft: { type: Object, required: true },
@@ -9,6 +10,9 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['save', 'close'])
+const card = ref(null)
+
+useDialogFocus(card)
 
 const workflows = computed(() => boardStore.workflowsOf(props.draft.workspaceId))
 
@@ -20,7 +24,7 @@ function toggleStatus(column, statusId) {
 
 <template>
   <div class="modal" @click.self="emit('close')">
-  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="board-editor-title">
+  <div ref="card" class="modal-card" role="dialog" aria-modal="true" aria-labelledby="board-editor-title">
     <header class="modal-header">
       <h3 id="board-editor-title">{{ draft.__existing ? 'Edit board' : 'New board' }}</h3>
       <button class="icon-btn" title="Close" aria-label="Close" @click="emit('close')"><AppIcon name="close" size="20" /></button>

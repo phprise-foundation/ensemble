@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { request } from '../api/client.js'
 import { session } from '../store/session.js'
+import { balanceLevel } from '../utils/balanceLevel.js'
 
 const data = ref(null)
 const error = ref('')
@@ -38,6 +39,11 @@ const balancePercent = computed(() => {
   if (totalGranted.value === 0) return 0
   return Math.max(0, Math.min(100, (Number(data.value.remainingMicros || 0) / totalGranted.value) * 100))
 })
+const level = computed(() => {
+  if (!data.value || data.value.creditMicros === null) return null
+  return balanceLevel(balancePercent.value)
+})
+const levelClass = computed(() => (level.value ? `usage-balance-${level.value.toLowerCase()}` : ''))
 const storagePercent = computed(() => {
   if (!data.value?.storage) return 0
   const limit = Number(data.value.storage.limitBytes || 0)
@@ -94,9 +100,10 @@ watch(() => session.workspaceId, () => {
     <div class="copilot-body">
       <p v-if="error" class="error small">{{ error }}</p>
       <template v-else-if="data">
-        <div class="usage-balance">
+        <div class="usage-balance" :class="levelClass">
           <div class="usage-balance-top">
             <span class="usage-label">Balance</span>
+            <span v-if="level" class="usage-level" :class="levelClass">{{ level }}</span>
             <span class="usage-unit">USDT</span>
           </div>
           <strong v-if="data.creditMicros === null">Unlimited</strong>

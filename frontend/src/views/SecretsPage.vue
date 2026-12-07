@@ -1,9 +1,11 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import AppIcon from '../components/AppIcon.vue'
+import SecretsSkeleton from '../components/skeletons/SecretsSkeleton.vue'
 import { boardStore } from '../store/board.js'
 import { dialog } from '../store/dialog.js'
 import { toast } from '../store/toast.js'
+import { useDialogFocus } from '../composables/useDialogFocus.js'
 
 const secrets = computed(() => boardStore.state.secrets)
 const loading = ref(true)
@@ -13,6 +15,11 @@ const rotating = ref(null)
 const draft = ref({ name: '', value: '' })
 const formError = ref('')
 const saving = ref(false)
+const createCard = ref(null)
+const rotateCard = ref(null)
+
+useDialogFocus(createCard, creating)
+useDialogFocus(rotateCard, () => Boolean(rotating.value))
 
 onMounted(load)
 
@@ -123,29 +130,32 @@ function format(value) {
     </p>
     <p v-if="error" class="error pad">{{ error }}</p>
 
-    <div class="table">
+    <div class="table" :aria-busy="loading">
       <div class="table-row head">
         <span>Name</span>
         <span>Updated</span>
         <span class="actions">Actions</span>
       </div>
-      <div class="table-row" v-for="secret in secrets" :key="secret.id">
-        <span>{{ secret.name }}</span>
-        <span>{{ format(secret.updatedAt) }}</span>
-        <span class="actions">
-          <button class="icon-btn" title="Rotate" aria-label="Rotate" @click="openRotate(secret)">
-            <AppIcon name="edit" size="14" />
-          </button>
-          <button class="icon-btn" title="Delete" aria-label="Delete" @click="remove(secret)">
-            <AppIcon name="delete" size="14" />
-          </button>
-        </span>
-      </div>
-      <p v-if="!loading && !secrets.length" class="muted pad">No secrets yet.</p>
+      <SecretsSkeleton v-if="loading" />
+      <template v-else>
+        <div class="table-row" v-for="secret in secrets" :key="secret.id">
+          <span>{{ secret.name }}</span>
+          <span>{{ format(secret.updatedAt) }}</span>
+          <span class="actions">
+            <button class="icon-btn" title="Rotate" aria-label="Rotate" @click="openRotate(secret)">
+              <AppIcon name="edit" size="14" />
+            </button>
+            <button class="icon-btn" title="Delete" aria-label="Delete" @click="remove(secret)">
+              <AppIcon name="delete" size="14" />
+            </button>
+          </span>
+        </div>
+        <p v-if="!secrets.length" class="muted pad">No secrets yet.</p>
+      </template>
     </div>
 
     <div v-if="creating" class="modal" @click.self="close">
-      <div class="modal-card">
+      <div ref="createCard" class="modal-card">
         <header class="modal-header">
           <h3>New secret</h3>
           <button class="icon-btn" title="Close" aria-label="Close" @click="close">
@@ -171,7 +181,7 @@ function format(value) {
     </div>
 
     <div v-if="rotating" class="modal" @click.self="close">
-      <div class="modal-card">
+      <div ref="rotateCard" class="modal-card">
         <header class="modal-header">
           <h3>Rotate "{{ rotating.name }}"</h3>
           <button class="icon-btn" title="Close" aria-label="Close" @click="close">

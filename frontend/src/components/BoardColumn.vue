@@ -32,12 +32,15 @@ const issues = computed(() => boardStore.issuesForColumn(props.column.id))
 <template>
   <section
     class="column"
+    :data-column-id="column.id"
     :class="{ 'drag-over': dragOver, invalid, dragging: columnDragging }"
     @dragover.prevent="emit('over', column.id)"
     @drop.prevent="emit('drop', column.id)"
   >
     <header
       class="column-header"
+      data-column-header
+      tabindex="-1"
       :class="{ 'drop-target': columnDropTarget }"
       draggable="true"
       title="Reorder column"

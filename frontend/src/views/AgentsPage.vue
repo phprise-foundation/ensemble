@@ -9,6 +9,7 @@ import Avatar from '../components/Avatar.vue'
 import MarkdownText from '../components/MarkdownText.vue'
 import MarkdownTextarea from '../components/MarkdownTextarea.vue'
 import { imageFileError, readImageFile } from '../lib/image-upload.js'
+import { useDialogFocus } from '../composables/useDialogFocus.js'
 
 const route = useRoute()
 const agents = computed(() => boardStore.agentsOf(route.params.teamId))
@@ -16,10 +17,13 @@ const roles = computed(() => boardStore.rolesOf(route.params.teamId))
 const profiles = computed(() => boardStore.profilesOf(route.params.teamId))
 const models = computed(() => boardStore.state.models || [])
 const defaultModel = computed(() => boardStore.state.defaultModel || '')
+const modalCard = ref(null)
 
 const editing = ref(false)
 const draft = ref({})
 const error = ref('')
+
+useDialogFocus(modalCard, editing)
 
 function openCreate() {
   draft.value = { teamId: route.params.teamId, name: '', whoAmI: '', age: null, maritalStatus: 'single', roleIds: [], profileId: profiles.value[0]?.id || '', portrait: '', avatarColor: '#4c9aff', language: 'en', modelId: defaultModel.value, dailyBudgetUsd: 0, requestsPerMinute: 0, tokensPerMinute: 0, gender: 'not_informed' }
@@ -132,12 +136,12 @@ onMounted(() => {
       <article class="agent-card" v-for="agent in agents" :key="agent.id">
         <Avatar size="lg" :name="agent.name" :image="agent.portrait" :color="agent.avatarColor" decorative />
         <div class="agent-info">
-          <strong>{{ agent.name }}</strong>
-          <div class="muted small">{{ roleNames(agent) }}</div>
-          <div class="muted small">{{ boardStore.profile(agent.profileId)?.name || 'No profile' }}</div>
-          <div class="muted small">{{ modelName(agent) }}</div>
+          <strong class="agent-name">{{ agent.name }}</strong>
+          <div class="muted small agent-role">{{ roleNames(agent) }}</div>
+          <div class="muted small agent-profile">{{ boardStore.profile(agent.profileId)?.name || 'No profile' }}</div>
+          <div class="muted small agent-model">{{ modelName(agent) }}</div>
           <div v-if="limitsLabel(agent)" class="muted small">{{ limitsLabel(agent) }}</div>
-          <MarkdownText class="muted small" :text="agent.whoAmI" />
+          <MarkdownText class="muted small agent-whoami" :text="agent.whoAmI" />
           <div class="agent-actions">
             <button class="icon-btn" title="Edit" aria-label="Edit" @click="openEdit(agent)"><AppIcon name="edit" size="14" /></button>
             <button class="icon-btn" title="Delete" aria-label="Delete" @click="remove(agent)"><AppIcon name="delete" size="14" /></button>
@@ -147,7 +151,7 @@ onMounted(() => {
     </div>
 
     <div v-if="editing" class="modal" @click.self="editing = false">
-      <div class="modal-card">
+      <div ref="modalCard" class="modal-card">
         <header class="modal-header">
           <h3>{{ draft.id ? 'Edit agent' : 'New agent' }}</h3>
           <button class="icon-btn" title="Close" aria-label="Close" @click="editing = false"><AppIcon name="close" size="20" /></button>

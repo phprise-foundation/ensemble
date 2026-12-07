@@ -1,0 +1,88 @@
+import { afterEach, describe, it, expect, vi } from 'vitest'
+import { mount } from '@vue/test-utils'
+import { nextTick } from 'vue'
+
+const { state, boardStore } = await vi.hoisted(async () => {
+  const { reactive, computed } = await import('vue')
+  const state = reactive({
+    issues: [],
+    selectedIssueId: null,
+    agents: [],
+    sources: [],
+    boardId: null,
+  })
+  const boardStore = {
+    state,
+    selectedIssue: computed(
+      () => state.issues.find((issue) => issue.id === state.selectedIssueId) ?? null,
+    ),
+    issueType: () => ({ fields: [] }),
+    status: (id) => ({ id, name: 'Coding', type: 'active', color: '#0052cc' }),
+    agent: () => null,
+    role: () => null,
+    userTargets: () => [],
+    userTransitions: () => [],
+    isOverdue: () => false,
+    clearSelection: () => {
+      state.selectedIssueId = null
+    },
+    updateIssue: vi.fn(),
+    addComment: vi.fn(),
+    moveIssue: vi.fn(),
+    columnOf: () => null,
+  }
+  return { state, boardStore }
+})
+
+vi.mock('../src/store/board.js', () => ({ boardStore }))
+vi.mock('../src/api/index.js', () => ({ api: {} }))
+
+import IssuePanel from '../src/components/IssuePanel.vue'
+
+const issue = {
+  id: 'EWS-25',
+  summary: 'Focus lands on the panel',
+  statusId: 's1',
+  assigneeId: null,
+  description: 'Panel focus',
+  comments: [],
+}
+
+const flush = async () => {
+  await nextTick()
+  await nextTick()
+}
+
+function mountPanel() {
+  return mount(IssuePanel, {
+    global: { stubs: { AppIcon: true } },
+    attachTo: document.body,
+  })
+}
+
+describe('IssuePanel focus', () => {
+  it('focuses the panel container the moment it opens', async () => {
+    state.issues = []
+    state.selectedIssueId = null
+    const wrapper = mountPanel()
+
+    state.issues = [issue]
+    state.selectedIssueId = issue.id
+    await flush()
+
+    expect(document.activeElement).toBe(wrapper.find('.issue-panel').element)
+    wrapper.unmount()
+  })
+
+  it('focuses the panel on mount when an issue is already selected', async () => {
+    state.issues = [issue]
+    state.selectedIssueId = issue.id
+    const wrapper = mountPanel()
+    await flush()
+
+    expect(document.activeElement).toBe(wrapper.find('.issue-panel').element)
+    wrapper.unmount()
+    state.issues = []
+    state.selectedIssueId = null
+  })
+})
