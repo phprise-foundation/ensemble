@@ -10,6 +10,7 @@ import MarkdownText from './MarkdownText.vue'
 import MarkdownTextarea from './MarkdownTextarea.vue'
 import IssueHistory from './IssueHistory.vue'
 import StatusBadge from './StatusBadge.vue'
+import { focusElement, useFocusFallback } from '../composables/useFocusFallback.js'
 import { formatCommentTimestamp, resolveAuthor } from '../lib/comment-author.js'
 import { statusOf } from '../lib/status.js'
 import { session } from '../store/session.js'
@@ -35,6 +36,7 @@ const mentionUsed = ref(false)
 const activeTab = ref('comments')
 const commentsTab = ref(null)
 const historyTab = ref(null)
+const focusFallback = useFocusFallback()
 
 const TABS = [
   { id: 'comments', ref: commentsTab },
@@ -164,6 +166,7 @@ const mentionCandidates = computed(() => {
 watch(
   () => issue.value?.id,
   () => {
+    rememberPanelTrigger()
     activeTab.value = 'comments'
     editingSummary.value = false
     editingDescription.value = false
@@ -323,8 +326,66 @@ async function saveFields() {
 
 function selectTab(tabId) {
   activeTab.value = tabId
-  const target = TABS.find((tab) => tab.id === tabId)?.ref
-  nextTick(() => target?.value?.focus())
+  nextTick(() => focusActiveTab(tabId))
+}
+
+function focusActiveTab(tabId) {
+  focusElement(TABS.find((tab) => tab.id === tabId)?.ref.value)
+}
+
+watch(activeTab, (tabId) => {
+  const focusedTab = TABS.find((tab) => tab.ref.value === document.activeElement)
+  if (!focusedTab || focusedTab.id === tabId) {
+    return
+  }
+  nextTick(() => focusActiveTab(tabId))
+})
+
+function rememberPanelTrigger() {
+  if (panel.value?.contains(document.activeElement)) {
+    return
+  }
+  focusFallback.remember(document.activeElement)
+}
+
+function boardCard(issueId) {
+  return Array.from(document.querySelectorAll('[data-issue-id]'))
+    .find((card) => card.dataset.issueId === issueId) ?? null
+}
+
+function columnFor(statusId) {
+  const columnId = boardStore.columnOf?.(statusId)
+  return Array.from(document.querySelectorAll('[data-column-id]'))
+    .find((column) => column.dataset.columnId === columnId) ?? null
+}
+
+function focusColumnFallback(statusId) {
+  const column = columnFor(statusId)
+  if (focusElement(column?.querySelector('[data-issue-id]'))) {
+    return
+  }
+  if (focusElement(column?.querySelector('[data-column-header]'))) {
+    return
+  }
+  focusElement(document.querySelector('[data-board-section]'))
+}
+
+function focusAfterPanelClose(issueId, statusId) {
+  if (focusElement(boardCard(issueId))) {
+    return
+  }
+  if (focusFallback.restore()) {
+    return
+  }
+  focusColumnFallback(statusId)
+}
+
+async function closePanel() {
+  const closedIssueId = issue.value?.id
+  const statusId = issue.value?.statusId
+  boardStore.clearSelection()
+  await nextTick()
+  focusAfterPanelClose(closedIssueId, statusId)
 }
 
 function onTabKeydown(event) {
@@ -508,7 +569,7 @@ async function submitComment() {
     <header class="panel-header">
       <span class="card-id muted">{{ issue.id }}</span>
       <div class="spacer"></div>
-      <button class="icon-btn" title="Close" aria-label="Close" @click="boardStore.clearSelection()">
+      <button class="icon-btn" title="Close" aria-label="Close" @click="closePanel">
         <AppIcon name="close" size="20" />
       </button>
     </header>
@@ -813,7 +874,7 @@ async function submitComment() {
           :aria-selected="activeTab === 'comments'"
           aria-controls="issue-panel-comments"
           :tabindex="activeTab === 'comments' ? 0 : -1"
-          @click="activeTab = 'comments'"
+          @click="selectTab('comments')"
           @keydown="onTabKeydown"
         >
           <AppIcon name="comment" size="16" />
@@ -828,7 +889,7 @@ async function submitComment() {
           :aria-selected="activeTab === 'history'"
           aria-controls="issue-panel-history"
           :tabindex="activeTab === 'history' ? 0 : -1"
-          @click="activeTab = 'history'"
+          @click="selectTab('history')"
           @keydown="onTabKeydown"
         >
           History

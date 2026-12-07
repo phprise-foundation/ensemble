@@ -30,7 +30,10 @@ function onDragStart(event) {
   emit('dragstart')
 }
 
-function select() {
+function select(event) {
+  if (event?.currentTarget instanceof HTMLElement) {
+    event.currentTarget.focus()
+  }
   boardStore.select(props.issue.id)
 }
 </script>
@@ -42,6 +45,7 @@ function select() {
     role="button"
     tabindex="0"
     :aria-label="issue.summary"
+    :data-issue-id="issue.id"
     draggable="true"
     @dragstart="onDragStart"
     @dragend="emit('dragend')"
