@@ -829,6 +829,7 @@ body.drawer-locked {
 }
 
 .column-title {
+  font-family: var(--font-mono);
   font-weight: 600;
   font-size: 13px;
 }
@@ -917,6 +918,7 @@ body.drawer-locked {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  font-family: var(--font-mono);
   font-size: 11px;
   color: var(--accent);
   font-weight: 600;
@@ -944,6 +946,7 @@ body.drawer-locked {
 }
 
 .card-id {
+  font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 600;
 }
@@ -961,6 +964,7 @@ body.drawer-locked {
 }
 
 .flag {
+  font-family: var(--font-mono);
   font-size: 10px;
   font-weight: 600;
   color: var(--text);
@@ -999,6 +1003,7 @@ body.drawer-locked {
 }
 
 .status-badge-name {
+  font-family: var(--font-mono);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1571,6 +1576,7 @@ body.drawer-locked {
 
 .crud-card-title {
   margin: 0;
+  font-family: var(--font-mono);
   font-size: 14px;
   overflow-wrap: anywhere;
 }
@@ -2758,6 +2764,11 @@ textarea[aria-invalid='true'] {
   color: var(--text);
   text-align: left;
   cursor: pointer;
+}
+
+.search-result strong,
+.backlog-card strong {
+  font-family: var(--font-mono);
 }
 
 .search-result:hover,
