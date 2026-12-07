@@ -8,12 +8,32 @@ placeholders, error and warning notice text, status labels and badges.
 
 Method: WCAG 2.1 relative-luminance formula over sRGB. Alpha and `color-mix`
 values are first composited over the actual parent surface. Ratios are rounded
-to two decimals. Target: **>= 4.5:1** for normal text. Data-driven backgrounds
-(status colors and avatar colors) select `#000000` or `#ffffff` ink by luminance
-(`frontend/src/lib/readable-ink.js`), which keeps every valid hex at **>= 4.58:1**.
+to two decimals. Target: **>= 4.5:1** for normal text. Data-driven avatar
+backgrounds select `#000000` or `#ffffff` ink by luminance
+(`frontend/src/lib/readable-ink.js`), which keeps every valid hex at
+**>= 4.58:1**. Status colors are rendered as decorative dots inside a
+`--surface-2` badge, so their text contrast is that of `--text`.
 
 Excluded by spec: logos, decorative imagery and disabled controls. Primary body
 text, headings, buttons and primary navigation labels are outside this audit.
+
+## Coverage
+
+All 12 views (`AgentsPage`, `BoardPage`, `ColumnsPage`, `IntegrationsPage`,
+`IssueTypesPage`, `ModelsPage`, `ProfilePage`, `ProfilesPage`, `RolesPage`,
+`SecretsPage`, `StatusesPage`, `TransitionsPage`) and every component were
+inspected. Components without a separate secondary-text row:
+
+| File | Reason |
+|---|---|
+| `AppIcon.vue`, `EnsembleLogo.vue` | Decorative icons and logos, excluded by spec |
+| `Avatar.vue` | Initials use `readableInk()` over data-driven colors, always >= 4.58:1 |
+| `SkeletonBlock.vue`, `BacklogSkeleton.vue`, `BoardSkeleton.vue`, `ModelsSkeleton.vue`, `SearchSkeleton.vue`, `SecretsSkeleton.vue` | Non-text visual placeholders |
+| `ToggleSwitch.vue` | Label inherits `--text`; the knob is decorative |
+| `MarkdownText.vue` | Rendered Markdown is covered by the blockquote, link and strikethrough rows |
+
+`StatusBadge.vue` is used across Board, Agents, CRUD and history screens and is
+listed once in the global shell table below.
 
 ## Token changes
 
@@ -106,6 +126,7 @@ Files: `App.vue`, `AppSidebar.vue`, `ProfileMenu.vue`, `AppCopilot.vue`.
 | Empty-workspace subtext (`.empty-workspace .muted`) | `--muted` | `--bg` | 5.62 | 6.38 |
 | Copilot placeholder ("Coming soon") | `--muted` | `--surface` | 6.13 | 5.86 |
 | Profile trigger name and menu items | `--text` | `--surface` | 14.10 | 10.33 |
+| Status badge name (`.status-badge-name`, all screens) | `--text` | `--surface-2` | 12.57 | 9.29 |
 
 ## Board screen
 
@@ -116,7 +137,6 @@ Files: `BoardPage.vue`, `BoardColumn.vue`, `IssueCard.vue`, `IssuePanel.vue`,
 |---|---|---|---:|---:|
 | Search placeholder ("Search all issues…") | `--muted` | `--surface-2` | 5.46 | 5.27 |
 | Search loading subtext (`.muted.small`) | `--muted` | `--surface` | 6.13 | 5.86 |
-| Search result status label | `--muted` | `--surface` | 6.13 | 5.86 |
 | Archived badge (`.badge`) | `--muted` | `--surface-2` | 5.46 | 5.27 |
 | Board loading / empty text (`.muted.pad`) | `--muted` | `--bg` | 5.62 | 6.38 |
 | Board error notice (`.error.pad`) | `--danger` | `--bg` | 5.29 | 6.01 |
@@ -124,12 +144,6 @@ Files: `BoardPage.vue`, `BoardColumn.vue`, `IssueCard.vue`, `IssuePanel.vue`,
 | Column issue count (`.column-count`) | `--muted` | `--surface` | 6.13 | 5.86 |
 | Column empty text (`.column-empty`, "Drop issues here") | `--muted` | `--surface` | 6.13 | 5.86 |
 | Card issue id (`.card-id`) | `--muted` | `--surface-2` | 5.46 | 5.27 |
-| Card status flag (`.flag`) — To Develop `#4c9aff` | `#04101f` | `#4c9aff` | 6.71 | 6.71 |
-| Card status flag — In Development `#ff991f` | `#04101f` | `#ff991f` | 8.94 | 8.94 |
-| Card status flag — In Review `#8777d9` | `#04101f` | `#8777d9` | 5.16 | 5.16 |
-| Card status flag — In Test `#00b8d9` | `#04101f` | `#00b8d9` | 8.06 | 8.06 |
-| Card status flag — Done `#57d9a3` | `#04101f` | `#57d9a3` | 10.79 | 10.79 |
-| Card status flag — Canceled `#97a0af` | `#04101f` | `#97a0af` | 7.25 | 7.25 |
 | Aging flag (`.flag.overdue`) | `#1a1000` | `#ff8b00` | 8.00 | 8.00 |
 | Running agent label (`.card-running`) | `--accent` | `--surface-2` | 6.08 | 5.25 |
 | New-task field labels (Summary, Description, Type, Status, Assignee, Repository) | `--muted` | `--surface` | 6.13 | 5.86 |
@@ -375,8 +389,8 @@ other decorative imagery are excluded by spec.
 
 ## Verification
 
-- `npm run build` — passes.
-- `npm run test:unit` — 36 test files, 297 tests, all passing (Node 24.15.0).
+- `npm run build` — passes (Vite 6.4.4, 1815 modules).
+- `npm run test:unit` — 47 test files, 377 tests, all passing (Node 24.15.0).
 - `tests/theme-contrast.spec.js` keeps the token x surface matrix (including
   tier-on-tier layering) at **>= 4.5:1** for both themes on every CI run.
 - `node --test tests/dark-theme.test.mjs` — 9 tests, all passing, including the
