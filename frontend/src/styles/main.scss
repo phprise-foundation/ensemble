@@ -1599,6 +1599,7 @@ body.drawer-locked {
 
 .crud-card-desc {
   margin: 0;
+  font-family: var(--font);
   color: var(--muted);
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -1782,6 +1783,11 @@ body.drawer-locked {
 .agent-role,
 .agent-profile {
   font-family: var(--font-mono);
+}
+
+.agent-model,
+.agent-whoami {
+  font-family: var(--font);
 }
 
 .agent-actions {
@@ -2018,6 +2024,7 @@ body.drawer-locked {
 }
 
 .monitor-summary {
+  font-family: var(--font);
   color: var(--muted);
   font-size: 12px;
   overflow: hidden;
@@ -2607,6 +2614,7 @@ textarea[aria-invalid='true'] {
 
 .markdown-input {
   width: 100%;
+  font-family: var(--font);
   min-height: 7rem;
   box-sizing: border-box;
   resize: vertical;

@@ -7,6 +7,7 @@ const here = dirname(fileURLToPath(import.meta.url))
 const css = readFileSync(join(here, '..', 'src', 'styles', 'main.scss'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
 
 const MONO = /font-family:\s*var\(--font-mono\)/
+const BODY = /font-family:\s*var\(--font\)/
 
 function declarationsBySelector() {
   const rules = new Map()
@@ -66,6 +67,14 @@ const PROSE_SELECTORS = [
   '.monitor-summary',
 ]
 
+const PEOPLE_PROSE_SELECTORS = [
+  '.agent-model',
+  '.agent-whoami',
+  '.monitor-summary',
+  '.crud-card-desc',
+  '.markdown-input',
+]
+
 describe('mono labels on the board', () => {
   it.each(IDENTITY_SELECTORS)('renders %s with the mono token', (selector) => {
     expect(declarationsOf(selector)).toMatch(MONO)
@@ -73,5 +82,9 @@ describe('mono labels on the board', () => {
 
   it.each(PROSE_SELECTORS)('keeps %s out of the mono token', (selector) => {
     expect(declarationsOf(selector)).not.toMatch(MONO)
+  })
+
+  it.each(PEOPLE_PROSE_SELECTORS)('keeps %s in the body font', (selector) => {
+    expect(declarationsOf(selector)).toMatch(BODY)
   })
 })
