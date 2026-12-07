@@ -1701,7 +1701,7 @@ workflows:
         description: 'Fixing code.'
       -
         key: merged
-        name: Merged
+        name: Done
         type: final
         roles: {}
         description: 'Merged and ready.'

@@ -18,6 +18,7 @@ use App\Domain\Exception\ValidationException;
 use App\Domain\Kanban\Issue;
 use App\Domain\Kanban\IssueKey;
 use App\Domain\Kanban\Status;
+use App\Domain\Kanban\Workdir;
 use App\Domain\Kanban\StatusType;
 use App\Domain\Runner\CommitMessage;
 use App\Domain\Team\AgentId;
@@ -55,14 +56,21 @@ final readonly class MergePullRequest
             throw new ValidationException('readyToMerge', 'The issue is not ready to merge.');
         }
 
-        [$url, $implementerId] = $this->latestPullRequest($workspaceId, $issue);
-        $number = $this->pullRequestNumber($url);
-        $implementer = $this->agents->find($workspaceId, $implementerId);
-        $implementerName = $implementer?->name() ?? 'agent';
         $workdirId = $issue->workdirId()
             ?? throw new ValidationException('workdir', 'The issue has no workdir.');
         $workdir = $this->workdirs->find($workspaceId, $workdirId)
             ?? throw new ValidationException('workdir', 'The issue workdir was not found.');
+        if ($workdir->ownerIssueId()->value() !== $issue->id()->value()) {
+            throw new ValidationException(
+                'workdir',
+                'This issue shares the work branch of its parent; merge the Story that owns the branch.',
+            );
+        }
+
+        [$url, $implementerId] = $this->pullRequest($workspaceId, $issue, $workdir);
+        $number = $this->pullRequestNumber($url);
+        $implementer = $this->agents->find($workspaceId, $implementerId);
+        $implementerName = $implementer?->name() ?? 'agent';
 
         $target = $this->doneStatus($workspaceId, $issue);
         $this->moveIssue->assertCanMove($issue, $target);
@@ -131,19 +139,32 @@ final readonly class MergePullRequest
     }
 
     /** @return array{0: string, 1: AgentId} */
-    private function latestPullRequest(WorkspaceId $workspaceId, Issue $issue): array
+    private function pullRequest(WorkspaceId $workspaceId, Issue $issue, Workdir $workdir): array
     {
+        $latest = null;
         foreach (array_reverse($this->runs->forIssue($workspaceId, $issue->id())) as $run) {
+            $latest ??= $run;
             $url = $run->pullRequestUrl();
             if ($url !== null) {
                 return [$url, $run->agentId()];
             }
         }
-
-        throw new ValidationException(
-            'pullRequest',
-            'The issue has no pull request of its own; its work is on a shared branch. Merge from the issue that opened the pull request.',
+        $branch = $workdir->branch()?->value() ?? '';
+        $message = CommitMessage::system(
+            CommitMessage::typeForBranch($branch) . '(' . $issue->key()->value() . '): ' . $issue->summary(),
         );
+        $opened = $this->pullRequests->open($workdir, $issue, $message);
+        if ($opened->url() === null) {
+            throw new ValidationException(
+                'pullRequest',
+                $opened->message() === '' ? 'The pull request could not be opened.' : $opened->message(),
+            );
+        }
+        if ($latest === null) {
+            throw new ValidationException('pullRequest', 'The issue has no run to attribute the pull request.');
+        }
+
+        return [$opened->url(), $latest->agentId()];
     }
 
     private function pullRequestNumber(string $url): int
@@ -160,7 +181,8 @@ final readonly class MergePullRequest
         $issueType = $this->issueTypes->find($workspaceId, $issue->issueTypeId()) ?? throw new ValidationException('issue', 'The issue type was not found.');
         $finals = array_values(array_filter(
             $this->statuses->forWorkflow($workspaceId, $issueType->workflowId()),
-            static fn(Status $status): bool => $status->type() === StatusType::Final,
+            static fn(Status $status): bool => $status->type() === StatusType::Final
+                && ! str_contains(mb_strtolower($status->name()), 'cancel'),
         ));
         if ($finals === []) {
             throw new ValidationException('status', 'The issue type has no final status.');

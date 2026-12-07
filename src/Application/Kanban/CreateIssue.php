@@ -146,20 +146,34 @@ final readonly class CreateIssue
         IssueType $issueType,
         string $summary,
     ): WorkdirId {
-        if ($parentKey !== null) {
-            $parent = $this->issues->find($workspaceId, $parentKey) ?? throw NotFoundException::issue();
-            $inherited = $parent->workdirId();
-            if ($inherited !== null) {
-                return $inherited;
-            }
+        $parentWorkdir = $this->parentWorkdir($workspaceId, $parentKey);
+        if ($parentWorkdir !== null && $parentWorkdir->kind() === WorkdirKind::Scratch) {
+            return $parentWorkdir->id();
         }
-
+        if ($parentWorkdir !== null && $issueType->level()->value() >= 3) {
+            return $parentWorkdir->id();
+        }
+        $repositoryId ??= $parentWorkdir?->repositoryId();
         $workdir = $repositoryId === null
             ? new Workdir(WorkdirId::generate(), $workspaceId, $issueId, WorkdirKind::Scratch)
             : $this->repositoryWorkdir($workspaceId, $issueId, $key, $repositoryId, $issueType, $summary);
         $this->workdirs->add($workdir);
 
         return $workdir->id();
+    }
+
+    private function parentWorkdir(WorkspaceId $workspaceId, ?IssueKey $parentKey): ?Workdir
+    {
+        if ($parentKey === null) {
+            return null;
+        }
+        $parent = $this->issues->find($workspaceId, $parentKey) ?? throw NotFoundException::issue();
+        $workdirId = $parent->workdirId();
+        if ($workdirId === null) {
+            return null;
+        }
+
+        return $this->workdirs->find($workspaceId, $workdirId);
     }
 
     private function repositoryWorkdir(
