@@ -1,5 +1,23 @@
 # STATE
 
+## Story como unidade de integração (2026-12-07)
+
+**Branch `feat/story-integration-point` (ainda não mesclada).**
+
+- A Story passa a ter **workdir e branch próprios** (`feat/<story>`), criados a
+  partir do repositório herdado do Epic. Os subtasks (Feat/Fix) compartilham o
+  workdir da Story; o Epic deixa de ser o ponto de integração.
+- O PR da Story é aberto automaticamente quando o QA aprova
+  (`ensurePullRequest`), então o usuário pode revisar antes de mergear; o merge
+  da Story resolve o PR pelo branch dela e o abre se ainda não existir.
+- Merge de subtask é recusado: eles compartilham o branch da Story. O status
+  final do Subtask Workflow passa a se chamar **Done** no seed (key `merged`).
+- `MergePullRequest` ignora status finais com "cancel" ao escolher o destino.
+- O presenter de issue expõe `workdirId` (necessário para a hierarquia na UI).
+- Workspaces existentes: Stories antigas continuam no workdir do Epic (legado);
+  Stories novas já nascem com workdir próprio.
+- Bar: **257 PHPUnit / 1862 assertions**, Psalm 1, **277 frontend**.
+
 ## Merge PR em issue sem pull request próprio (2026-12-07)
 
 **Branch `fix/merge-shared-branch` (ainda não mesclada).**

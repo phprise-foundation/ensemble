@@ -588,14 +588,18 @@ final readonly class ExecuteSweep
                         $outcome = Outcome::failed('the branch was not published: ' . $published->message);
                     } else {
                         $workPublished = true;
-                        $delivery = $this->pullRequests->open($workdir, $issue, $commit);
-                        if ($delivery->isFailed()) {
-                            $outcome = Outcome::failed($delivery->message());
-                        } else {
-                            if ($delivery->url() !== null) {
-                                $run->attachPullRequest($delivery->url());
-                            }
+                        if ($workdir->ownerIssueId()->value() !== $issue->id()->value()) {
                             $this->advance->afterRun($agent, $issue);
+                        } else {
+                            $delivery = $this->pullRequests->open($workdir, $issue, $commit);
+                            if ($delivery->isFailed()) {
+                                $outcome = Outcome::failed($delivery->message());
+                            } else {
+                                if ($delivery->url() !== null) {
+                                    $run->attachPullRequest($delivery->url());
+                                }
+                                $this->advance->afterRun($agent, $issue);
+                            }
                         }
                     }
                 }
@@ -642,6 +646,10 @@ final readonly class ExecuteSweep
 
         $this->mirrorComments($workdir, $run, $prComments);
 
+        if ($outcome->ok && $issue->readyToMerge()) {
+            $this->ensurePullRequest($run, $issue, $workdir);
+        }
+
         @unlink($outcomePath);
         $run->complete($outcome, new DateTimeImmutable());
         $this->runs->update($run);
@@ -654,6 +662,27 @@ final readonly class ExecuteSweep
 
         if (! $outcome->ok && $attempt >= self::MAX_ATTEMPTS) {
             $this->report->failed($issue, 'run failed after ' . $attempt . ' attempts', $outcome->message);
+        }
+    }
+
+    private function ensurePullRequest(Run $run, Issue $issue, Workdir $workdir): void
+    {
+        if ($run->pullRequestUrl() !== null || $workdir->kind() !== WorkdirKind::Repository) {
+            return;
+        }
+        if ($workdir->ownerIssueId()->value() !== $issue->id()->value()) {
+            return;
+        }
+        $branch = $workdir->branch()?->value();
+        if ($branch === null) {
+            return;
+        }
+        $message = CommitMessage::system(
+            CommitMessage::typeForBranch($branch) . '(' . $issue->key()->value() . '): ' . $issue->summary(),
+        );
+        $delivery = $this->pullRequests->open($workdir, $issue, $message);
+        if ($delivery->url() !== null) {
+            $run->attachPullRequest($delivery->url());
         }
     }
 
