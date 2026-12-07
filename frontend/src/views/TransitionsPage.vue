@@ -4,7 +4,6 @@ import CrudPage from '../components/CrudPage.vue'
 import { boardStore } from '../store/board.js'
 
 const route = useRoute()
-const statusName = (id) => (id === '*' ? 'Any status' : boardStore.status(id)?.name || id)
 const statuses = () => boardStore.statusesOf(route.params.workflowId)
 const fromOptions = () => [
   { value: '*', label: 'Any status' },
@@ -21,8 +20,8 @@ const schema = {
   inject: () => ({ workflowId: route.params.workflowId }),
   columns: [
     { key: 'name', label: 'Transition', format: (row) => row.name || '—' },
-    { key: 'from', label: 'From', format: (row) => statusName(row.from) },
-    { key: 'to', label: 'To', format: (row) => statusName(row.to) },
+    { key: 'from', label: 'From', type: 'status' },
+    { key: 'to', label: 'To', type: 'status' },
     { key: 'type', label: 'Allowed for' },
   ],
   fields: [

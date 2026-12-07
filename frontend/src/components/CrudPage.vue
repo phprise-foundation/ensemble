@@ -7,7 +7,9 @@ import AppIcon from './AppIcon.vue'
 import ToggleSwitch from './ToggleSwitch.vue'
 import MarkdownTextarea from './MarkdownTextarea.vue'
 import ProfileAdvancedEditor from './ProfileAdvancedEditor.vue'
+import StatusBadge from './StatusBadge.vue'
 import { plainText } from '../lib/plain-text.js'
+import { statusOf } from '../lib/status.js'
 
 const props = defineProps({ schema: { type: Object, required: true } })
 
@@ -44,6 +46,10 @@ function openEdit(row) {
 
 function cellValue(row, column) {
   return column.format ? column.format(row) : row[column.key]
+}
+
+function statusListOf(row, column) {
+  return (cellValue(row, column) ?? []).map(statusOf)
 }
 
 function isMarkdownColumn(column) {
@@ -188,7 +194,10 @@ async function remove(row) {
         @drop.prevent="onRowDrop(row)"
       >
         <header class="crud-card-head">
-          <h3 class="crud-card-title">{{ cardTitle(row) }}</h3>
+          <h3 class="crud-card-title">
+            <StatusBadge v-if="schema.titleBadge" :status="schema.titleBadge(row)" />
+            <template v-else>{{ cardTitle(row) }}</template>
+          </h3>
           <span class="actions">
             <button class="icon-btn" title="Edit" aria-label="Edit" @click="openEdit(row)"><AppIcon name="edit" size="14" /></button>
             <button class="icon-btn" title="Delete" aria-label="Delete" @click="remove(row)"><AppIcon name="delete" size="14" /></button>
@@ -202,6 +211,17 @@ async function remove(row) {
             <dt>{{ column.label }}</dt>
             <dd>
               <span v-if="column.type === 'color'" class="swatch" :style="{ background: row[column.key] }"></span>
+              <template v-else-if="column.type === 'status'">
+                <StatusBadge :status="statusOf(cellValue(row, column))" />
+              </template>
+              <span v-else-if="column.type === 'status-list'" class="status-list">
+                <StatusBadge
+                  v-for="status in statusListOf(row, column)"
+                  :key="status.id"
+                  :status="status"
+                />
+                <span v-if="!statusListOf(row, column).length" class="muted">—</span>
+              </span>
               <template v-else>{{ cellValue(row, column) }}</template>
             </dd>
           </template>

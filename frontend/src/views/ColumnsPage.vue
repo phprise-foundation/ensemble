@@ -27,11 +27,7 @@ const schema = {
       label: 'WIP limit',
       format: (row) => (row.wip === null || row.wip === undefined ? '—' : row.wip),
     },
-    {
-      key: 'statusIds',
-      label: 'Statuses',
-      format: (row) => (row.statusIds || []).map((id) => boardStore.status(id)?.name).filter(Boolean).join(', ') || '—',
-    },
+    { key: 'statusIds', label: 'Statuses', type: 'status-list' },
   ],
   fields: [
     { key: 'name', label: 'Name', type: 'text', required: true },

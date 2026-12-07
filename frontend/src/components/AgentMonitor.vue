@@ -2,6 +2,8 @@
 import { computed } from 'vue'
 import { boardStore } from '../store/board.js'
 import Avatar from './Avatar.vue'
+import StatusBadge from './StatusBadge.vue'
+import { statusOf } from '../lib/status.js'
 
 const agents = computed(() => {
   const activity = boardStore.state.activityAgents ?? []
@@ -23,7 +25,7 @@ const running = computed(() =>
   runs.value.map((run) => ({
     ...run,
     agent: agents.value.find((agent) => agent.id === run.agentId) ?? null,
-    statusName: boardStore.status(run.statusId)?.name ?? '—',
+    status: statusOf(run.statusId),
   })),
 )
 
@@ -50,7 +52,7 @@ function imageOf(agent) {
         <div class="monitor-info">
           <strong>{{ entry.agent?.name ?? 'Agent' }}</strong>
           <span class="muted small">
-            {{ entry.issueKey ?? 'issue' }} · {{ entry.statusName }}
+            {{ entry.issueKey ?? 'issue' }} · <StatusBadge :status="entry.status" />
           </span>
           <span class="monitor-summary">{{ entry.issueSummary ?? 'Working' }}</span>
         </div>

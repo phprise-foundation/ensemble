@@ -47,6 +47,7 @@ describe('live board activity and agent monitor', () => {
       const issue = snapshot.issues[0]
       const runningAgent = snapshot.agents[0]
       const inactiveAgent = snapshot.agents[2]
+      const runningStatus = snapshot.statuses.find((status) => status.id === issue.statusId)
 
       cy.intercept('GET', '**/activity', {
         statusCode: 200,
@@ -85,6 +86,8 @@ describe('live board activity and agent monitor', () => {
       cy.contains('.console-tab', 'Agents').click()
 
       cy.get('[data-agent-state="running"]').should('contain', issue.key).and('contain', runningAgent.name)
+      cy.get('[data-agent-state="running"] .status-badge .status-badge-name')
+        .should('have.text', runningStatus.name)
       cy.get('[data-agent-state="sleeping"]').should('have.length.at.least', 1)
       cy.get('[data-agent-state="inactive"]').should('contain', inactiveAgent.name)
 

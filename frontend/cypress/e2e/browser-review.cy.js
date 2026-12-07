@@ -370,6 +370,7 @@ describe('browser review: editors, columns and history', () => {
         created.statuses.push(call.response.body.status.id)
       })
       cy.get('.modal-card').should('not.exist')
+      cy.contains('.table-row', statusName).find('.crud-card-title .status-badge').should('have.length', 1)
       cy.contains('.table-row', statusName).find('button[title="Edit"]').click()
       cy.get('.modal-card').contains('.field', 'Name').find('input').clear().type(`${statusName} v2`)
       cy.get('.modal-card .button:not(.ghost)').click()
@@ -393,6 +394,7 @@ describe('browser review: editors, columns and history', () => {
         cy
           .get('.table-row')
           .filter((_, row) => row.textContent.includes('In Test') && row.textContent.includes('In Development'))
+      transitionRow().find('.status-badge').should('have.length', 2)
       transitionRow().find('button[title="Edit"]').click()
       field('Allowed for').find('select').select('user')
       cy.get('.modal-card .button:not(.ghost)').click()
@@ -439,6 +441,7 @@ describe('browser review: editors, columns and history', () => {
     cy.visitApp('/')
     cy.contains('.card', 'KANB-1').click()
     cy.get('.issue-panel select').should('have.length', 1)
+    cy.get('.issue-panel .field-status .status-badge').should('have.length', 1)
 
     cy.get('.issue-panel [aria-label="Change assignee"]').click()
     cy.get('.assignee-menu [role="option"]').contains('Unassigned').click()

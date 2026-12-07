@@ -1,6 +1,16 @@
-import { describe, it, expect } from 'vitest'
+import { beforeEach, describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
 import CrudPage from '../src/components/CrudPage.vue'
+import { boardStore } from '../src/store/board.js'
+
+const statuses = [
+  { id: 'todo', name: 'Todo', color: '#4c9aff' },
+  { id: 'doing', name: 'Doing', color: '#2fbf71' },
+]
+
+beforeEach(() => {
+  boardStore.state.statuses = statuses
+})
 
 const schema = {
   collection: 'roles',
@@ -70,5 +80,85 @@ describe('CrudPage cards', () => {
     const reorderable = { ...schema, reorder: async () => {} }
     const wrapper = mount(CrudPage, { props: { schema: reorderable } })
     expect(wrapper.findAll('.crud-card')[0].attributes('draggable')).toBe('true')
+  })
+})
+
+const statusSchema = {
+  collection: 'transitions',
+  singular: 'transition',
+  title: 'Transitions',
+  items: () => [
+    { id: 't1', name: 'Open', from: 'todo', to: 'doing' },
+    { id: 't2', name: 'Reopen', from: '*', to: 'ghost' },
+  ],
+  columns: [
+    { key: 'name', label: 'Transition' },
+    { key: 'from', label: 'From', type: 'status' },
+    { key: 'to', label: 'To', type: 'status' },
+  ],
+  fields: [],
+  defaults: () => ({}),
+}
+
+const statusListSchema = {
+  collection: 'columns',
+  singular: 'column',
+  title: 'Columns',
+  items: () => [
+    { id: 'c1', name: 'Todo column', statusIds: ['todo', 'doing'] },
+    { id: 'c2', name: 'Empty column', statusIds: [] },
+  ],
+  columns: [
+    { key: 'name', label: 'Name' },
+    { key: 'statusIds', label: 'Statuses', type: 'status-list' },
+  ],
+  fields: [],
+  defaults: () => ({}),
+}
+
+const titleBadgeSchema = {
+  collection: 'statuses',
+  singular: 'status',
+  title: 'Statuses',
+  items: () => [{ id: 'todo', name: 'Todo', color: '#4c9aff', type: 'initial' }],
+  titleBadge: (row) => row,
+  columns: [{ key: 'type', label: 'Type' }],
+  fields: [],
+  defaults: () => ({}),
+}
+
+describe('CrudPage status surfaces', () => {
+  it('renders status columns as StatusBadge and keeps Any status for *', () => {
+    const wrapper = mount(CrudPage, { props: { schema: statusSchema } })
+    const cards = wrapper.findAll('.crud-card')
+    const first = cards[0].findAll('.crud-card-meta .status-badge')
+    const second = cards[1].findAll('.crud-card-meta .status-badge')
+
+    expect(first).toHaveLength(2)
+    expect(first.map((badge) => badge.find('.status-badge-name').text())).toEqual(['Todo', 'Doing'])
+    expect(first[0].attributes('style')).toContain('--status-color: #4c9aff')
+    expect(first[1].attributes('style')).toContain('--status-color: #2fbf71')
+    expect(second.map((badge) => badge.find('.status-badge-name').text())).toEqual(['Any status', 'ghost'])
+  })
+
+  it('renders status-list columns as a list of StatusBadge', () => {
+    const wrapper = mount(CrudPage, { props: { schema: statusListSchema } })
+    const cards = wrapper.findAll('.crud-card')
+    const badges = cards[0].findAll('.crud-card-meta .status-badge')
+
+    expect(badges).toHaveLength(2)
+    expect(badges.map((badge) => badge.find('.status-badge-name').text())).toEqual(['Todo', 'Doing'])
+    expect(cards[1].find('.crud-card-meta .status-badge').exists()).toBe(false)
+    expect(cards[1].find('.crud-card-meta dd').text()).toBe('—')
+  })
+
+  it('uses titleBadge for the card title color and name', () => {
+    const wrapper = mount(CrudPage, { props: { schema: titleBadgeSchema } })
+    const badge = wrapper.find('.crud-card-title .status-badge')
+
+    expect(badge.exists()).toBe(true)
+    expect(badge.find('.status-badge-name').text()).toBe('Todo')
+    expect(badge.attributes('style')).toContain('--status-color: #4c9aff')
+    expect(wrapper.find('.crud-card-title').text()).toBe('Todo')
   })
 })

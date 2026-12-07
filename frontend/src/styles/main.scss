@@ -2919,7 +2919,21 @@ textarea[aria-invalid='true'] {
 }
 
 .status-action {
-  border-left: 3px solid var(--border);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.field-status {
+  display: flex;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.status-list {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
 }
 
 
