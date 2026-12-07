@@ -41,6 +41,7 @@ vi.mock('../src/store/board.js', async () => {
 import { boardStore } from '../src/store/board.js'
 import IssuePanel from '../src/components/IssuePanel.vue'
 import IssueHistory from '../src/components/IssueHistory.vue'
+import StatusBadge from '../src/components/StatusBadge.vue'
 
 const ISO_OLD = '2024-01-01T10:00:00.000Z'
 const ISO_MID = '2024-01-02T10:00:00.000Z'
@@ -225,6 +226,11 @@ describe('IssuePanel abas Comments e History', () => {
     expect(badge.find('.status-badge-dot').exists()).toBe(true)
     expect(badge.find('.status-badge-name').text()).toBe('To Develop')
     expect(badge.attributes('style')).toContain('--status-color: #4c9aff')
+    expect(badge.html()).toBe(
+      mount(StatusBadge, {
+        props: { status: { id: 'to-develop', name: 'To Develop', color: '#4c9aff' } },
+      }).html(),
+    )
     wrapper.unmount()
   })
 
@@ -242,6 +248,16 @@ describe('IssuePanel abas Comments e History', () => {
     expect(actions[1].find('.status-badge-name').text()).toBe('To Develop')
     expect(actions[1].find('.status-action-name').exists()).toBe(false)
     expect(actions[0].attributes('style')).toBeUndefined()
+    expect(actions[0].find('.status-badge').html()).toBe(
+      mount(StatusBadge, {
+        props: { status: { id: 'in-development', name: 'In Development', color: '#2fbf71' } },
+      }).html(),
+    )
+    expect(actions[1].find('.status-badge').html()).toBe(
+      mount(StatusBadge, {
+        props: { status: { id: 'to-develop', name: 'To Develop', color: '#4c9aff' } },
+      }).html(),
+    )
     wrapper.unmount()
   })
 
@@ -327,6 +343,16 @@ describe('IssueHistory timeline', () => {
     expect(badges[1].find('.status-badge-name').text()).toBe('In Development')
     expect(badges[0].attributes('style')).toContain('--status-color: #4c9aff')
     expect(badges[1].attributes('style')).toContain('--status-color: #2fbf71')
+    expect(badges[0].html()).toBe(
+      mount(StatusBadge, {
+        props: { status: { id: 'to-develop', name: 'To Develop', color: '#4c9aff' } },
+      }).html(),
+    )
+    expect(badges[1].html()).toBe(
+      mount(StatusBadge, {
+        props: { status: { id: 'in-development', name: 'In Development', color: '#2fbf71' } },
+      }).html(),
+    )
     expect(entry.find('.history-text').text()).toContain('Status To Develop → In Development')
     wrapper.unmount()
   })
@@ -340,6 +366,12 @@ describe('IssueHistory timeline', () => {
     expect(badges).toHaveLength(2)
     expect(badges.map((badge) => badge.find('.status-badge-name').text())).toEqual(['ghost', 'phantom'])
     expect(badges.map((badge) => badge.attributes('data-status-id'))).toEqual(['ghost', 'phantom'])
+    expect(badges[0].html()).toBe(
+      mount(StatusBadge, { props: { status: { id: 'ghost', name: 'ghost' } } }).html(),
+    )
+    expect(badges[1].html()).toBe(
+      mount(StatusBadge, { props: { status: { id: 'phantom', name: 'phantom' } } }).html(),
+    )
     wrapper.unmount()
   })
 
