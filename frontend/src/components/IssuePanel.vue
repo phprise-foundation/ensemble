@@ -954,7 +954,7 @@ async function submitComment() {
                     :color="person.color"
                     decorative
                   />
-                  <span>{{ person.name }}</span>
+                  <span class="mention-name">{{ person.name }}</span>
                 </button>
               </li>
             </ul>

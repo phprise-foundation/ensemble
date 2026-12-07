@@ -166,6 +166,12 @@ const slugify = (text) =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
 
+const PEOPLE_LEAF_FEATURES = ['agents', 'roles', 'profiles']
+
+function isPeopleLeaf(leaf) {
+  return PEOPLE_LEAF_FEATURES.includes(leaf.feature)
+}
+
 function openEditor(kind, draft, title, fields) {
   emit('close')
   editor.value = { kind, draft, title, fields, error: '' }
@@ -535,7 +541,7 @@ async function removeEntity(kind, id, label) {
               <div class="submenu">
                 <RouterLink v-for="leaf in entry.leaves" :key="leaf.key" class="leaf" :to="leaf.to" :title="leaf.title">
                   <AppIcon :name="leaf.icon" size="14" />
-                  <span class="label">{{ leaf.label }}</span>
+                  <span class="label" :class="{ 'mono-label': isPeopleLeaf(leaf) }">{{ leaf.label }}</span>
                 </RouterLink>
               </div>
             </div>

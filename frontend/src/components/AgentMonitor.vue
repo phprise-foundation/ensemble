@@ -50,8 +50,8 @@ function imageOf(agent) {
       <div v-for="entry in running" :key="entry.id" class="monitor-entry" data-agent-state="running">
         <Avatar size="sm" :name="entry.agent?.name ?? '?'" :image="imageOf(entry.agent)" decorative />
         <div class="monitor-info">
-          <strong>{{ entry.agent?.name ?? 'Agent' }}</strong>
-          <span class="muted small">
+          <strong class="monitor-agent">{{ entry.agent?.name ?? 'Agent' }}</strong>
+          <span class="monitor-context muted small">
             {{ entry.issueKey ?? 'issue' }} · <StatusBadge :status="entry.status" />
           </span>
           <span class="monitor-summary">{{ entry.issueSummary ?? 'Working' }}</span>
@@ -66,8 +66,8 @@ function imageOf(agent) {
       <div v-for="agent in sleeping" :key="agent.id" class="monitor-entry" data-agent-state="sleeping">
         <Avatar size="sm" :name="agent.name" :image="imageOf(agent)" decorative />
         <div class="monitor-info">
-          <strong>{{ agent.name }}</strong>
-          <span class="muted small">{{ rolesOf(agent) }}</span>
+          <strong class="monitor-agent">{{ agent.name }}</strong>
+          <span class="monitor-role muted small">{{ rolesOf(agent) }}</span>
         </div>
         <span class="muted small">sleeping</span>
       </div>
@@ -79,8 +79,8 @@ function imageOf(agent) {
       <div v-for="agent in inactive" :key="agent.id" class="monitor-entry" data-agent-state="inactive">
         <Avatar size="sm" :name="agent.name" :image="imageOf(agent)" decorative />
         <div class="monitor-info">
-          <strong>{{ agent.name }}</strong>
-          <span class="muted small">{{ rolesOf(agent) }}</span>
+          <strong class="monitor-agent">{{ agent.name }}</strong>
+          <span class="monitor-role muted small">{{ rolesOf(agent) }}</span>
         </div>
         <span class="muted small">inactive</span>
       </div>

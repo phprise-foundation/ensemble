@@ -269,6 +269,10 @@ summary:focus-visible,
   white-space: nowrap;
 }
 
+.leaf .label.mono-label {
+  font-family: var(--font-mono);
+}
+
 .leaf:hover {
   background: var(--surface-2);
   color: var(--text);
@@ -1133,7 +1137,12 @@ body.drawer-locked {
 }
 
 .assignee-name {
+  font-family: var(--font-mono);
   font-weight: 600;
+}
+
+.assignee-option-name {
+  font-family: var(--font-mono);
 }
 
 .assignee-chevron {
@@ -1464,6 +1473,7 @@ body.drawer-locked {
 }
 
 .comment-author {
+  font-family: var(--font-mono);
   font-weight: 600;
   font-size: 12px;
   color: var(--accent);
@@ -1614,6 +1624,7 @@ body.drawer-locked {
 .crud-card-meta dd {
   margin: 0 0 0 4px;
   overflow-wrap: anywhere;
+  font-family: var(--font-mono);
 }
 
 .crud-card-flags {
@@ -1765,6 +1776,12 @@ body.drawer-locked {
 
 .agent-info {
   min-width: 0;
+}
+
+.agent-name,
+.agent-role,
+.agent-profile {
+  font-family: var(--font-mono);
 }
 
 .agent-actions {
@@ -1992,6 +2009,12 @@ body.drawer-locked {
   display: flex;
   flex-direction: column;
   gap: 1px;
+}
+
+.monitor-agent,
+.monitor-role,
+.monitor-context {
+  font-family: var(--font-mono);
 }
 
 .monitor-summary {
@@ -2269,6 +2292,10 @@ textarea[aria-invalid='true'] {
 .mention-menu button:hover,
 .mention-menu button.active {
   background: var(--surface-3);
+}
+
+.mention-name {
+  font-family: var(--font-mono);
 }
 
 .section-heading {

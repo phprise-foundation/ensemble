@@ -76,7 +76,7 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick))
             :color="agent.avatarColor"
             decorative
           />
-          <span>{{ agent.name }}</span>
+          <span class="assignee-option-name">{{ agent.name }}</span>
         </button>
       </li>
     </ul>

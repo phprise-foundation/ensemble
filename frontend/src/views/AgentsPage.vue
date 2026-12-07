@@ -132,12 +132,12 @@ onMounted(() => {
       <article class="agent-card" v-for="agent in agents" :key="agent.id">
         <Avatar size="lg" :name="agent.name" :image="agent.portrait" :color="agent.avatarColor" decorative />
         <div class="agent-info">
-          <strong>{{ agent.name }}</strong>
-          <div class="muted small">{{ roleNames(agent) }}</div>
-          <div class="muted small">{{ boardStore.profile(agent.profileId)?.name || 'No profile' }}</div>
-          <div class="muted small">{{ modelName(agent) }}</div>
+          <strong class="agent-name">{{ agent.name }}</strong>
+          <div class="muted small agent-role">{{ roleNames(agent) }}</div>
+          <div class="muted small agent-profile">{{ boardStore.profile(agent.profileId)?.name || 'No profile' }}</div>
+          <div class="muted small agent-model">{{ modelName(agent) }}</div>
           <div v-if="limitsLabel(agent)" class="muted small">{{ limitsLabel(agent) }}</div>
-          <MarkdownText class="muted small" :text="agent.whoAmI" />
+          <MarkdownText class="muted small agent-whoami" :text="agent.whoAmI" />
           <div class="agent-actions">
             <button class="icon-btn" title="Edit" aria-label="Edit" @click="openEdit(agent)"><AppIcon name="edit" size="14" /></button>
             <button class="icon-btn" title="Delete" aria-label="Delete" @click="remove(agent)"><AppIcon name="delete" size="14" /></button>

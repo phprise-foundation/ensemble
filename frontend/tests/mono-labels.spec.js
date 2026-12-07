@@ -36,9 +36,21 @@ const IDENTITY_SELECTORS = [
   '.card-running',
   '.column-title',
   '.crud-card-title',
+  '.crud-card-meta dd',
   '.search-result strong',
   '.backlog-card strong',
   '.status-badge-name',
+  '.agent-name',
+  '.agent-role',
+  '.agent-profile',
+  '.monitor-agent',
+  '.monitor-role',
+  '.monitor-context',
+  '.assignee-name',
+  '.assignee-option-name',
+  '.comment-author',
+  '.mention-name',
+  '.leaf .label.mono-label',
 ]
 
 const PROSE_SELECTORS = [
@@ -49,6 +61,9 @@ const PROSE_SELECTORS = [
   '.backlog-card',
   '.crud-card-desc',
   '.column-empty',
+  '.agent-model',
+  '.agent-whoami',
+  '.monitor-summary',
 ]
 
 describe('mono labels on the board', () => {
