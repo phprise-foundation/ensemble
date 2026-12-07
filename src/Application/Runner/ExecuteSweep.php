@@ -55,6 +55,8 @@ final readonly class ExecuteSweep
 
     private const MAX_ATTEMPTS = 3;
 
+    private const TARGET_RUN_COST_MICROS = 30_000;
+
     public function __construct(
         private WorkspaceRepository $workspaces,
         private AgentRepository $agents,
@@ -199,11 +201,6 @@ final readonly class ExecuteSweep
         $issue = $this->issues->findById($run->workspaceId(), $run->issueId());
         if ($agent === null || $issue === null || ! $agent->active()) {
             $this->finishRequested($run, 'the requested run is no longer available', $now);
-
-            return;
-        }
-        if (! $this->hasBalance($run->workspaceId())) {
-            $this->finishRequested($run, 'the workspace balance is exhausted', $now);
 
             return;
         }
@@ -488,7 +485,10 @@ final readonly class ExecuteSweep
         int $attempt,
         ?Run $requested = null,
     ): void {
-        $budget = $this->remainingBudget($agent, $now);
+        $factor = $this->catalog->resolve($agent->model())->internal()->budgetFactor();
+        $available = $this->availableRetail($agent, $requested);
+        $reserve = $available === null ? null : min($available, $this->runReserve($factor));
+        $budget = $this->runBudget($agent, $now, $factor, $reserve);
         if ($budget !== null && $budget <= 0) {
             if ($requested !== null) {
                 $this->finishRequested($requested, 'the workspace balance is exhausted', $now);
@@ -514,6 +514,7 @@ final readonly class ExecuteSweep
         $commentPath = $this->commentPath($run);
         $descriptionPath = $this->descriptionPath($run);
         $childrenPath = $this->childrenPath($run);
+        $run->reserve($reserve);
         $run->start($prompt, $now, self::LEASE_SECONDS);
         if ($requested === null) {
             $this->runs->add($run);
@@ -690,25 +691,42 @@ final readonly class ExecuteSweep
         return null;
     }
 
-    private function remainingBudget(Agent $agent, DateTimeImmutable $now): ?int
+    private function availableRetail(Agent $agent, ?Run $excluding = null): ?int
     {
-        $factor = $this->catalog->resolve($agent->model())->internal()->budgetFactor();
-        $agentRemaining = null;
-        if ($agent->dailyBudgetMicros() > 0) {
-            $spent = $this->usageLedger->chargedSince($agent->id(), $now->setTime(0, 0));
-            $agentRemaining = $this->costBudget(max(0, $agent->dailyBudgetMicros() - $spent), $factor);
-        }
         $workspace = $this->workspaces->find($agent->workspaceId());
         $credit = $workspace?->creditMicros();
         if ($credit === null) {
-            return $agentRemaining;
+            return null;
         }
-        $workspaceRemaining = $this->costBudget(
-            max(0, $credit - $this->usageLedger->chargedForWorkspace($agent->workspaceId())),
-            $factor,
-        );
+        $reserved = 0;
+        foreach ($this->runs->activeForWorkspace($agent->workspaceId()) as $run) {
+            if ($excluding !== null && $run->id()->value() === $excluding->id()->value()) {
+                continue;
+            }
+            $reserved += $run->budgetMicros() ?? 0;
+        }
 
-        return $agentRemaining === null ? $workspaceRemaining : min($agentRemaining, $workspaceRemaining);
+        return max(0, $credit - $this->usageLedger->chargedForWorkspace($agent->workspaceId()) - $reserved);
+    }
+
+    private function runBudget(Agent $agent, DateTimeImmutable $now, float $factor, ?int $reserve): ?int
+    {
+        $workspaceBudget = $reserve === null ? null : $this->costBudget($reserve, $factor);
+        $dailyBudget = null;
+        if ($agent->dailyBudgetMicros() > 0) {
+            $spent = $this->usageLedger->chargedSince($agent->id(), $now->setTime(0, 0));
+            $dailyBudget = $this->costBudget(max(0, $agent->dailyBudgetMicros() - $spent), $factor);
+        }
+        if ($workspaceBudget === null) {
+            return $dailyBudget;
+        }
+
+        return $dailyBudget === null ? $workspaceBudget : min($workspaceBudget, $dailyBudget);
+    }
+
+    private function runReserve(float $factor): int
+    {
+        return (int) ceil((float) self::TARGET_RUN_COST_MICROS / $factor);
     }
 
     private function costBudget(int $retailMicros, float $factor): int
@@ -723,8 +741,12 @@ final readonly class ExecuteSweep
         if ($credit === null) {
             return true;
         }
+        $reserved = 0;
+        foreach ($this->runs->activeForWorkspace($workspaceId) as $run) {
+            $reserved += $run->budgetMicros() ?? 0;
+        }
 
-        return $this->usageLedger->chargedForWorkspace($workspaceId) < $credit;
+        return $this->usageLedger->chargedForWorkspace($workspaceId) + $reserved < $credit;
     }
 
     private function usd(int $micros): string

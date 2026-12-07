@@ -425,6 +425,65 @@ final class RunnerSweepTest extends TestCase
         self::assertSame(30_000, $this->executor->contexts[0]->remainingBudgetMicros());
     }
 
+    public function testReservesTheRunBudgetInTheRun(): void
+    {
+        $workspace = $this->workspaces->find($this->workspaceId) ?? self::fail('workspace vanished');
+        $workspace->changeCredit(1_000_000);
+        $this->workspaces->update($workspace);
+        $this->attachPending();
+        $this->sweep();
+
+        $runs = $this->runs->forIssue($this->workspaceId, $this->issue->id());
+        self::assertCount(1, $runs);
+        self::assertSame(100_000, $runs[0]->budgetMicros());
+        self::assertSame(30_000, $this->executor->contexts[0]->remainingBudgetMicros());
+    }
+
+    public function testAnActiveReservationReducesTheAvailableBalance(): void
+    {
+        $workspace = $this->workspaces->find($this->workspaceId) ?? self::fail('workspace vanished');
+        $workspace->changeCredit(1_000_000);
+        $this->workspaces->update($workspace);
+        $reserved = new Run(
+            RunId::generate(),
+            $this->workspaceId,
+            $this->agent->id(),
+            new IssueId(str_repeat('a', 32)),
+            RunState::Running,
+            leaseExpiresAt: new DateTimeImmutable('+1 hour'),
+            startedAt: new DateTimeImmutable(),
+        );
+        $reserved->reserve(950_000);
+        $this->runs->add($reserved);
+        $this->attachPending();
+        $this->sweep();
+
+        self::assertCount(1, $this->executor->contexts);
+        self::assertSame(15_000, $this->executor->contexts[0]->remainingBudgetMicros());
+    }
+
+    public function testSkipsWhenActiveReservationsConsumeTheBalance(): void
+    {
+        $workspace = $this->workspaces->find($this->workspaceId) ?? self::fail('workspace vanished');
+        $workspace->changeCredit(1_000_000);
+        $this->workspaces->update($workspace);
+        $reserved = new Run(
+            RunId::generate(),
+            $this->workspaceId,
+            $this->agent->id(),
+            new IssueId(str_repeat('b', 32)),
+            RunState::Running,
+            leaseExpiresAt: new DateTimeImmutable('+1 hour'),
+            startedAt: new DateTimeImmutable(),
+        );
+        $reserved->reserve(1_000_000);
+        $this->runs->add($reserved);
+        $this->attachPending();
+        $this->sweep();
+
+        self::assertSame([], $this->executor->executions);
+    }
+
     public function testSkipsWhenTheRequestRateIsReached(): void
     {
         $this->agent->changeLimits(0, 5, 0);

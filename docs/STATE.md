@@ -1,5 +1,21 @@
 # STATE
 
+## Reserva de orçamento por run (2026-12-07)
+
+**Branch `feat/run-budget-reservation` (ainda não mesclada).**
+
+- `runs.budget_micros` guarda o valor de venda reservado para o run. O runner
+  passa a descontar as reservas ativas do saldo disponível
+  (`crédito - cobrado - reservas`) antes de iniciar outro run, eliminando a
+  corrida que deixava vários runs paralelos passarem pelo mesmo saldo.
+- Reserva = `min(disponível, 30_000 / budget_factor)` (alvo de ~$0,03 de custo
+  real por run): ~$0,10 em Lite/Flash e ~$0,20 em Max. O budget enviado ao
+  open-warden continua em **custo real**.
+- A reserva é liberada quando o run termina (estado terminal), expira com o
+  lease ou é reclamada; workspace ilimitado não reserva. Ao reexecutar um run
+  solicitado, a própria reserva não é descontada duas vezes.
+- Bar: **253 PHPUnit / 1830 assertions**, Psalm 1, **277 frontend**.
+
 ## Versão da release na UI (2026-12-07)
 
 **Branch `feat/ui-version` (ainda não mesclada).**
