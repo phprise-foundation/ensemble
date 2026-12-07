@@ -488,6 +488,14 @@ final readonly class ExecuteSweep
         int $attempt,
         ?Run $requested = null,
     ): void {
+        $budget = $this->remainingBudget($agent, $now);
+        if ($budget !== null && $budget <= 0) {
+            if ($requested !== null) {
+                $this->finishRequested($requested, 'the workspace balance is exhausted', $now);
+            }
+
+            return;
+        }
         $workdir = $this->workdirFor($issue) ?? throw new RuntimeException('The bound workdir vanished.');
         $role = $this->promptRole($agent, $roles);
         $childTypes = $this->childTypeKeys($workspaceId, $issue);
@@ -520,7 +528,7 @@ final readonly class ExecuteSweep
             $this->allowedOutcomes($capabilities),
             $commentPath,
             $descriptionPath,
-            $this->remainingBudget($agent, $now),
+            $budget,
             $profilePath,
             $childrenPath,
             $childTypes,
@@ -684,19 +692,28 @@ final readonly class ExecuteSweep
 
     private function remainingBudget(Agent $agent, DateTimeImmutable $now): ?int
     {
+        $factor = $this->catalog->resolve($agent->model())->internal()->budgetFactor();
         $agentRemaining = null;
         if ($agent->dailyBudgetMicros() > 0) {
             $spent = $this->usageLedger->chargedSince($agent->id(), $now->setTime(0, 0));
-            $agentRemaining = max(0, $agent->dailyBudgetMicros() - $spent);
+            $agentRemaining = $this->costBudget(max(0, $agent->dailyBudgetMicros() - $spent), $factor);
         }
         $workspace = $this->workspaces->find($agent->workspaceId());
         $credit = $workspace?->creditMicros();
         if ($credit === null) {
             return $agentRemaining;
         }
-        $workspaceRemaining = max(0, $credit - $this->usageLedger->chargedForWorkspace($agent->workspaceId()));
+        $workspaceRemaining = $this->costBudget(
+            max(0, $credit - $this->usageLedger->chargedForWorkspace($agent->workspaceId())),
+            $factor,
+        );
 
         return $agentRemaining === null ? $workspaceRemaining : min($agentRemaining, $workspaceRemaining);
+    }
+
+    private function costBudget(int $retailMicros, float $factor): int
+    {
+        return (int) floor((float) $retailMicros * $factor);
     }
 
     private function hasBalance(WorkspaceId $workspaceId): bool

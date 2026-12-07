@@ -13,9 +13,13 @@ final readonly class InternalModel
         private string $fallback,
         private string $subagent,
         private string $fallbackSubagent,
+        private float $budgetFactor = 0.2,
     ) {
         if (trim($model) === '') {
             throw new ValidationException('internal', 'The internal model reference is required.');
+        }
+        if ($budgetFactor <= 0.0 || $budgetFactor > 1.0) {
+            throw new ValidationException('internal', 'The internal budget factor must be between 0 and 1.');
         }
     }
 
@@ -37,5 +41,10 @@ final readonly class InternalModel
     public function fallbackSubagent(): string
     {
         return $this->fallbackSubagent;
+    }
+
+    public function budgetFactor(): float
+    {
+        return $this->budgetFactor;
     }
 }

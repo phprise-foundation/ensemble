@@ -343,10 +343,10 @@ final class RunnerSweepTest extends TestCase
         self::assertSame('free', $rows[0]['plan']);
         self::assertSame('free-deepseek', $rows[0]['provider_model']);
         self::assertSame(1_000_000, $rows[0]['input_tokens']);
-        self::assertSame(300_000, $rows[0]['charged_cost_micros']);
+        self::assertSame(310_000, $rows[0]['charged_cost_micros']);
         self::assertSame('paid', $rows[1]['plan']);
         self::assertSame(1_500_000, $rows[1]['output_tokens'] + $rows[1]['reasoning_tokens']);
-        self::assertSame(1_500_000, $rows[1]['charged_cost_micros']);
+        self::assertSame(1_800_000, $rows[1]['charged_cost_micros']);
     }
 
     public function testSkipsWhenTheDailyBudgetIsReached(): void
@@ -372,7 +372,7 @@ final class RunnerSweepTest extends TestCase
         $this->sweep();
 
         self::assertCount(1, $this->executor->executions);
-        self::assertSame(1_000_000, $this->executor->contexts[0]->remainingBudgetMicros());
+        self::assertSame(300_000, $this->executor->contexts[0]->remainingBudgetMicros());
     }
 
     public function testSkipsWhenTheWorkspaceBalanceIsExhausted(): void
@@ -387,6 +387,19 @@ final class RunnerSweepTest extends TestCase
         self::assertSame([], $this->executor->executions);
     }
 
+    public function testDoesNotStartARunWhenTheCostBudgetRoundsToZero(): void
+    {
+        $workspace = $this->workspaces->find($this->workspaceId) ?? self::fail('workspace vanished');
+        $workspace->changeCredit(1_000);
+        $this->workspaces->update($workspace);
+        $this->recordUsage(999_999);
+        $this->attachPending();
+        $this->sweep();
+
+        self::assertSame([], $this->executor->executions);
+        self::assertCount(0, $this->runs->forIssue($this->workspaceId, $this->issue->id()));
+    }
+
     public function testPassesTheRemainingBudgetToTheExecutor(): void
     {
         $this->agent->changeLimits(1_000_000, 0, 0);
@@ -396,7 +409,20 @@ final class RunnerSweepTest extends TestCase
         $this->sweep();
 
         self::assertCount(1, $this->executor->contexts);
-        self::assertSame(750_000, $this->executor->contexts[0]->remainingBudgetMicros());
+        self::assertSame(225_000, $this->executor->contexts[0]->remainingBudgetMicros());
+    }
+
+    public function testConvertsTheWorkspaceCreditToACostBudget(): void
+    {
+        $workspace = $this->workspaces->find($this->workspaceId) ?? self::fail('workspace vanished');
+        $workspace->changeCredit(1_000_000);
+        $this->workspaces->update($workspace);
+        $this->recordUsage(900_000);
+        $this->attachPending();
+        $this->sweep();
+
+        self::assertCount(1, $this->executor->contexts);
+        self::assertSame(30_000, $this->executor->contexts[0]->remainingBudgetMicros());
     }
 
     public function testSkipsWhenTheRequestRateIsReached(): void

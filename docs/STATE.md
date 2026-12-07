@@ -1,5 +1,24 @@
 # STATE
 
+## DeepSeek primário e orçamento em custo real (2026-12-07)
+
+**Branch `feat/model-catalog-cost-budget` (ainda não mesclada).**
+
+- Catálogo reprice: **DeepSeek-Flash** vira o modelo primário de todos os modelos;
+  **GLM-5.3-Flash** vira fallback; **Qwen-Coder-30B** aposentado do uso. O subagent
+  segue em `free-tier/deepseek-flash` com fallback `deepseek/deepseek-flash`.
+- Preços por milhão (cache/input/output): Lite `0.009/0.27/1.05`, Flash
+  `0.010/0.31/1.20`, Plus `0.012/0.36/1.43`, Pro `0.015/0.45/1.77`, Max
+  `0.020/0.57/2.26`.
+- Cada modelo declara `internal.budget_factor` — o custo real por dólar cobrado no
+  pior caso (cache). O `--budget` do open-warden passou a ser enviado em **custo
+  real** (`restante × fator`), corrigindo o overshoot de 5,7% causado pela mistura
+  de unidades (saldo de venda vs custo de provider).
+- Run cujo orçamento convertido é ≤ 0 **não inicia**: o sweep não cria o run e o
+  executor recusa por segurança. Exit code 3 do open-warden é reportado como
+  "reached its cost budget".
+- Bar: **250 PHPUnit / 1824 assertions**, Psalm 1, **275 frontend**.
+
 ## Exclusão de workspace/usuário e fields dos filhos (2026-12-05)
 
 **Branch `feat/tenancy-delete` (ainda não mesclada).**
