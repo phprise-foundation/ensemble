@@ -1,0 +1,84 @@
+import { describe, it, expect } from 'vitest'
+import { mount } from '@vue/test-utils'
+import { defineComponent, nextTick, ref } from 'vue'
+import { useFocusFallback } from '../src/composables/useFocusFallback.js'
+
+const Harness = defineComponent({
+  setup() {
+    const items = ref(['first', 'second', 'third'])
+    const root = ref(null)
+    useFocusFallback({
+      root,
+      itemSelector: '[data-item]',
+      groupSelector: '[data-group]',
+      headerSelector: '[data-group-header]',
+      sectionSelector: '[data-section]',
+    })
+    return { items, root }
+  },
+  template: `
+    <div ref="root" data-section tabindex="-1">
+      <section data-group>
+        <header data-group-header tabindex="-1">Group</header>
+        <div>
+          <button v-for="item in items" :key="item" data-item type="button">{{ item }}</button>
+        </div>
+      </section>
+    </div>
+  `,
+})
+
+const flush = async () => {
+  await nextTick()
+  await nextTick()
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  await nextTick()
+}
+
+describe('useFocusFallback', () => {
+  it('focuses the next item when the focused item is removed', async () => {
+    const wrapper = mount(Harness, { attachTo: document.body })
+    const buttons = wrapper.findAll('[data-item]')
+    buttons[1].element.focus()
+
+    wrapper.vm.items = ['first', 'third']
+    await flush()
+
+    expect(document.activeElement).toBe(wrapper.findAll('[data-item]')[1].element)
+    wrapper.unmount()
+  })
+
+  it('focuses the previous item when the last focused item is removed', async () => {
+    const wrapper = mount(Harness, { attachTo: document.body })
+    wrapper.findAll('[data-item]')[2].element.focus()
+
+    wrapper.vm.items = ['first', 'second']
+    await flush()
+
+    expect(document.activeElement).toBe(wrapper.findAll('[data-item]')[1].element)
+    wrapper.unmount()
+  })
+
+  it('falls back to the group header when the group empties', async () => {
+    const wrapper = mount(Harness, { attachTo: document.body })
+    wrapper.findAll('[data-item]')[0].element.focus()
+
+    wrapper.vm.items = []
+    await flush()
+
+    expect(document.activeElement).toBe(wrapper.find('[data-group-header]').element)
+    wrapper.unmount()
+  })
+
+  it('accepts a template ref as the observed root', async () => {
+    const wrapper = mount(Harness, { attachTo: document.body })
+    const item = wrapper.findAll('[data-item]')[0].element
+    item.focus()
+
+    wrapper.vm.items = ['second', 'third']
+    await flush()
+
+    expect(document.activeElement).toBe(wrapper.findAll('[data-item]')[0].element)
+    wrapper.unmount()
+  })
+})

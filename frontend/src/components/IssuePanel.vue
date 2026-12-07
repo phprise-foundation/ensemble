@@ -341,6 +341,16 @@ watch(activeTab, (tabId) => {
   nextTick(() => focusActiveTab(tabId))
 })
 
+watch(
+  issue,
+  (current, previous) => {
+    if (!current && previous) {
+      focusAfterPanelClose(previous.id, previous.statusId)
+    }
+  },
+  { flush: 'post' },
+)
+
 function rememberPanelTrigger() {
   if (panel.value?.contains(document.activeElement)) {
     return

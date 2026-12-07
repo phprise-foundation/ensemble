@@ -37,6 +37,15 @@ const backlogLoading = ref(false)
 const searchQuery = ref('')
 const searchResults = ref([])
 const searchLoading = ref(false)
+const boardRoot = ref(null)
+
+useFocusFallback({
+  root: boardRoot,
+  itemSelector: '[data-issue-id]',
+  groupSelector: '[data-column-id]',
+  headerSelector: '[data-column-header]',
+  sectionSelector: '[data-board-section]',
+})
 
 const board = computed(() => boardStore.board.value)
 const columns = computed(() => boardStore.boardColumns.value)
@@ -348,7 +357,7 @@ async function drop(columnId, beforeId) {
 
 <template>
   <div class="board-layout">
-    <div class="board-main">
+    <div ref="boardRoot" class="board-main" data-board-section tabindex="-1">
       <div class="board-toolbar">
         <strong>{{ board?.name || 'Board' }}</strong>
         <div class="board-tabs">

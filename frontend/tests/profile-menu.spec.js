@@ -75,4 +75,36 @@ describe('ProfileMenu', () => {
 
     wrapper.unmount()
   })
+
+  it('devolve o foco ao gatilho ao fechar com Escape', async () => {
+    await hydrate()
+    const wrapper = mount(ProfileMenu, { attachTo: document.body })
+    const trigger = wrapper.find('.profile-trigger').element
+
+    await wrapper.find('.profile-trigger').trigger('click')
+    await nextTick()
+    expect(document.activeElement).toBe(wrapper.find('[role="menuitem"]').element)
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await nextTick()
+    await nextTick()
+
+    expect(document.activeElement).toBe(trigger)
+    wrapper.unmount()
+  })
+
+  it('devolve o foco ao gatilho ao fechar por clique fora', async () => {
+    await hydrate()
+    const wrapper = mount(ProfileMenu, { attachTo: document.body })
+    const trigger = wrapper.find('.profile-trigger').element
+
+    await wrapper.find('.profile-trigger').trigger('click')
+    await nextTick()
+    document.body.click()
+    await nextTick()
+    await nextTick()
+
+    expect(document.activeElement).toBe(trigger)
+    wrapper.unmount()
+  })
 })

@@ -1,4 +1,4 @@
-import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, ref, unref } from 'vue'
 
 export const FOCUSABLE_SELECTOR = [
   'a[href]',
@@ -69,7 +69,7 @@ function findSibling(node, selector, step) {
 }
 
 function resolveElement(value) {
-  return typeof value === 'function' ? value() : value
+  return unref(typeof value === 'function' ? value() : value)
 }
 
 function findRemoval(records, lastFocused) {

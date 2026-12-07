@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { boardStore } from '../store/board.js'
 import { dialog } from '../store/dialog.js'
 import { toast } from '../store/toast.js'
+import { useFocusFallback } from '../composables/useFocusFallback.js'
 import AppIcon from './AppIcon.vue'
 import ToggleSwitch from './ToggleSwitch.vue'
 import MarkdownTextarea from './MarkdownTextarea.vue'
@@ -12,6 +13,16 @@ import { plainText } from '../lib/plain-text.js'
 import { statusOf } from '../lib/status.js'
 
 const props = defineProps({ schema: { type: Object, required: true } })
+
+const crudRoot = ref(null)
+
+useFocusFallback({
+  root: crudRoot,
+  itemSelector: '.crud-card',
+  groupSelector: '.crud',
+  headerSelector: '[data-crud-header]',
+  sectionSelector: '[data-view-focus]',
+})
 
 const items = computed(() => {
   const base = props.schema.items ? props.schema.items() : boardStore.state[props.schema.collection] || []
@@ -173,8 +184,8 @@ async function remove(row) {
 </script>
 
 <template>
-  <div class="crud">
-    <header class="crud-header">
+  <div ref="crudRoot" class="crud">
+    <header class="crud-header" data-crud-header tabindex="-1">
       <h2>{{ schema.title }}</h2>
       <div class="spacer"></div>
       <button class="button" @click="openCreate"><AppIcon name="plus" size="16" /> New {{ schema.singular }}</button>

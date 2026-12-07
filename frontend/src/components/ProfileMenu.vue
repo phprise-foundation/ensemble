@@ -2,38 +2,58 @@
 import { ref, onMounted, onUnmounted, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import { session } from '../store/session.js'
+import { useFocusFallback } from '../composables/useFocusFallback.js'
 import Avatar from './Avatar.vue'
 
 const router = useRouter()
 const open = ref(false)
 const root = ref(null)
 const trigger = ref(null)
+const focusFallback = useFocusFallback()
+
+function closeMenu(restore = true) {
+  if (!open.value) {
+    return
+  }
+  open.value = false
+  if (restore) {
+    nextTick(() => focusFallback.restore())
+  }
+}
 
 function handleClickOutside(event) {
-  if (open.value && root.value && !root.value.contains(event.target)) {
-    open.value = false
+  if (!open.value || !root.value || root.value.contains(event.target)) {
+    return
   }
+  const active = document.activeElement
+  closeMenu(active === document.body || root.value.contains(active))
 }
 
 function handleKeydown(event) {
   if (event.key === 'Escape' && open.value) {
-    open.value = false
-    trigger.value?.focus()
+    closeMenu()
   }
 }
 
 function goProfile() {
-  open.value = false
+  closeMenu()
   router.push('/profile')
 }
 
+function logout() {
+  closeMenu()
+  session.signOut()
+}
+
 async function toggle() {
-  const entering = !open.value
-  open.value = entering
-  if (entering) {
-    await nextTick()
-    root.value?.querySelector('[role="menuitem"]')?.focus()
+  if (open.value) {
+    closeMenu()
+    return
   }
+  focusFallback.remember(trigger.value)
+  open.value = true
+  await nextTick()
+  root.value?.querySelector('[role="menuitem"]')?.focus()
 }
 
 onMounted(() => {
@@ -70,7 +90,7 @@ onUnmounted(() => {
     </button>
     <div v-if="open" class="profile-dropdown" role="menu">
       <button class="profile-item" role="menuitem" @click="goProfile">profile</button>
-      <button class="profile-item" role="menuitem" @click="session.signOut()">logout</button>
+      <button class="profile-item" role="menuitem" @click="logout">logout</button>
     </div>
   </div>
 </template>
