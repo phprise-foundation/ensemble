@@ -35,7 +35,7 @@ test('App.vue nasce com os paineis fechados e persiste a escolha', () => {
 
 test('App.vue monta o painel como irmao de .content', () => {
   assert.match(appVue, /<\/div>\s*<UsagePanel v-if="!isMobile && copilotOpen" \/>/)
-  const main = appVue.indexOf('<main class="main">')
+  const main = appVue.indexOf('<main class="main"')
   const mainEnd = appVue.indexOf('</main>')
   assert.ok(main !== -1 && mainEnd !== -1)
   assert.ok(appVue.indexOf('<UsagePanel', main) > mainEnd)

@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import AppIcon from '../components/AppIcon.vue'
+import SecretsSkeleton from '../components/skeletons/SecretsSkeleton.vue'
 import { boardStore } from '../store/board.js'
 import { dialog } from '../store/dialog.js'
 import { toast } from '../store/toast.js'
@@ -123,25 +124,28 @@ function format(value) {
     </p>
     <p v-if="error" class="error pad">{{ error }}</p>
 
-    <div class="table">
+    <div class="table" :aria-busy="loading">
       <div class="table-row head">
         <span>Name</span>
         <span>Updated</span>
         <span class="actions">Actions</span>
       </div>
-      <div class="table-row" v-for="secret in secrets" :key="secret.id">
-        <span>{{ secret.name }}</span>
-        <span>{{ format(secret.updatedAt) }}</span>
-        <span class="actions">
-          <button class="icon-btn" title="Rotate" aria-label="Rotate" @click="openRotate(secret)">
-            <AppIcon name="edit" size="14" />
-          </button>
-          <button class="icon-btn" title="Delete" aria-label="Delete" @click="remove(secret)">
-            <AppIcon name="delete" size="14" />
-          </button>
-        </span>
-      </div>
-      <p v-if="!loading && !secrets.length" class="muted pad">No secrets yet.</p>
+      <SecretsSkeleton v-if="loading" />
+      <template v-else>
+        <div class="table-row" v-for="secret in secrets" :key="secret.id">
+          <span>{{ secret.name }}</span>
+          <span>{{ format(secret.updatedAt) }}</span>
+          <span class="actions">
+            <button class="icon-btn" title="Rotate" aria-label="Rotate" @click="openRotate(secret)">
+              <AppIcon name="edit" size="14" />
+            </button>
+            <button class="icon-btn" title="Delete" aria-label="Delete" @click="remove(secret)">
+              <AppIcon name="delete" size="14" />
+            </button>
+          </span>
+        </div>
+        <p v-if="!secrets.length" class="muted pad">No secrets yet.</p>
+      </template>
     </div>
 
     <div v-if="creating" class="modal" @click.self="close">
