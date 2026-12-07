@@ -14,9 +14,11 @@ vi.mock('../src/store/board.js', () => ({
     isOverdue: () => false,
     activityRunFor: () => null,
     activityAgent: () => null,
+    issuesForColumn: () => [],
   },
 }))
 
+import BoardColumn from '../src/components/BoardColumn.vue'
 import IssueCard from '../src/components/IssueCard.vue'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -50,14 +52,56 @@ describe('focus-visible baseline', () => {
     )
   })
 
+  it('names every interactive surface in the shared baseline', () => {
+    const surfaces = [
+      '.button:focus-visible',
+      '.link-button:focus-visible',
+      '.markdown a:focus-visible',
+      '.assignee-menu button:focus-visible',
+      '.mention-menu button:focus-visible',
+      '.nav-entry:focus-visible',
+      '.leaf:focus-visible',
+      '.profile-item:focus-visible',
+      '.card:focus-visible',
+      '.column-header:focus-visible',
+      '.console-tab:focus-visible',
+      '.markdown-tab:focus-visible',
+    ]
+
+    for (const surface of surfaces) {
+      expect(css).toContain(surface)
+    }
+  })
+
   it('gives the profile menu item an outline instead of a background-only cue', () => {
     expect(css).toMatch(
       /\.profile-item:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--accent\)/,
     )
   })
 
+  it('keeps the editable text and console resize background cues', () => {
+    expect(css).toMatch(
+      /\.editable:hover,\s*\.editable:focus-visible\s*\{[^}]*background:[^}]*outline:\s*none/,
+    )
+    expect(css).toMatch(
+      /\.console-resize\s*\{[\s\S]*?&:hover,\s*&:focus-visible\s*\{[^}]*background:/,
+    )
+  })
+
   it('marks the view container and the issue panel when they receive focus', () => {
     expect(css).toMatch(/\.main:focus\s*\{[^}]*outline:\s*2px solid var\(--accent\)/)
     expect(css).toMatch(/\.issue-panel:focus\s*\{[^}]*outline:\s*2px solid var\(--accent\)/)
+  })
+})
+
+describe('BoardColumn header focus', () => {
+  it('stays programmatically focusable without adding a dead Tab stop', () => {
+    const wrapper = mount(BoardColumn, {
+      props: { column: { id: 'todo', name: 'Todo' } },
+    })
+    const header = wrapper.find('.column-header')
+
+    expect(header.attributes('tabindex')).toBe('-1')
+    expect(header.attributes('data-column-header')).toBeDefined()
   })
 })

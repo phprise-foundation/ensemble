@@ -116,6 +116,18 @@ input:focus-visible,
 select:focus-visible,
 textarea:focus-visible,
 summary:focus-visible,
+.button:focus-visible,
+.link-button:focus-visible,
+.markdown a:focus-visible,
+.assignee-menu button:focus-visible,
+.mention-menu button:focus-visible,
+.nav-entry:focus-visible,
+.leaf:focus-visible,
+.profile-item:focus-visible,
+.card:focus-visible,
+.column-header:focus-visible,
+.console-tab:focus-visible,
+.markdown-tab:focus-visible,
 [tabindex]:not([tabindex='-1']):focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
