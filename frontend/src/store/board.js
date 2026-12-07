@@ -180,7 +180,7 @@ const OVERDUE_MS = 24 * 60 * 60 * 1000
 const find = (list, id) => list.find((item) => item.id === id) ?? null
 
 const state = reactive({
-  loading: false,
+  loading: true,
   error: '',
   workspaces: [],
   workflows: [],

@@ -4,6 +4,9 @@ import { useRoute } from 'vue-router'
 import { boardStore } from '../store/board.js'
 import BoardColumn from '../components/BoardColumn.vue'
 import IssuePanel from '../components/IssuePanel.vue'
+import BoardSkeleton from '../components/skeletons/BoardSkeleton.vue'
+import BacklogSkeleton from '../components/skeletons/BacklogSkeleton.vue'
+import SearchSkeleton from '../components/skeletons/SearchSkeleton.vue'
 import StatusBadge from '../components/StatusBadge.vue'
 import AppIcon from '../components/AppIcon.vue'
 import FieldLimit from '../components/FieldLimit.vue'
@@ -362,8 +365,8 @@ async function drop(columnId, beforeId) {
         </button>
       </div>
 
-      <div v-if="searchLoading || searchResults.length" class="board-search-results">
-        <p v-if="searchLoading" class="muted small">Searching…</p>
+      <SearchSkeleton v-if="searchLoading" />
+      <div v-else-if="searchResults.length" class="board-search-results">
         <button v-for="issue in searchResults" :key="issue.id" class="search-result" @click="openFound(issue)">
           <strong>{{ issue.key }}</strong>
           <span>{{ issue.summary }}</span>
@@ -372,12 +375,12 @@ async function drop(columnId, beforeId) {
         </button>
       </div>
 
-      <p v-if="boardStore.state.loading" class="muted pad">Loading board…</p>
+      <BoardSkeleton v-if="boardStore.state.loading" />
       <p v-else-if="boardStore.state.error" class="error pad">{{ boardStore.state.error }}</p>
 
+      <BacklogSkeleton v-else-if="activeTab === 'backlog' && backlogLoading" />
       <div v-else-if="activeTab === 'backlog'" class="backlog">
-        <p v-if="backlogLoading" class="muted pad">Loading backlog…</p>
-        <p v-else-if="!backlogGroups.length" class="muted pad">No issues in the backlog.</p>
+        <p v-if="!backlogGroups.length" class="muted pad">No issues in the backlog.</p>
         <div v-for="group in backlogGroups" :key="group.status.id" class="backlog-group">
           <h3><StatusBadge :status="group.status" /> <span class="muted small">{{ group.issues.length }}</span></h3>
           <button v-for="issue in group.issues" :key="issue.id" class="backlog-card" @click="openFound(issue)">
