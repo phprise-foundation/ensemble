@@ -1,5 +1,19 @@
 # STATE
 
+## Merge PR em issue sem pull request próprio (2026-12-07)
+
+**Branch `fix/merge-shared-branch` (ainda não mesclada).**
+
+- O painel só exibe o botão **Merge PR** quando a issue tem `pullRequestUrl`
+  próprio; sem isso, mostra o aviso de que o trabalho está no branch
+  compartilhado e o merge deve ser feito pela issue que abriu o PR.
+- `MergePullRequest` devolve uma mensagem explícita nesse caso, em vez de
+  "The issue has no pull request to merge".
+- Causa: EWS-11 (Story) estava `ready_to_merge`, mas o PR #245 pertence ao
+  branch compartilhado do Epic EWS-2; só os runs de implementação gravam a URL,
+  então o merge pelos runs da Story falhava.
+- Bar: **256 PHPUnit / 1842 assertions**, Psalm 1, **277 frontend**.
+
 ## Trial de $5 e saldo bônus/pago (2026-12-07)
 
 **Branch `feat/credit-bonus` (ainda não mesclada).**
