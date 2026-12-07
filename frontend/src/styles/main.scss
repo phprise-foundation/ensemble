@@ -2777,6 +2777,26 @@ textarea[aria-invalid='true'] {
   font-variant-numeric: tabular-nums;
 }
 
+.usage-level {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.usage-balance-healthy .usage-level {
+  color: var(--success);
+}
+
+.usage-balance-low .usage-level {
+  color: #f59e0b;
+}
+
+.usage-balance-critical .usage-level {
+  color: var(--danger);
+}
+
 .usage-balance strong {
   font-size: 24px;
   line-height: 1.1;
