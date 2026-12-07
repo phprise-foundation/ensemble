@@ -49,7 +49,9 @@ use App\Domain\Runner\UsagePlan;
 use App\Domain\Runner\UsageReport;
 use App\Domain\Runner\WorkdirPaths;
 use App\Domain\Contract\Kanban\StorageUsage;
+use App\Domain\Runner\AgentOutcome;
 use App\Domain\Runner\WorkdirVcs;
+use App\Application\Kanban\ArchiveDeliveredTree;
 use App\Application\Kanban\ArchiveWorkdirs;
 use App\Domain\Runner\ResolutionStrategy;
 use App\Domain\Kanban\Transition;
@@ -341,10 +343,10 @@ final class RunnerSweepTest extends TestCase
         self::assertSame('free', $rows[0]['plan']);
         self::assertSame('free-deepseek', $rows[0]['provider_model']);
         self::assertSame(1_000_000, $rows[0]['input_tokens']);
-        self::assertSame(300_000, $rows[0]['charged_cost_micros']);
+        self::assertSame(310_000, $rows[0]['charged_cost_micros']);
         self::assertSame('paid', $rows[1]['plan']);
         self::assertSame(1_500_000, $rows[1]['output_tokens'] + $rows[1]['reasoning_tokens']);
-        self::assertSame(1_500_000, $rows[1]['charged_cost_micros']);
+        self::assertSame(1_800_000, $rows[1]['charged_cost_micros']);
     }
 
     public function testSkipsWhenTheDailyBudgetIsReached(): void
@@ -370,7 +372,7 @@ final class RunnerSweepTest extends TestCase
         $this->sweep();
 
         self::assertCount(1, $this->executor->executions);
-        self::assertSame(1_000_000, $this->executor->contexts[0]->remainingBudgetMicros());
+        self::assertSame(300_000, $this->executor->contexts[0]->remainingBudgetMicros());
     }
 
     public function testSkipsWhenTheWorkspaceBalanceIsExhausted(): void
@@ -385,6 +387,19 @@ final class RunnerSweepTest extends TestCase
         self::assertSame([], $this->executor->executions);
     }
 
+    public function testDoesNotStartARunWhenTheCostBudgetRoundsToZero(): void
+    {
+        $workspace = $this->workspaces->find($this->workspaceId) ?? self::fail('workspace vanished');
+        $workspace->changeCredit(1_000);
+        $this->workspaces->update($workspace);
+        $this->recordUsage(999_999);
+        $this->attachPending();
+        $this->sweep();
+
+        self::assertSame([], $this->executor->executions);
+        self::assertCount(0, $this->runs->forIssue($this->workspaceId, $this->issue->id()));
+    }
+
     public function testPassesTheRemainingBudgetToTheExecutor(): void
     {
         $this->agent->changeLimits(1_000_000, 0, 0);
@@ -394,7 +409,79 @@ final class RunnerSweepTest extends TestCase
         $this->sweep();
 
         self::assertCount(1, $this->executor->contexts);
-        self::assertSame(750_000, $this->executor->contexts[0]->remainingBudgetMicros());
+        self::assertSame(225_000, $this->executor->contexts[0]->remainingBudgetMicros());
+    }
+
+    public function testConvertsTheWorkspaceCreditToACostBudget(): void
+    {
+        $workspace = $this->workspaces->find($this->workspaceId) ?? self::fail('workspace vanished');
+        $workspace->changeCredit(1_000_000);
+        $this->workspaces->update($workspace);
+        $this->recordUsage(900_000);
+        $this->attachPending();
+        $this->sweep();
+
+        self::assertCount(1, $this->executor->contexts);
+        self::assertSame(30_000, $this->executor->contexts[0]->remainingBudgetMicros());
+    }
+
+    public function testReservesTheRunBudgetInTheRun(): void
+    {
+        $workspace = $this->workspaces->find($this->workspaceId) ?? self::fail('workspace vanished');
+        $workspace->changeCredit(1_000_000);
+        $this->workspaces->update($workspace);
+        $this->attachPending();
+        $this->sweep();
+
+        $runs = $this->runs->forIssue($this->workspaceId, $this->issue->id());
+        self::assertCount(1, $runs);
+        self::assertSame(100_000, $runs[0]->budgetMicros());
+        self::assertSame(30_000, $this->executor->contexts[0]->remainingBudgetMicros());
+    }
+
+    public function testAnActiveReservationReducesTheAvailableBalance(): void
+    {
+        $workspace = $this->workspaces->find($this->workspaceId) ?? self::fail('workspace vanished');
+        $workspace->changeCredit(1_000_000);
+        $this->workspaces->update($workspace);
+        $reserved = new Run(
+            RunId::generate(),
+            $this->workspaceId,
+            $this->agent->id(),
+            new IssueId(str_repeat('a', 32)),
+            RunState::Running,
+            leaseExpiresAt: new DateTimeImmutable('+1 hour'),
+            startedAt: new DateTimeImmutable(),
+        );
+        $reserved->reserve(950_000);
+        $this->runs->add($reserved);
+        $this->attachPending();
+        $this->sweep();
+
+        self::assertCount(1, $this->executor->contexts);
+        self::assertSame(15_000, $this->executor->contexts[0]->remainingBudgetMicros());
+    }
+
+    public function testSkipsWhenActiveReservationsConsumeTheBalance(): void
+    {
+        $workspace = $this->workspaces->find($this->workspaceId) ?? self::fail('workspace vanished');
+        $workspace->changeCredit(1_000_000);
+        $this->workspaces->update($workspace);
+        $reserved = new Run(
+            RunId::generate(),
+            $this->workspaceId,
+            $this->agent->id(),
+            new IssueId(str_repeat('b', 32)),
+            RunState::Running,
+            leaseExpiresAt: new DateTimeImmutable('+1 hour'),
+            startedAt: new DateTimeImmutable(),
+        );
+        $reserved->reserve(1_000_000);
+        $this->runs->add($reserved);
+        $this->attachPending();
+        $this->sweep();
+
+        self::assertSame([], $this->executor->executions);
     }
 
     public function testSkipsWhenTheRequestRateIsReached(): void
@@ -1069,6 +1156,40 @@ final class RunnerSweepTest extends TestCase
         self::assertSame([], $this->vcs->prepared);
     }
 
+    public function testAdvancesThroughTheForwardBranchWhenAStageHasTwoAgentTargets(): void
+    {
+        $this->seedTransition($this->refinedId, $this->testingId, TransitionActor::Agent);
+        $this->seedTransition($this->refinedId, $this->doneId, TransitionActor::Agent);
+        $this->moveIssueTo($this->refinedId);
+        $advance = new AdvanceIssue(
+            $this->issues,
+            $this->statuses,
+            new DoctrineTransitionRepository($this->entityManager, new TransitionRecordMapper()),
+            new DoctrineIssueEventRepository($this->entityManager, new IssueEventRecordMapper()),
+        );
+
+        $advance->afterRun($this->agent, $this->issue, AgentOutcome::none());
+
+        $moved = $this->issues->find($this->workspaceId, $this->issue->key()) ?? self::fail('issue vanished');
+        self::assertSame($this->testingId->value(), $moved->statusId()->value());
+    }
+
+    public function testDeliveredArchivesTheTreeOnlyWhenChildrenAreFinal(): void
+    {
+        $child = $this->seedChildIssue('KAN-2', $this->inboxId);
+        $tree = new ArchiveDeliveredTree($this->issues, $this->statuses);
+        self::assertFalse($tree->canDeliver($this->issue));
+
+        $child->moveTo($this->doneId, new DateTimeImmutable());
+        $this->issues->update($child);
+        self::assertTrue($tree->canDeliver($this->issue));
+
+        $tree->archive($this->issue, new DateTimeImmutable());
+
+        self::assertTrue($this->issues->find($this->workspaceId, $this->issue->key())?->archived());
+        self::assertTrue($this->issues->find($this->workspaceId, $child->key())?->archived());
+    }
+
     private function moveIssueTo(StatusId $statusId): void
     {
         $this->issue->moveTo($statusId, new DateTimeImmutable());
@@ -1366,6 +1487,11 @@ final class WorkdirPathsForTest implements WorkdirPaths
     public function size(WorkspaceId $workspaceId, WorkdirId $workdirId): int
     {
         return $this->files[$this->path($workspaceId, $workdirId)] ?? 0;
+    }
+
+    #[Override]
+    public function removeWorkspace(WorkspaceId $workspaceId): void
+    {
     }
 
     #[Override]

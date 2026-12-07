@@ -67,6 +67,29 @@ final class IssueWorkdirApiTest extends TestCase
         self::assertSame($repository, $parentAfter['repositoryId']);
     }
 
+    public function testStoryOwnsItsWorkdirAndSubtasksShareIt(): void
+    {
+        $workflowId = $this->createWorkflow('Hierarchy', 'hierarchy');
+        $epicType = $this->createIssueType($workflowId, 'Epic', 'epic', 1);
+        $storyType = $this->createIssueType($workflowId, 'Story', 'story', 2);
+        $featType = $this->createIssueType($workflowId, 'Feat', 'feat', 3);
+        $this->createStatus($workflowId, 'Refining', 'initial', $epicType);
+
+        $repository = $this->createRepository('App');
+        $epic = $this->createIssue(issueTypeId: $epicType, repositoryId: $repository);
+        $story = $this->createIssue(issueTypeId: $storyType, parentKey: $epic['key']);
+        $feat = $this->createIssue(issueTypeId: $featType, parentKey: $story['key']);
+
+        self::assertSame($repository, $epic['repositoryId']);
+        self::assertNotSame($epic['workdirId'], $story['workdirId']);
+        self::assertSame($repository, $story['repositoryId']);
+        self::assertSame('pending', $story['workdirState']);
+        self::assertSame($story['workdirId'], $feat['workdirId']);
+        self::assertSame($repository, $feat['repositoryId']);
+        self::assertTrue($story['canMerge']);
+        self::assertFalse($feat['canMerge']);
+    }
+
     public function testAttachIsIdempotentAndConflictsOnAnotherRepository(): void
     {
         $issue = $this->createIssue();

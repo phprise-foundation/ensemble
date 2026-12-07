@@ -28,11 +28,16 @@ const number = (value) => Number(value || 0).toLocaleString('en-US')
 
 const role = computed(() => session.workspaces.find((workspace) => workspace.id === session.workspaceId)?.role)
 const canClean = computed(() => role.value === 'owner' || session.isAdmin)
+const totalGranted = computed(() => Number(data.value?.creditMicros || 0) + Number(data.value?.bonusMicros || 0))
+const bonusExpiry = computed(() => {
+  const value = data.value?.bonusExpiresAt
+  if (!value) return ''
+  return new Date(value).toLocaleDateString()
+})
 const balancePercent = computed(() => {
   if (!data.value || data.value.creditMicros === null) return 100
-  const credit = Number(data.value.creditMicros || 0)
-  if (credit === 0) return 0
-  return Math.max(0, Math.min(100, (Number(data.value.remainingMicros || 0) / credit) * 100))
+  if (totalGranted.value === 0) return 0
+  return Math.max(0, Math.min(100, (Number(data.value.remainingMicros || 0) / totalGranted.value) * 100))
 })
 const level = computed(() => {
   if (!data.value || data.value.creditMicros === null) return null
@@ -107,7 +112,10 @@ watch(() => session.workspaceId, () => {
             <span :style="{ width: balancePercent + '%' }" />
           </div>
           <p v-if="data.creditMicros !== null" class="usage-caption">
-            of {{ amount(data.creditMicros) }} USDT available
+            of {{ amount(totalGranted) }} USDT available
+          </p>
+          <p v-if="data.bonusRemainingMicros > 0" class="usage-caption">
+            includes {{ amount(data.bonusRemainingMicros) }} bonus{{ bonusExpiry ? ` · expires ${bonusExpiry}` : '' }}
           </p>
         </div>
 

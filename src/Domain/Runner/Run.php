@@ -33,6 +33,7 @@ final class Run
         private ?string $message = null,
         private ?DateTimeImmutable $finishedAt = null,
         private ?string $pullRequestUrl = null,
+        private ?int $budgetMicros = null,
     ) {
         if ($state === RunState::Running && ($startedAt === null || $leaseExpiresAt === null)) {
             throw new RuntimeException('A running run requires its start time and lease.');
@@ -117,6 +118,19 @@ final class Run
     public function attachPullRequest(string $url): void
     {
         $this->pullRequestUrl = $url;
+    }
+
+    public function budgetMicros(): ?int
+    {
+        return $this->budgetMicros;
+    }
+
+    public function reserve(?int $budgetMicros): void
+    {
+        if ($budgetMicros !== null && $budgetMicros < 0) {
+            throw new RuntimeException('A run budget must not be negative.');
+        }
+        $this->budgetMicros = $budgetMicros;
     }
 
     public function lease(DateTimeImmutable $now, int $seconds): void

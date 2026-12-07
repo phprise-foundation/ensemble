@@ -124,6 +124,7 @@ async function openFound(issue) {
 }
 
 let refreshTimer = null
+let refreshTick = 0
 
 async function refreshBoard() {
   if (typeof document !== 'undefined' && document.visibilityState !== 'visible') {
@@ -132,9 +133,12 @@ async function refreshBoard() {
   if (dragIssueId.value || editing.value) {
     return
   }
+  refreshTick++
   try {
-    await boardStore.refresh()
-    if (activeTab.value === 'backlog' && board.value) {
+    if (boardStore.state.needsRefresh || refreshTick % 12 === 0) {
+      await boardStore.refresh()
+    }
+    if (activeTab.value === 'backlog' && board.value && refreshTick % 3 === 0) {
       backlogIssues.value = await boardStore.loadBacklog(board.value.id)
     }
   } catch {

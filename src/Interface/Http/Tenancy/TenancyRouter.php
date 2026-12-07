@@ -97,8 +97,10 @@ final readonly class TenancyRouter
             $method === 'GET' && $this->isModels($segments) => $this->models->list($request),
             $method === 'GET' && $this->isUsersRoot($segments) => $this->users->list($request),
             $method === 'POST' && $this->isUsersRoot($segments) => $this->users->create($request),
+            $method === 'DELETE' && $this->isUser($segments) => $this->users->delete($request, new UserId($segments[2] ?? '')),
             $method === 'GET' && $this->isWorkspacesRoot($segments) => $this->workspaces->list($request),
             $method === 'POST' && $this->isWorkspacesRoot($segments) => $this->workspaces->create($request),
+            $method === 'DELETE' && $this->isWorkspace($segments) => $this->workspaces->delete($request, $this->workspaceId($segments)),
             $method === 'GET' && $this->isWorkspace($segments) => $this->workspaces->show($request, $this->workspaceId($segments)),
             $method === 'PATCH' && $this->isWorkspace($segments) => $this->workspaces->update($request, $this->workspaceId($segments)),
             $method === 'GET' && $this->isMembers($segments) => $this->workspaces->members($request, $this->workspaceId($segments)),
@@ -209,6 +211,12 @@ final readonly class TenancyRouter
     private function isWorkspacesRoot(array $segments): bool
     {
         return $segments === ['api', 'workspaces'];
+    }
+
+    /** @param list<string> $segments */
+    private function isUser(array $segments): bool
+    {
+        return count($segments) === 3 && $segments[0] === 'api' && $segments[1] === 'users';
     }
 
     /** @param list<string> $segments */

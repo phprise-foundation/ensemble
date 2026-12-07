@@ -10,6 +10,18 @@ use App\Application\Runner\PromptComposer;
 use App\Application\Runner\ReadAgentOutcome;
 use App\Application\Runner\ReportStage;
 use App\Application\Runner\ResolveProfile;
+use App\Application\Kanban\ArchiveDeliveredTree;
+use App\Application\Kanban\CreateChildIssue;
+use App\Application\Kanban\CreateIssue;
+use App\Application\Kanban\ValidateFieldValues;
+use App\Application\Tenancy\WorkspaceGuard;
+use App\Infrastructure\Persistence\Doctrine\DoctrineIssueKeyGenerator;
+use App\Infrastructure\Persistence\Doctrine\Mapper\FieldDefinitionRecordMapper;
+use App\Infrastructure\Persistence\Doctrine\Mapper\IssueTypeRecordMapper;
+use App\Infrastructure\Persistence\Doctrine\Mapper\MembershipRecordMapper;
+use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineFieldDefinitionRepository;
+use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineIssueTypeRepository;
+use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineMembershipRepository;
 use App\Infrastructure\Persistence\Doctrine\DoctrineEntityManagerFactory;
 use App\Infrastructure\Persistence\Doctrine\Mapper\AgentRecordMapper;
 use App\Infrastructure\Persistence\Doctrine\Mapper\GitRepositoryRecordMapper;
@@ -89,9 +101,26 @@ $resolveProfile = new ResolveProfile(new DoctrineProfileRepository($entityManage
 (new BackfillIssueWorkdirs($issues, $workdirs))->execute();
 
 $workdirPaths = new VarWorkdirPaths((string) (getenv('ENSEMBLE_WORKDIR_ROOT') ?: (getenv('HOME') . '/.local/share/ensemble/workdirs')));
+$workspaces = new DoctrineWorkspaceRepository($entityManager, new WorkspaceRecordMapper());
+$issueTypes = new DoctrineIssueTypeRepository($entityManager, new IssueTypeRecordMapper());
+$fields = new DoctrineFieldDefinitionRepository($entityManager, new FieldDefinitionRecordMapper());
+$guard = new WorkspaceGuard($workspaces, new DoctrineMembershipRepository($entityManager, new MembershipRecordMapper()));
+$createIssue = new CreateIssue(
+    $issues,
+    $issueTypes,
+    $statuses,
+    $fields,
+    $events,
+    new DoctrineIssueKeyGenerator($entityManager),
+    $workdirs,
+    $gitRepositories,
+    new ValidateFieldValues(),
+    $guard,
+);
+$createChildIssue = new CreateChildIssue($issueTypes, $workspaces, $fields, $createIssue);
 
 (new ExecuteSweep(
-    new DoctrineWorkspaceRepository($entityManager, new WorkspaceRecordMapper()),
+    $workspaces,
     $agents,
     $statuses,
     $issues,
@@ -107,6 +136,7 @@ $workdirPaths = new VarWorkdirPaths((string) (getenv('ENSEMBLE_WORKDIR_ROOT') ?:
         $statuses,
         new DoctrineTransitionRepository($entityManager, new TransitionRecordMapper()),
         $events,
+        new ArchiveDeliveredTree($issues, $statuses),
     ),
     $pullRequests,
     $roles,
@@ -116,6 +146,8 @@ $workdirPaths = new VarWorkdirPaths((string) (getenv('ENSEMBLE_WORKDIR_ROOT') ?:
     $usageLedger,
     $resolveProfile,
     new SiliconFlowTextStyler($catalog, (string) (getenv('ENSEMBLE_STYLER_MODEL') ?: 'ens26.1-lite')),
+    $issueTypes,
+    $createChildIssue,
 ))->execute();
 
 echo "sweep ok\n";

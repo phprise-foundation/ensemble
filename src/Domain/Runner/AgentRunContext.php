@@ -16,6 +16,9 @@ final readonly class AgentRunContext
         private string $descriptionPath,
         private ?int $remainingBudgetMicros = null,
         private string $profilePath = '',
+        private string $childrenPath = '',
+        /** @var list<string> */
+        private array $childTypes = [],
     ) {
     }
 
@@ -58,5 +61,16 @@ final readonly class AgentRunContext
     public function profilePath(): string
     {
         return $this->profilePath;
+    }
+
+    public function childrenPath(): string
+    {
+        return $this->childrenPath;
+    }
+
+    /** @return list<string> */
+    public function childTypes(): array
+    {
+        return $this->childTypes;
     }
 }

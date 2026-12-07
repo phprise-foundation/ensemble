@@ -19,4 +19,6 @@ interface WorkdirPaths
     public function size(WorkspaceId $workspaceId, WorkdirId $workdirId): int;
 
     public function exists(WorkspaceId $workspaceId, WorkdirId $workdirId): bool;
+
+    public function removeWorkspace(WorkspaceId $workspaceId): void;
 }

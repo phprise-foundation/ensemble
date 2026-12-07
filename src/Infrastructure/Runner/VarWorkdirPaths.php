@@ -35,7 +35,17 @@ final readonly class VarWorkdirPaths implements WorkdirPaths
     #[Override]
     public function remove(WorkspaceId $workspaceId, WorkdirId $workdirId): void
     {
-        $path = $this->path($workspaceId, $workdirId);
+        $this->removeDirectory($this->path($workspaceId, $workdirId));
+    }
+
+    #[Override]
+    public function removeWorkspace(WorkspaceId $workspaceId): void
+    {
+        $this->removeDirectory(rtrim($this->root, '/') . '/' . $workspaceId->value());
+    }
+
+    private function removeDirectory(string $path): void
+    {
         if (!is_dir($path)) {
             return;
         }

@@ -28,6 +28,8 @@ final class IssuePresenter
             'archivedAt' => $issue->archivedAt()?->format(DATE_ATOM),
             'fields' => $issue->fieldValues()->all(),
             'parentKey' => $issue->parentKey()?->value(),
+            'workdirId' => $issue->workdirId()?->value(),
+            'canMerge' => $workdir !== null && $workdir->ownerIssueId()->value() === $issue->id()->value(),
             'repositoryId' => $workdir?->repositoryId()?->value(),
             'workdirState' => $workdir?->state()->value,
             'createdAt' => $issue->createdAt()->format(DATE_ATOM),

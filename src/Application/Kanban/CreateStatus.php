@@ -43,6 +43,8 @@ final readonly class CreateStatus
         string $color,
         Position $position,
         RoleIds $roleIds,
+        bool $decomposes = false,
+        bool $archivesOnEntry = false,
     ): Status {
         $this->guard->assertManager($actor, $workspaceId);
         $this->workflows->find($workspaceId, $workflowId) ?? throw NotFoundException::workflow();
@@ -53,6 +55,7 @@ final readonly class CreateStatus
             throw ConflictException::duplicateKey();
         }
         $this->guardInitial($workspaceId, $workflowId, $type);
+        $this->guardFlags($type, $decomposes, $archivesOnEntry);
         $this->guardRoles($workspaceId, $roleIds);
 
         $status = new Status(
@@ -65,10 +68,22 @@ final readonly class CreateStatus
             $color,
             $position,
             roleIds: $roleIds,
+            decomposes: $decomposes,
+            archivesOnEntry: $archivesOnEntry,
         );
         $this->statuses->add($status);
 
         return $status;
+    }
+
+    private function guardFlags(StatusType $type, bool $decomposes, bool $archivesOnEntry): void
+    {
+        if ($decomposes && $type === StatusType::Final) {
+            throw new ValidationException('decomposes', 'A final status cannot decompose into children.');
+        }
+        if ($archivesOnEntry && $type !== StatusType::Final) {
+            throw new ValidationException('archivesOnEntry', 'Only a final status can archive on entry.');
+        }
     }
 
     private function guardRoles(WorkspaceId $workspaceId, RoleIds $roleIds): void

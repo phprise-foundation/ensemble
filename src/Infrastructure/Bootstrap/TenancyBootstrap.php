@@ -7,6 +7,7 @@ namespace App\Infrastructure\Bootstrap;
 use App\Application\Kanban\CreateBoard;
 use App\Application\Kanban\CreateColumn;
 use App\Application\Kanban\ArchiveIssue;
+use App\Application\Kanban\ArchiveDeliveredTree;
 use App\Application\Kanban\ArchiveWorkdirs;
 use App\Application\Kanban\WorkspaceStorage;
 use App\Application\Kanban\AttachRepository;
@@ -102,6 +103,8 @@ use App\Application\Team\UpdateRole;
 use App\Application\Team\UpdateTeam;
 use App\Application\Tenancy\AddWorkspaceMember;
 use App\Application\Tenancy\CreateWorkspace;
+use App\Application\Tenancy\DeleteUser;
+use App\Application\Tenancy\DeleteWorkspace;
 use App\Application\Tenancy\ListWorkspaceMembers;
 use App\Application\Tenancy\ListWorkspaces;
 use App\Application\Tenancy\ReadWorkspace;
@@ -115,6 +118,7 @@ use App\Infrastructure\Authentication\RandomTokenGenerator;
 use App\Infrastructure\Model\YamlModelCatalog;
 use App\Infrastructure\Workspace\YamlWorkspaceDefaults;
 use App\Infrastructure\Persistence\Doctrine\DoctrineEntityManagerFactory;
+use App\Infrastructure\Persistence\Doctrine\DoctrineWorkspacePurger;
 use App\Infrastructure\Persistence\Doctrine\DoctrineUnitOfWork;
 use App\Infrastructure\Persistence\Doctrine\Mapper\RunUsageRecordMapper;
 use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineRunUsageRepository;
@@ -323,6 +327,7 @@ final readonly class TenancyBootstrap
                 $guard,
                 new RegisterUser($users, $hasher),
                 new AddWorkspaceMember($guard, $users, $memberships),
+                new DeleteUser($users, $memberships, $sessions, $guard),
                 $users,
                 $userPresenter,
                 $this->responder,
@@ -331,6 +336,7 @@ final readonly class TenancyBootstrap
                 $currentUser,
                 $guard,
                 $users,
+                new DeleteWorkspace(new DoctrineWorkspacePurger($entityManager->getConnection()), new VarWorkdirPaths($workdirRoot), $guard),
                 new ListWorkspaces($workspaces, $memberships),
                 new CreateWorkspace($workspaces, $memberships, $workspaceDefaults, $unitOfWork),
                 new ReadWorkspace($guard),
@@ -387,7 +393,7 @@ final readonly class TenancyBootstrap
                 new ListTransitions($workflows, $transitions, $guard),
                 new CreateTransition($workflows, $statuses, $transitions, $guard),
                 new ReadTransition($transitions, $guard),
-                new UpdateTransition($transitions, $guard),
+                new UpdateTransition($transitions, $statuses, $guard),
                 new DeleteTransition($transitions, $guard),
                 $transitionPresenter,
                 $this->responder,
@@ -422,7 +428,7 @@ final readonly class TenancyBootstrap
                 new CreateIssue($issueRepository, $issueTypes, $statuses, $fields, $issueEvents, $issueKeys, $workdirs, $gitRepositories, $validateFieldValues, $guard),
                 new ReadIssue($issueRepository, $guard),
                 new UpdateIssue($issueRepository, $fields, $validateFieldValues, $issueEvents, $agents, $guard),
-                new MoveIssue($issueRepository, $issueTypes, $statuses, $transitions, $issueEvents, $guard),
+                new MoveIssue($issueRepository, $issueTypes, $statuses, $transitions, $issueEvents, $guard, new ArchiveDeliveredTree($issueRepository, $statuses)),
                 new CommentIssue($issueRepository, $issueComments, $issueEvents, $guard),
                 new ListIssueComments($issueRepository, $issueComments, $guard),
                 new ListIssueEvents($issueRepository, $issueEvents, $guard),
@@ -438,7 +444,7 @@ final readonly class TenancyBootstrap
                     $workdirs,
                     $issueTypes,
                     $statuses,
-                    new MoveIssue($issueRepository, $issueTypes, $statuses, $transitions, $issueEvents, $guard),
+                    new MoveIssue($issueRepository, $issueTypes, $statuses, $transitions, $issueEvents, $guard, new ArchiveDeliveredTree($issueRepository, $statuses)),
                     new CommentIssue($issueRepository, $issueComments, $issueEvents, $guard),
                     new GitHubPullRequests(
                         $gitRepositories,

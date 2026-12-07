@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { boardStore } from '../store/board.js'
 import AppIcon from './AppIcon.vue'
 import Avatar from './Avatar.vue'
@@ -44,6 +44,9 @@ useFocusFallback({
   headerSelector: '.tabs',
   sectionSelector: '.issue-panel',
 })
+const commentsBody = ref(null)
+const pendingComments = ref([])
+let commentsTimer = null
 
 const TABS = [
   { id: 'comments', ref: commentsTab },
@@ -442,6 +445,49 @@ function transitionTarget(transition) {
   return statusOf(transition.toStatusId ?? transition.to)
 }
 
+async function pollComments() {
+  if (!issue.value || comment.value.trim() !== '' || activeTab.value !== 'comments') {
+    return
+  }
+  try {
+    const added = await boardStore.fetchNewComments(issue.value.id)
+    if (added.length === 0) {
+      return
+    }
+    const body = commentsBody.value
+    if (!body || body.scrollTop <= 8) {
+      boardStore.addComments(issue.value.id, added)
+      await nextTick()
+      if (body) body.scrollTop = 0
+      return
+    }
+    pendingComments.value = [...added, ...pendingComments.value]
+  } catch {
+    // keep the last comments on transient failures
+  }
+}
+
+function showPendingComments() {
+  if (!issue.value || pendingComments.value.length === 0) {
+    return
+  }
+  boardStore.addComments(issue.value.id, pendingComments.value)
+  pendingComments.value = []
+  void nextTick(() => {
+    if (commentsBody.value) commentsBody.value.scrollTop = 0
+  })
+}
+
+watch(() => issue.value?.id, () => {
+  pendingComments.value = []
+})
+
+onMounted(() => {
+  commentsTimer = setInterval(pollComments, 5000)
+})
+
+onUnmounted(() => clearInterval(commentsTimer))
+
 async function applyTransition(transition) {
   const statusId = transition.toStatusId ?? transition.to
   await boardStore.moveIssue(issue.value.id, { statusId, columnId: boardStore.columnOf(statusId) })
@@ -639,9 +685,13 @@ async function submitComment() {
       <AppIcon name="check" size="16" />
       <div>
         <strong>Ready to merge</strong>
-        <p class="muted small">QA passed on the branch. Merge the PR to move the issue to Done.</p>
+        <p v-if="!issue.canMerge" class="muted small">
+          QA passed, but this issue shares the work branch of its Story. Merge the pull request from the Story that owns the branch.
+        </p>
+        <p v-else-if="pullRequestUrl" class="muted small">QA passed on the branch. Merge the PR to move the issue to Done.</p>
+        <p v-else class="muted small">QA passed. The pull request is being opened; refresh in a moment.</p>
       </div>
-      <button class="button" :disabled="merging" @click="mergePullRequest">
+      <button v-if="issue.canMerge && pullRequestUrl" class="button" :disabled="merging" @click="mergePullRequest">
         {{ merging ? 'Merging…' : 'Merge PR' }}
       </button>
     </div>
@@ -702,7 +752,12 @@ async function submitComment() {
       <span class="muted small">{{ role || 'No role' }}</span>
     </div>
 
-    <div v-if="transitions.length" class="status-actions">
+    <div v-if="transitions.length < 3" class="field-status status-readonly">
+      <span class="muted small">Status</span>
+      <StatusBadge :status="status" />
+    </div>
+
+    <div v-if="transitions.length > 0 && transitions.length < 3" class="status-actions">
       <button
         v-for="transition in transitions"
         :key="transition.id"
@@ -714,7 +769,7 @@ async function submitComment() {
       </button>
     </div>
 
-    <label class="field">
+    <label v-else-if="transitions.length >= 3" class="field">
       <span>Status</span>
       <div class="field-status">
         <StatusBadge :status="status" />
@@ -927,7 +982,15 @@ async function submitComment() {
         aria-labelledby="issue-tab-comments"
         v-show="activeTab === 'comments'"
       >
-        <div class="comments-body">
+        <div ref="commentsBody" class="comments-body">
+          <button
+            v-if="pendingComments.length"
+            class="button ghost new-comments"
+            type="button"
+            @click="showPendingComments"
+          >
+            {{ pendingComments.length }} new comment{{ pendingComments.length > 1 ? 's' : '' }}
+          </button>
           <div class="comment" v-for="row in commentRows" :key="row.id">
             <div class="comment-header">
               <Avatar

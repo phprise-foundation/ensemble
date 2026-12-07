@@ -1,5 +1,201 @@
 # STATE
 
+## Merge apenas no dono do workdir (2026-12-07)
+
+**Branch `fix/merge-owner-visibility` (ainda não mesclada).**
+
+- O presenter de issue expõe `canMerge` (a issue é dona do workdir). A UI só
+  mostra o botão **Merge PR** quando `canMerge` e existe `pullRequestUrl`;
+  subtasks mostram o aviso para mergear na Story.
+- Evita que Feats/Fixes legados (que compartilham o workdir do Epic) exibam um
+  botão que o backend agora recusa.
+- Bar: **257 PHPUnit / 1864 assertions**, Psalm 1, **277 frontend**.
+
+## Story como unidade de integração (2026-12-07)
+
+**Branch `feat/story-integration-point` (ainda não mesclada).**
+
+- A Story passa a ter **workdir e branch próprios** (`feat/<story>`), criados a
+  partir do repositório herdado do Epic. Os subtasks (Feat/Fix) compartilham o
+  workdir da Story; o Epic deixa de ser o ponto de integração.
+- O PR da Story é aberto automaticamente quando o QA aprova
+  (`ensurePullRequest`), então o usuário pode revisar antes de mergear; o merge
+  da Story resolve o PR pelo branch dela e o abre se ainda não existir.
+- Merge de subtask é recusado: eles compartilham o branch da Story. O status
+  final do Subtask Workflow passa a se chamar **Done** no seed (key `merged`).
+- `MergePullRequest` ignora status finais com "cancel" ao escolher o destino.
+- O presenter de issue expõe `workdirId` (necessário para a hierarquia na UI).
+- Workspaces existentes: Stories antigas continuam no workdir do Epic (legado);
+  Stories novas já nascem com workdir próprio.
+- Bar: **257 PHPUnit / 1862 assertions**, Psalm 1, **277 frontend**.
+
+## Merge PR em issue sem pull request próprio (2026-12-07)
+
+**Branch `fix/merge-shared-branch` (ainda não mesclada).**
+
+- O painel só exibe o botão **Merge PR** quando a issue tem `pullRequestUrl`
+  próprio; sem isso, mostra o aviso de que o trabalho está no branch
+  compartilhado e o merge deve ser feito pela issue que abriu o PR.
+- `MergePullRequest` devolve uma mensagem explícita nesse caso, em vez de
+  "The issue has no pull request to merge".
+- Causa: EWS-11 (Story) estava `ready_to_merge`, mas o PR #245 pertence ao
+  branch compartilhado do Epic EWS-2; só os runs de implementação gravam a URL,
+  então o merge pelos runs da Story falhava.
+- Bar: **256 PHPUnit / 1842 assertions**, Psalm 1, **277 frontend**.
+
+## Trial de $5 e saldo bônus/pago (2026-12-07)
+
+**Branch `feat/credit-bonus` (ainda não mesclada).**
+
+- Todo workspace novo nasce com **bônus de $5** (5.000.000 micros) válido por
+  **30 dias**; `credit_micros` passa a ser o saldo **pago** (0 no trial).
+- O consumo usa o bônus primeiro; depois de expirado/reconsumido, só o pago.
+  `Workspace::availableMicros()` combina os dois e é o novo gate do runner.
+- `run_usage` continua cobrando o valor de venda; o runner consome o bônus
+  (`bonus_consumed_micros`) após gravar o uso.
+- `GET /usage` expõe `bonusMicros`, `bonusRemainingMicros`, `bonusExpiresAt` e
+  `paidRemainingMicros`; o painel mostra a linha de bônus e o total concedido.
+- Ajuste de crédito continua manual (SQL); o grant auditável/CLI entra na
+  sequência do ledger.
+- Bar: **256 PHPUnit / 1842 assertions**, Psalm 1, **277 frontend**.
+
+## Reserva de orçamento por run (2026-12-07)
+
+**Branch `feat/run-budget-reservation` (ainda não mesclada).**
+
+- `runs.budget_micros` guarda o valor de venda reservado para o run. O runner
+  passa a descontar as reservas ativas do saldo disponível
+  (`crédito - cobrado - reservas`) antes de iniciar outro run, eliminando a
+  corrida que deixava vários runs paralelos passarem pelo mesmo saldo.
+- Reserva = `min(disponível, 30_000 / budget_factor)` (alvo de ~$0,03 de custo
+  real por run): ~$0,10 em Lite/Flash e ~$0,20 em Max. O budget enviado ao
+  open-warden continua em **custo real**.
+- A reserva é liberada quando o run termina (estado terminal), expira com o
+  lease ou é reclamada; workspace ilimitado não reserva. Ao reexecutar um run
+  solicitado, a própria reserva não é descontada duas vezes.
+- Bar: **253 PHPUnit / 1830 assertions**, Psalm 1, **277 frontend**.
+
+## Versão da release na UI (2026-12-07)
+
+**Branch `feat/ui-version` (ainda não mesclada).**
+
+- O build do frontend recebe a tag da release (`ENSEMBLE_VERSION` como build-arg
+  do Docker) e injeta em `VITE_ENSEMBLE_VERSION`; a sidebar exibe a versão
+  discretamente no rodapé (`user-select: all`), oculta no modo rail.
+- Builds sem tag mostram `dev`. Sem endpoint novo: o valor vai no bundle e
+  aparece nos prints de teste para identificar a versão exata.
+- Bar: **250 PHPUnit / 1824 assertions**, Psalm 1, **277 frontend**.
+
+## DeepSeek primário e orçamento em custo real (2026-12-07)
+
+**Branch `feat/model-catalog-cost-budget` (ainda não mesclada).**
+
+- Catálogo reprice: **DeepSeek-Flash** vira o modelo primário de todos os modelos;
+  **GLM-5.3-Flash** vira fallback; **Qwen-Coder-30B** aposentado do uso. O subagent
+  segue em `free-tier/deepseek-flash` com fallback `deepseek/deepseek-flash`.
+- Preços por milhão (cache/input/output): Lite `0.009/0.27/1.05`, Flash
+  `0.010/0.31/1.20`, Plus `0.012/0.36/1.43`, Pro `0.015/0.45/1.77`, Max
+  `0.020/0.57/2.26`.
+- Cada modelo declara `internal.budget_factor` — o custo real por dólar cobrado no
+  pior caso (cache). O `--budget` do open-warden passou a ser enviado em **custo
+  real** (`restante × fator`), corrigindo o overshoot de 5,7% causado pela mistura
+  de unidades (saldo de venda vs custo de provider).
+- Run cujo orçamento convertido é ≤ 0 **não inicia**: o sweep não cria o run e o
+  executor recusa por segurança. Exit code 3 do open-warden é reportado como
+  "reached its cost budget".
+- Bar: **250 PHPUnit / 1824 assertions**, Psalm 1, **275 frontend**.
+
+## Exclusão de workspace/usuário e fields dos filhos (2026-12-05)
+
+**Branch `feat/tenancy-delete` (ainda não mesclada).**
+
+- `DELETE /api/workspaces/{id}` (owner/admin) purga todos os dados do workspace
+  (issues, runs, usage, boards, workflows, statuses, transições, agents, roles,
+  profiles, teams, sources, secrets, memberships, sequências) e remove o diretório
+  de workdirs.
+- `DELETE /api/users/{id}` (admin) remove memberships e sessões; bloqueia
+  auto-exclusão e exclusão do último admin. Sem UI por enquanto.
+- `CreateChildIssue` filtra `--field` desconhecidos contra as definições do tipo
+  do filho, evitando que o agente invente campos e derrube a decomposição.
+- Correção crítica: o runner **chama** `createChildren` após o run; antes os
+  filhos enfileirados pelo `ens issue create` eram ignorados e o stage avançava
+  sem criar nada (o agente dizia que decompôs, mas nenhuma issue nascia).
+- Status que **decompõe** avança mesmo com filhos abertos (o Epic vai para
+  `delivering` logo após criar as Stories); o bloqueio por subtasks abertas vale
+  apenas para stages normais e para o `waiting` (Story `developing`).
+- Bar: **246 PHPUnit / 1815 assertions**, Psalm 1.
+
+## Transições: persistência de nome/origem/destino (2026-12-05)
+
+**Branch `fix/transition-sync` (ainda não mesclada).**
+
+- `TransitionRecord::sync` passou a gravar **from_status_id, to_status_id e
+  name**; o mapper repassa os três. Antes o sync gravava apenas ator/outcome,
+  então editar nome/origem/destino retornava sucesso mas não persistia.
+- Seeds corrigidas: `approved → delivering` = **deliver**; `delivering →
+  delivered` = **finish**.
+- Bar: **244 PHPUnit / 1796 assertions**, Psalm 1.
+
+## Edição de transições (2026-12-05)
+
+**Branch `fix/transition-update` (ainda não mesclada).**
+
+- `UpdateTransition` agora atualiza **nome, origem, destino, ator e outcome**
+  (antes só ator/outcome eram persistidos, então editar nome/origem/destino não
+  fazia nada e não retornava erro).
+- Domínio `Transition` ganhou `changeFrom`, `changeTo` e `rename`; o endpoint
+  `PATCH /workspaces/{ws}/transitions/{id}` aceita os campos completos e valida
+  workflow, origem != destino e duplicidade.
+- Teste de atualização de transição adicionado.
+- Bar: **244 PHPUnit / 1796 assertions**, Psalm 1.
+
+## Decomposição e entrega ponta a ponta (2026-12-05)
+
+**Branch `feat/pipeline-decomposition` (ainda não mesclada).**
+
+- Status ganharam `decomposes` e `archives_on_entry` (domínio, tabela, API, UI
+  em Statuses). `decomposes` só em status não-final; `archives_on_entry` só em
+  final.
+- `ens issue create --type ... --summary ... --description ...` enfileira filhos;
+  `CreateChildIssue` valida `level = pai + 1` e cria no status inicial do
+  workflow do filho. O runner exige ao menos um filho quando o status decompõe.
+- Defaults: Epic `approved` (PO) decompõe em Stories; Story `evaluating`
+  (Technical Architect) decompõe em Feats; `ready` virou `delivering`
+  (transitional) e `delivered` (final, `archives_on_entry`).
+- `delivered` só é alcançado quando todos os descendentes estão finais; ao
+  entrar, arquiva a árvore inteira (Epic + Stories + Feats).
+- Bar: **243 PHPUnit / 1783 assertions**, 275 frontend, Psalm 1.
+
+## Atualizações não disruptivas e transições (2026-12-05)
+
+**Branch `fix/non-disruptive-refresh` (ainda não mesclada).**
+
+- O board deixa de refazer o snapshot inteiro a cada 5s: o polling de `/activity`
+  (3s) aplica status/assignee/posição **no lugar**; o snapshot completo só roda
+  quando surge/desaparece issue (`needsRefresh`) ou a cada ~60s.
+- O painel da issue não é mais re-hidratado pelo refresh do board. Comentários
+  são buscados em delta a cada 5s e aplicados no topo; se o usuário estiver
+  lendo (scroll), ficam num botão “N new comments”. Pausa enquanto digita.
+- Transições: até 2 opções → **apenas botões**; 3+ → **apenas seletor**; o nome
+  do status atual aparece como rótulo quando não há seletor. Fim da redundância
+  botão + seletor.
+- Frontend: 275 testes; build verde.
+
+## Avanço de etapas com múltiplas transições (2026-12-05)
+
+**Branch `fix/runner-ambiguous-advance` (ainda não mesclada).**
+
+- `AdvanceIssue` deixa de travar quando um status tem mais de uma transição de
+  agente: escolhe pelo resultado do stage (`review_approved`, `test_passed`,
+  `changes_requested`, `test_failed`) e, sem resultado, segue o alvo de maior
+  posição (caminho forward). Corrige o impasse em `assessing` (approve/reject)
+  que prendia a EWS-2 após o Systems Architect.
+- O sweep recupera runs `succeeded` de etapas sem review/test que não moveram a
+  issue (`finished_at > updated_at`), chamando `afterRun` — destrava issues já
+  paradas, como a EWS-2.
+- Teste de branch com dois alvos de agente adicionado.
+- Bar: **241 PHPUnit / 1759 assertions**, Psalm nível 1.
+
 ## Correções de UI dos fluxos (2026-12-05)
 
 **Branch `fix/ui-workflow-transitions` (ainda não mesclada).**

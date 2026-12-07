@@ -288,6 +288,8 @@ final class YamlWorkspaceDefaults implements WorkspaceDefaults
                 $color,
                 new Position($position),
                 roleIds: $this->roleIds($this->listOfStrings($item['roles'] ?? [], 'workflows.statuses.roles'), $roles),
+                decomposes: (bool) ($item['decomposes'] ?? false),
+                archivesOnEntry: (bool) ($item['archives_on_entry'] ?? false),
             );
             $this->statuses->add($status);
             $map[$key] = $status;

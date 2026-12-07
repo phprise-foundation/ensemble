@@ -6,6 +6,7 @@ namespace App\Interface\Http\Tenancy;
 
 use App\Application\Security\ReadCurrentUser;
 use App\Application\Tenancy\AddWorkspaceMember;
+use App\Application\Tenancy\DeleteUser;
 use App\Application\Tenancy\RegisterUser;
 use App\Application\Tenancy\WorkspaceGuard;
 use App\Domain\Contract\Tenancy\UserRepository;
@@ -25,6 +26,7 @@ final readonly class UserController
         private WorkspaceGuard $guard,
         private RegisterUser $register,
         private AddWorkspaceMember $addMember,
+        private DeleteUser $deleteUser,
         private UserRepository $users,
         private UserPresenter $presenter,
         private JsonResponder $responder,
@@ -55,6 +57,14 @@ final readonly class UserController
         }
 
         return $this->responder->respond(['user' => $this->presenter->present($user)], 201);
+    }
+
+    public function delete(ServerRequestInterface $request, \App\Domain\Tenancy\UserId $id): ResponseInterface
+    {
+        $actor = $this->currentUser->execute(BearerToken::fromRequest($request));
+        $this->deleteUser->execute($actor, $id);
+
+        return $this->responder->respond(['deleted' => true]);
     }
 
     /**

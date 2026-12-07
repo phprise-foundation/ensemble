@@ -30,6 +30,8 @@ final class StatusRecordMapper
             $record->createdAt(),
             $record->updatedAt(),
             $roleIds,
+            $record->decomposes(),
+            $record->archivesOnEntry(),
         );
     }
 
@@ -46,6 +48,8 @@ final class StatusRecordMapper
             $status->position()->value(),
             $status->createdAt(),
             $status->updatedAt(),
+            $status->decomposes(),
+            $status->archivesOnEntry(),
         );
     }
 
@@ -57,6 +61,8 @@ final class StatusRecordMapper
             $status->color(),
             $status->position()->value(),
             $status->updatedAt(),
+            $status->decomposes(),
+            $status->archivesOnEntry(),
         );
     }
 }

@@ -41,7 +41,11 @@ final class WorkspaceDefaultsApiTest extends TestCase
         self::assertCount(9, $snapshot['agents']);
         self::assertCount(3, $snapshot['workflows']);
         self::assertCount(6, $snapshot['issueTypes']);
-        self::assertCount(24, $snapshot['statuses']);
+        self::assertCount(25, $snapshot['statuses']);
+        $seededStatuses = array_column($snapshot['statuses'], null, 'key');
+        self::assertTrue($seededStatuses['approved']['decomposes'] ?? false);
+        self::assertTrue($seededStatuses['delivered']['archivesOnEntry'] ?? false);
+        self::assertSame('transitional', $seededStatuses['delivering']['type'] ?? null);
         self::assertCount(2, $snapshot['boards']);
 
         $statusesPerWorkflow = [];
@@ -50,7 +54,7 @@ final class WorkspaceDefaultsApiTest extends TestCase
             self::assertArrayNotHasKey($identity, $statusesPerWorkflow);
             $statusesPerWorkflow[$identity] = true;
         }
-        self::assertCount(24, $statusesPerWorkflow);
+        self::assertCount(25, $statusesPerWorkflow);
 
         $transitionsPerWorkflow = [];
         foreach ($snapshot['transitions'] as $transition) {

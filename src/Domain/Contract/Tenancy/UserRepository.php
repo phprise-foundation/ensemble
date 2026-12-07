@@ -14,6 +14,8 @@ interface UserRepository
 
     public function update(User $user): void;
 
+    public function delete(User $user): void;
+
     public function find(UserId $id): ?User;
 
     public function findByLogin(Login $login): ?User;
