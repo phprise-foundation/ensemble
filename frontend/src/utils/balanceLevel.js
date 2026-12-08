@@ -3,13 +3,10 @@ const CRITICAL_UP_TO = 10
 
 export function balanceLevel(percent) {
   const numeric = Number(percent)
+  const value = Number.isFinite(numeric) ? Math.max(0, Math.min(100, numeric)) : 0
 
-  if (!Number.isFinite(numeric)) return 'Critical'
+  if (value > HEALTHY_ABOVE) return { level: 'Healthy' }
+  if (value > CRITICAL_UP_TO) return { level: 'Low' }
 
-  const value = Math.max(0, Math.min(100, numeric))
-
-  if (value > HEALTHY_ABOVE) return 'Healthy'
-  if (value > CRITICAL_UP_TO) return 'Low'
-
-  return 'Critical'
+  return { level: 'Critical' }
 }
