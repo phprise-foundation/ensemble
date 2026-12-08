@@ -157,13 +157,13 @@ final readonly class ExecuteSweep
         $assigneeId = $issue->assigneeId();
         if ($assigneeId !== null) {
             $assigned = $this->agents->find($workspaceId, new AgentId($assigneeId));
-            if ($assigned !== null && $assigned->active() && $this->hasStageRole($assigned, $status)) {
+            if ($assigned !== null && $assigned->active() && $this->hasStageRole($assigned, $status) && $this->isFree($assigned)) {
                 return $assigned;
             }
         }
 
         foreach ($this->agents->forWorkspace($workspaceId) as $agent) {
-            if (! $agent->active() || ! $this->hasStageRole($agent, $status)) {
+            if (! $agent->active() || ! $this->hasStageRole($agent, $status) || ! $this->isFree($agent)) {
                 continue;
             }
 
@@ -176,6 +176,11 @@ final readonly class ExecuteSweep
         }
 
         return null;
+    }
+
+    private function isFree(Agent $agent): bool
+    {
+        return $this->runs->activeForAgent($agent->workspaceId(), $agent->id()) === null;
     }
 
     private function hasStageRole(Agent $agent, Status $status): bool
@@ -226,6 +231,11 @@ final readonly class ExecuteSweep
         if ($issue->readyToMerge()) {
             $this->finishRequested($run, 'the issue is ready to merge', $now);
 
+            return;
+        }
+
+        $active = $this->runs->activeForAgent($run->workspaceId(), $agent->id());
+        if ($active !== null && $active->id()->value() !== $run->id()->value()) {
             return;
         }
 

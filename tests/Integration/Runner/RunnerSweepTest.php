@@ -471,7 +471,7 @@ final class RunnerSweepTest extends TestCase
         $reserved = new Run(
             RunId::generate(),
             $this->workspaceId,
-            $this->agent->id(),
+            AgentId::generate(),
             new IssueId(str_repeat('a', 32)),
             RunState::Running,
             leaseExpiresAt: new DateTimeImmutable('+1 hour'),
@@ -494,7 +494,7 @@ final class RunnerSweepTest extends TestCase
         $reserved = new Run(
             RunId::generate(),
             $this->workspaceId,
-            $this->agent->id(),
+            AgentId::generate(),
             new IssueId(str_repeat('b', 32)),
             RunState::Running,
             leaseExpiresAt: new DateTimeImmutable('+1 hour'),
@@ -832,6 +832,30 @@ final class RunnerSweepTest extends TestCase
             'agent/KAN-1',
             WorkdirState::Pending,
         ));
+    }
+
+    public function testABusyAgentIsNotPickedForAnotherIssue(): void
+    {
+        $free = new Agent(AgentId::generate(), $this->workspaceId, new TeamId($this->teamId), 'Sanji');
+        $free->assignRoles(new RoleIds([$this->coderRoleId]));
+        $this->agents->add($free);
+        $busyRun = new Run(
+            RunId::generate(),
+            $this->workspaceId,
+            $this->agent->id(),
+            IssueId::generate(),
+            RunState::Running,
+            leaseExpiresAt: new DateTimeImmutable('+1 hour'),
+            startedAt: new DateTimeImmutable(),
+        );
+        $this->runs->add($busyRun);
+        $this->attachPending();
+        $this->sweep();
+
+        $runs = $this->runs->forIssue($this->workspaceId, $this->issue->id());
+        self::assertCount(1, $runs);
+        self::assertSame($free->id()->value(), $runs[0]->agentId()->value());
+        self::assertNotSame($this->agent->id()->value(), $runs[0]->agentId()->value());
     }
 
     public function testPendingWorkdirIsPreparedThenRun(): void

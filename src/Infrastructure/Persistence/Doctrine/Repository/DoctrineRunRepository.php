@@ -62,6 +62,28 @@ final readonly class DoctrineRunRepository implements RunRepository
     }
 
     #[Override]
+    public function activeForAgent(WorkspaceId $workspaceId, AgentId $agentId): ?Run
+    {
+        /** @var RunRecord|null $record */
+        $record = $this->entityManager
+            ->createQueryBuilder()
+            ->select('r')
+            ->from(RunRecord::class, 'r')
+            ->where('r.workspaceId = :workspaceId')
+            ->andWhere('r.agentId = :agentId')
+            ->andWhere('r.state IN (:states)')
+            ->setParameter('workspaceId', $workspaceId->value())
+            ->setParameter('agentId', $agentId->value())
+            ->setParameter('states', ['claimed', 'running'])
+            ->orderBy('r.createdAt', 'DESC')
+            ->setMaxResults(1)
+            ->getQuery()
+            ->getOneOrNullResult();
+
+        return $record === null ? null : $this->mapper->toDomain($record);
+    }
+
+    #[Override]
     public function requested(): array
     {
         /** @var list<RunRecord> $records */

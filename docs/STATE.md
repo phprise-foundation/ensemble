@@ -1,5 +1,18 @@
 # STATE
 
+## Um run por agente (2026-12-08)
+
+**Branch `fix/agent-single-run` (ainda não mesclada).**
+
+- `RunRepository::activeForAgent`; o `actorFor` ignora agentes com run ativo e
+  escolhe outro agente com o papel exigido. Se todos estiverem ocupados, a
+  issue espera o próximo sweep. O agente escolhido vira o assignee.
+- Runs solicitados para um agente ocupado ficam na fila (claimed) e são
+  tentados novamente quando ele liberar.
+- Teste: agente ocupado não pega outra issue; um agente livre com o mesmo papel
+  pega.
+- Bar: **262 PHPUnit / 1890 assertions**, Psalm 1, **405 frontend**.
+
 ## Limites de RPM/TPM e budget por modelo (2026-12-08)
 
 **Branch `feat/model-limits` (ainda não mesclada).**
