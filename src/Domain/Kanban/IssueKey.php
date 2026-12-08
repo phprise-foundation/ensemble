@@ -25,4 +25,11 @@ final readonly class IssueKey
     {
         return $this->value;
     }
+
+    public function number(): int
+    {
+        $separator = strrpos($this->value, '-');
+
+        return (int) substr($this->value, $separator === false ? 0 : $separator + 1);
+    }
 }

@@ -39,6 +39,27 @@ final class IssuePresenter
         ];
     }
 
+    /** @return array<string, mixed> */
+    public function presentReference(Issue $issue): array
+    {
+        return [
+            'key' => $issue->key()->value(),
+            'summary' => $issue->summary(),
+            'statusId' => $issue->statusId()->value(),
+            'assigneeId' => $issue->assigneeId(),
+            'archivedAt' => $issue->archivedAt()?->format(DATE_ATOM),
+        ];
+    }
+
+    /**
+     * @param list<Issue> $issues
+     * @return list<array<string, mixed>>
+     */
+    public function presentReferences(array $issues): array
+    {
+        return array_map(fn (Issue $issue): array => $this->presentReference($issue), $issues);
+    }
+
     /**
      * @param list<Issue> $issues
      * @param array<string, Workdir> $workdirs

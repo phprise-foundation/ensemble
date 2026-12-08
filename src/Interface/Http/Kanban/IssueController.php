@@ -13,6 +13,7 @@ use App\Application\Kanban\ListIssueEvents;
 use App\Application\Kanban\ListIssues;
 use App\Application\Kanban\MoveIssue;
 use App\Application\Kanban\ReadIssue;
+use App\Application\Kanban\ReadIssueHierarchy;
 use App\Application\Kanban\ResolveWorkdirs;
 use App\Application\Tenancy\ReadWorkspace;
 use App\Application\Kanban\UpdateIssue;
@@ -41,6 +42,7 @@ final readonly class IssueController
         private ListIssues $listIssues,
         private CreateIssue $createIssue,
         private ReadIssue $readIssue,
+        private ReadIssueHierarchy $readIssueHierarchy,
         private UpdateIssue $updateIssue,
         private MoveIssue $moveIssue,
         private CommentIssue $commentIssue,
@@ -111,11 +113,14 @@ final readonly class IssueController
     ): ResponseInterface {
         $user = $this->currentUser->execute(BearerToken::fromRequest($request));
         $issue = $this->readIssue->execute($user, $workspaceId, $key);
+        $hierarchy = $this->readIssueHierarchy->execute($workspaceId, $key);
 
         return $this->responder->respond([
             'issue' => $this->presenter->present($issue, $this->binding($user, $workspaceId, $issue)),
             'comments' => $this->commentPresenter->presentMany($this->listComments->execute($user, $workspaceId, $key)),
             'history' => $this->eventPresenter->presentMany($this->listEvents->execute($user, $workspaceId, $key)),
+            'ancestors' => $this->presenter->presentReferences($hierarchy->ancestors()),
+            'children' => $this->presenter->presentReferences($hierarchy->children()),
         ]);
     }
 

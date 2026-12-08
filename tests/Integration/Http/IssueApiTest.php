@@ -332,6 +332,17 @@ final class IssueApiTest extends TestCase
         return $data['issue']['key'];
     }
 
+    /** @return array<string, mixed> */
+    private function issueDetail(string $key): array
+    {
+        return $this->app->json($this->app->handle($this->app->request(
+            'GET',
+            '/api/workspaces/' . $this->workspaceId . '/issues/' . $key,
+            [],
+            $this->adminToken,
+        )));
+    }
+
     private function createWorkspace(string $name, string $prefix): string
     {
         $data = $this->app->json($this->app->handle($this->app->request(
@@ -391,6 +402,77 @@ final class IssueApiTest extends TestCase
             $this->adminToken,
         ));
         self::assertSame(422, $skipped->getStatusCode());
+    }
+
+    public function testIssueDetailExposesAncestorsAndDirectChildrenOnly(): void
+    {
+        $l2TypeId = $this->createIssueType('Sub-issue', 'sub-issue', 2);
+        $l3TypeId = $this->createIssueType('Detail', 'detail', 3);
+
+        $root = $this->createIssue(['summary' => 'Root']);
+        $l2 = $this->createIssue(['summary' => 'Level 2', 'issueTypeId' => $l2TypeId, 'parentKey' => $root]);
+        $l3 = $this->createIssue(['summary' => 'Level 3', 'issueTypeId' => $l3TypeId, 'parentKey' => $l2]);
+
+        $rootDetail = $this->issueDetail($root);
+        self::assertSame([], $rootDetail['ancestors']);
+        self::assertSame([$l2], array_column($rootDetail['children'], 'key'));
+
+        $l2Detail = $this->issueDetail($l2);
+        self::assertSame([$root], array_column($l2Detail['ancestors'], 'key'));
+        self::assertSame([$l3], array_column($l2Detail['children'], 'key'));
+
+        $l3Detail = $this->issueDetail($l3);
+        self::assertSame([$root, $l2], array_column($l3Detail['ancestors'], 'key'));
+        self::assertSame([], $l3Detail['children']);
+        self::assertSame(
+            ['key', 'summary', 'statusId', 'assigneeId', 'archivedAt'],
+            array_keys($l3Detail['ancestors'][0]),
+        );
+    }
+
+    public function testChildrenAreSortedNumericallyAndKeepArchivedAndCanceledState(): void
+    {
+        $l2TypeId = $this->createIssueType('Sub-issue', 'sub-issue', 2);
+        $canceledId = $this->createStatus($this->taskTypeId, 'Canceled', 'final');
+        $this->createTransition($this->refiningId, $canceledId);
+        $root = $this->createIssue(['summary' => 'Root']);
+        $children = [];
+        for ($index = 0; $index < 12; $index++) {
+            $children[] = $this->createIssue([
+                'summary' => 'Child ' . $index,
+                'issueTypeId' => $l2TypeId,
+                'parentKey' => $root,
+            ]);
+        }
+        $archived = $children[0];
+        $canceled = $children[1];
+        $this->app->json($this->app->handle($this->app->request(
+            'POST',
+            '/api/workspaces/' . $this->workspaceId . '/issues/' . $archived . '/archive',
+            [],
+            $this->adminToken,
+        )));
+        $this->app->json($this->app->handle($this->app->request(
+            'POST',
+            '/api/workspaces/' . $this->workspaceId . '/issues/' . $canceled . '/move',
+            ['statusId' => $canceledId],
+            $this->adminToken,
+        )));
+
+        $detail = $this->issueDetail($root);
+        self::assertSame($children, array_column($detail['children'], 'key'));
+        self::assertSame(
+            range(2, 13),
+            array_map(
+                static fn (string $key): int => (int) substr($key, strrpos($key, '-') + 1),
+                array_column($detail['children'], 'key'),
+            ),
+        );
+        $references = array_column($detail['children'], null, 'key');
+        self::assertNotNull($references[$archived]['archivedAt']);
+        self::assertSame($this->refiningId, $references[$archived]['statusId']);
+        self::assertSame($canceledId, $references[$canceled]['statusId']);
+        self::assertNull($references[$canceled]['archivedAt']);
     }
 
     private function createIssueType(string $name, string $key, int $level = 1): string
