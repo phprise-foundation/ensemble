@@ -72,7 +72,7 @@ const THEMES = {
 
 const MUTED_BY_THEME = {
   dark: '#a0a0a0',
-  light: '#576279',
+  light: '#5c6a80',
 }
 
 function tokenValue(tokens, name) {
