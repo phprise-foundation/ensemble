@@ -1,5 +1,17 @@
 # STATE
 
+## Archive do workdir ao concluir (2026-12-08)
+
+**Branch `feat/archive-completed-workdirs` (ainda não mesclada).**
+
+- `ArchiveWorkdirs::executeCompleted` arquiva o workdir cujo issue dono está em
+  **status final** e sem run ativo: preserva se não estiver publicado, remove o
+  diretório e marca `archived`.
+- O runner chama após cada sweep; o `Clean`/ociosidade continua com 7 dias.
+- Reduz cópias de `.git` e dependências de Stories concluídas sem esperar a
+  retenção.
+- Bar: **264 PHPUnit / 1897 assertions**, Psalm 1, **405 frontend**.
+
 ## Um run por agente (2026-12-08)
 
 **Branch `fix/agent-single-run` (ainda não mesclada).**
