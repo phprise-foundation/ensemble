@@ -92,6 +92,12 @@ describe('focus-visible baseline', () => {
     expect(css).toMatch(/\.main:focus\s*\{[^}]*outline:\s*2px solid var\(--accent\)/)
     expect(css).toMatch(/\.issue-panel:focus\s*\{[^}]*outline:\s*2px solid var\(--accent\)/)
   })
+
+  it('marks the board section and the CRUD fallback targets when they receive focus', () => {
+    expect(css).toMatch(/\.board-main:focus\s*\{[^}]*outline:\s*2px solid var\(--accent\)/)
+    expect(css).toMatch(/\.crud-card:focus[^{]*\{[^}]*outline:\s*2px solid var\(--accent\)/)
+    expect(css).toMatch(/\.crud-header:focus[^{]*\{[^}]*outline:\s*2px solid var\(--accent\)/)
+  })
 })
 
 describe('BoardColumn header focus', () => {
