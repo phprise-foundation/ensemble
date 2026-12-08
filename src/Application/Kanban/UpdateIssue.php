@@ -18,6 +18,7 @@ use App\Domain\Kanban\IssueEventId;
 use App\Domain\Kanban\IssueEventType;
 use App\Domain\Kanban\IssueId;
 use App\Domain\Kanban\IssueKey;
+use App\Domain\Kanban\IssueTypeId;
 use App\Domain\Team\AgentId;
 use App\Domain\Tenancy\User;
 use App\Domain\Tenancy\WorkspaceId;
