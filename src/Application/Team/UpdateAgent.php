@@ -11,6 +11,7 @@ use App\Domain\Contract\Team\RoleRepository;
 use App\Domain\Contract\Team\TeamRepository;
 use App\Domain\Exception\NotFoundException;
 use App\Domain\Exception\ValidationException;
+use App\Domain\Model\ModelCatalog;
 use App\Domain\Team\Agent;
 use App\Domain\Team\AgentId;
 use App\Domain\Team\AvatarColor;
@@ -33,6 +34,7 @@ final readonly class UpdateAgent
         private RoleRepository $roles,
         private ProfileRepository $profiles,
         private WorkspaceGuard $guard,
+        private ModelCatalog $catalog,
     ) {
     }
 
@@ -63,6 +65,12 @@ final readonly class UpdateAgent
     ): Agent {
         $this->guard->assertManager($actor, $workspaceId);
         $agent = $this->agents->find($workspaceId, $id) ?? throw NotFoundException::agent();
+        $this->guardLimits(
+            $model ?? $agent->model(),
+            $dailyBudgetMicros ?? $agent->dailyBudgetMicros(),
+            $requestsPerMinute ?? $agent->requestsPerMinute(),
+            $tokensPerMinute ?? $agent->tokensPerMinute(),
+        );
 
         if ($teamId !== null) {
             $this->teams->find($workspaceId, $teamId) ?? throw NotFoundException::team();
@@ -119,6 +127,17 @@ final readonly class UpdateAgent
         $this->agents->update($agent);
 
         return $agent;
+    }
+
+    private function guardLimits(string $model, int $dailyBudgetMicros, int $requestsPerMinute, int $tokensPerMinute): void
+    {
+        $limits = $this->catalog->resolve($model)->limits();
+        $exceeds = ($dailyBudgetMicros > 0 && $dailyBudgetMicros > $limits->dailyBudgetMicros())
+            || ($requestsPerMinute > 0 && $requestsPerMinute > $limits->requestsPerMinute())
+            || ($tokensPerMinute > 0 && $tokensPerMinute > $limits->tokensPerMinute());
+        if ($exceeds) {
+            throw new ValidationException('limits', 'The agent limits must not exceed the model limits.');
+        }
     }
 
     private function guardRoles(WorkspaceId $workspaceId, RoleIds $roleIds): void

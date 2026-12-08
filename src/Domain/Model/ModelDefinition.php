@@ -13,6 +13,7 @@ final readonly class ModelDefinition
         private string $name,
         private ModelPrice $price,
         private InternalModel $internal,
+        private ModelLimits $limits,
     ) {
         if (trim($name) === '' || strlen($name) > 120) {
             throw new ValidationException('models', 'A model name is required (at most 120 characters).');
@@ -37,5 +38,10 @@ final readonly class ModelDefinition
     public function internal(): InternalModel
     {
         return $this->internal;
+    }
+
+    public function limits(): ModelLimits
+    {
+        return $this->limits;
     }
 }

@@ -1,5 +1,18 @@
 # STATE
 
+## Limites de RPM/TPM e budget por modelo (2026-12-08)
+
+**Branch `feat/model-limits` (ainda não mesclada).**
+
+- Cada modelo declara `limits` no catálogo: Lite 60 RPM / 200k TPM / $1 por dia;
+  Flash 60/250k/$1,50; Plus 90/300k/$2; Pro 120/400k/$3; Max 150/500k/$4.
+- O agente pode configurar limites **menores**; acima do cap do modelo a API
+  devolve 422 no campo `limits`. Zero herda o cap do modelo.
+- O runner aplica o cap efetivo (`min(agente, modelo)`) no gate diário, de RPM
+  e de TPM, e no budget reservado por run.
+- `GET /api/models` e a página Models exibem RPM, TPM e budget diário.
+- Bar: **261 PHPUnit / 1887 assertions**, Psalm 1, **405 frontend**.
+
 ## Storage: 512 MiB persistido e 4 GiB transitório (2026-12-08)
 
 **Branch `feat/storage-guard` (ainda não mesclada).**

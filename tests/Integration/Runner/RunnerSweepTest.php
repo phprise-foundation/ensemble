@@ -363,6 +363,30 @@ final class RunnerSweepTest extends TestCase
         self::assertSame([], $this->executor->executions);
     }
 
+    public function testKeepsTheModelDailyBudgetWhenTheAgentHasNoLimit(): void
+    {
+        $this->recordUsage(2_000_000);
+        $this->attachPending();
+        $this->sweep();
+
+        $runs = $this->runs->forIssue($this->workspaceId, $this->issue->id());
+        self::assertSame('skipped', $runs[0]->state()->value);
+        self::assertSame('daily budget reached ($2.000000 of $1.500000)', $runs[0]->reason());
+        self::assertSame([], $this->executor->executions);
+    }
+
+    public function testKeepsTheModelTokenRateWhenTheAgentHasNoLimit(): void
+    {
+        $this->recordUsage(0, 1, 300_000);
+        $this->attachPending();
+        $this->sweep();
+
+        $runs = $this->runs->forIssue($this->workspaceId, $this->issue->id());
+        self::assertSame('skipped', $runs[0]->state()->value);
+        self::assertSame('token rate reached (300000 tokens in the last minute, limit 250000)', $runs[0]->reason());
+        self::assertSame([], $this->executor->executions);
+    }
+
     public function testTheDailyBudgetResetsEveryDay(): void
     {
         $this->agent->changeLimits(1_000_000, 0, 0);
