@@ -108,13 +108,43 @@ describe('DialogHost', () => {
   })
 
   it('foca o confirmar quando a variante não tem cancelar', async () => {
-    for (const variant of ['info', 'success', 'warning']) {
+    for (const variant of ['info', 'success', 'warning', 'danger']) {
       const alert = dialog.alert({ title: 'Aviso', message: 'Tudo certo', variant })
       await flush()
       expect(document.activeElement).toBe(document.querySelector('.dialog-confirm'))
       dialog.finish(true)
       await expect(alert).resolves.toBe(true)
     }
+  })
+
+  it('volta o foco para a view quando o gatilho sumiu', async () => {
+    const view = document.createElement('main')
+    view.tabIndex = -1
+    view.dataset.viewFocus = ''
+    document.body.append(view)
+
+    await openConfirm()
+    trigger.remove()
+    click('.dialog-confirm')
+    await flush()
+
+    expect(document.activeElement).toBe(view)
+    view.remove()
+  })
+
+  it('volta o foco para a view quando não há gatilho focado', async () => {
+    const view = document.createElement('main')
+    view.tabIndex = -1
+    view.dataset.viewFocus = ''
+    document.body.append(view)
+
+    trigger.blur()
+    await openConfirm()
+    click('.dialog-confirm')
+    await flush()
+
+    expect(document.activeElement).toBe(view)
+    view.remove()
   })
 
   it('permite uma caixa por vez', async () => {

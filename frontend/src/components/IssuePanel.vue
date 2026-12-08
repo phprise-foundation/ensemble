@@ -188,7 +188,7 @@ watch(
     resolving.value = ''
     syncingConflict.value = ''
     mergeConflict.value = false
-    nextTick(() => panel.value?.focus())
+    nextTick(() => focusElement(panel.value))
   },
   { immediate: true },
 )
