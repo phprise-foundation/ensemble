@@ -70,6 +70,11 @@ const THEMES = {
   light: ":root[data-theme='light']",
 }
 
+const MUTED_BY_THEME = {
+  dark: '#a0a0a0',
+  light: '#576279',
+}
+
 function tokenValue(tokens, name) {
   const value = tokens.get(name)
   if (value === undefined) {
@@ -135,6 +140,29 @@ function regressionLabel({ token, tier }) {
   return `${token} over ${tier.name}`
 }
 
+function mutedFailures(tokens) {
+  return SURFACE_TIERS.map((tier) =>
+    failureFor(tokens, '--muted', tokenValue(tokens, '--muted'), tier),
+  ).filter(Boolean)
+}
+
+function mutedDimmerFailures(tokens) {
+  const text = tokenValue(tokens, '--text')
+  const muted = tokenValue(tokens, '--muted')
+  return SURFACE_TIERS.filter((tier) => {
+    const surface = surfaceColor(tokens, tier)
+    return contrastRatio(muted, surface) >= contrastRatio(text, surface)
+  }).map((tier) => `--muted is not dimmer than --text over ${tier.name}`)
+}
+
+function dimmedTextDeclarations(source) {
+  return source
+    .split('}')
+    .map((chunk) => chunk.slice(chunk.lastIndexOf('{') + 1))
+    .filter((declarations) => /color\s*:\s*var\(--(?:text|muted)\)/.test(declarations))
+    .filter((declarations) => /opacity\s*:\s*(?:0?\.\d+|0)\s*;/.test(declarations))
+}
+
 describe.each(Object.entries(THEMES))('%s theme contrast guard', (theme, selector) => {
   const tokens = extractThemeTokens(css, selector)
 
@@ -155,6 +183,31 @@ describe.each(Object.entries(THEMES))('%s theme contrast guard', (theme, selecto
   it('flags every text token when it drops below WCAG AA on any tier', () => {
     const undetected = undetectedRegressions(tokens).map(regressionLabel)
     expect(undetected, undetected.join('\n')).toEqual([])
+  })
+})
+
+describe.each(Object.entries(THEMES))('%s muted token guard', (theme, selector) => {
+  const tokens = extractThemeTokens(css, selector)
+
+  it('keeps the committed token value in main.scss', () => {
+    expect(tokenValue(tokens, '--muted')).toBe(MUTED_BY_THEME[theme])
+  })
+
+  it('reaches WCAG AA on every surface tier', () => {
+    const failures = mutedFailures(tokens)
+    expect(failures, failures.join('\n')).toEqual([])
+  })
+
+  it('stays dimmer than --text on every surface tier', () => {
+    const failures = mutedDimmerFailures(tokens)
+    expect(failures, failures.join('\n')).toEqual([])
+  })
+})
+
+describe('secondary text dimming', () => {
+  it('never lowers text tokens through opacity', () => {
+    const dimmed = dimmedTextDeclarations(css)
+    expect(dimmed, dimmed.join('\n')).toEqual([])
   })
 })
 
