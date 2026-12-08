@@ -12,6 +12,7 @@ import IssueHistory from './IssueHistory.vue'
 import StatusBadge from './StatusBadge.vue'
 import { focusElement, useFocusFallback } from '../composables/useFocusFallback.js'
 import { formatCommentTimestamp, resolveAuthor } from '../lib/comment-author.js'
+import { ancestorChain, childrenOf, parentCandidates } from '../lib/hierarchy.js'
 import { statusOf } from '../lib/status.js'
 import { session } from '../store/session.js'
 import { toast } from '../store/toast.js'
@@ -69,6 +70,8 @@ const commentError = ref('')
 const fieldsDraft = ref({})
 const fieldsSaving = ref(false)
 const fieldsError = ref('')
+const parentSaving = ref(false)
+const parentError = ref('')
 
 const commentRows = computed(() =>
   [...issue.value.comments]
@@ -102,6 +105,14 @@ const typeFields = computed(
 const fieldsDirty = computed(
   () => Boolean(issue.value) && JSON.stringify(fieldsDraft.value) !== JSON.stringify(issue.value.fields ?? {}),
 )
+const currentLevel = computed(() =>
+  issue.value ? boardStore.issueType(issue.value.issueTypeId)?.level ?? 0 : 0,
+)
+const hierarchy = computed(() => ancestorChain(boardStore.state.issues, issue.value))
+const parentOptions = computed(() =>
+  parentCandidates(boardStore.state.issues, issue.value, (issueTypeId) => boardStore.issueType(issueTypeId)?.level ?? null),
+)
+const children = computed(() => childrenOf(boardStore.state.issues, issue.value))
 const pullRequestUrl = computed(() => {
   const runs = issue.value?.runs ?? []
   return [...runs].reverse().find((run) => run.pullRequestUrl)?.pullRequestUrl ?? null
@@ -184,6 +195,7 @@ watch(
     descriptionError.value = ''
     fieldsDraft.value = JSON.parse(JSON.stringify(issue.value?.fields ?? {}))
     fieldsError.value = ''
+    parentError.value = ''
     mentionOpen.value = false
     mentionUsed.value = false
     mentionSearch.value = ''
@@ -500,6 +512,31 @@ async function changeStatus(event) {
 
 async function changeAssignee(assigneeId) {
   await boardStore.updateIssue(issue.value.id, { assigneeId: assigneeId || null })
+}
+
+async function changeParent(event) {
+  const select = event.target
+  const next = select.value || null
+  const current = issue.value.parentKey ?? null
+  if (next === current) {
+    select.value = current ?? ''
+    return
+  }
+  parentSaving.value = true
+  parentError.value = ''
+  try {
+    await boardStore.updateIssue(issue.value.id, { parentKey: next })
+    toast.success(next ? 'Parent updated.' : 'Parent removed.')
+  } catch (failure) {
+    select.value = current ?? ''
+    if (failure?.field === 'parentKey') {
+      parentError.value = failure.message
+    } else {
+      toast.error(failure?.message ?? 'Could not change the parent.')
+    }
+  } finally {
+    parentSaving.value = false
+  }
 }
 
 function onCommentInput(event) {
@@ -824,6 +861,54 @@ async function submitComment() {
             Merge
           </button>
         </div>
+      </div>
+    </section>
+
+    <section class="panel-section panel-hierarchy">
+      <div class="section-heading">
+        <h3>Hierarchy</h3>
+      </div>
+
+      <nav class="hierarchy-breadcrumb" aria-label="Hierarchy">
+        <template v-for="(node, index) in hierarchy" :key="node.id">
+          <span v-if="index > 0" class="hierarchy-separator" aria-hidden="true">/</span>
+          <span
+            class="hierarchy-node"
+            :aria-current="index === hierarchy.length - 1 ? 'page' : undefined"
+          >
+            <span class="card-id muted">{{ node.id }}</span>
+            <span class="hierarchy-summary">{{ node.summary }}</span>
+          </span>
+        </template>
+      </nav>
+
+      <label class="field">
+        <span>Parent</span>
+        <select
+          class="hierarchy-parent"
+          :value="issue.parentKey ?? ''"
+          :disabled="issue.archived || parentSaving"
+          aria-label="Parent issue"
+          @change="changeParent"
+        >
+          <option v-if="currentLevel === 0" value="" disabled>Top-level issue</option>
+          <option v-else value="">No parent (root)</option>
+          <option v-for="candidate in parentOptions" :key="candidate.id" :value="candidate.key">
+            {{ candidate.id }} — {{ candidate.summary }}
+          </option>
+        </select>
+      </label>
+      <p v-if="parentError" class="error small" role="alert">{{ parentError }}</p>
+
+      <div class="hierarchy-children">
+        <p class="muted small">Children</p>
+        <ul v-if="children.length" class="hierarchy-child-list">
+          <li v-for="child in children" :key="child.id">
+            <span class="card-id muted">{{ child.id }}</span>
+            <span>{{ child.summary }}</span>
+          </li>
+        </ul>
+        <p v-else class="muted small">No children.</p>
       </div>
     </section>
 
