@@ -12,6 +12,7 @@ use App\Application\Runner\ReportStage;
 use App\Application\Runner\ResolveProfile;
 use App\Application\Kanban\ArchiveDeliveredTree;
 use App\Application\Kanban\CreateChildIssue;
+use App\Application\Kanban\ReclaimDependencies;
 use App\Application\Kanban\CreateIssue;
 use App\Application\Kanban\ValidateFieldValues;
 use App\Application\Tenancy\WorkspaceGuard;
@@ -118,6 +119,8 @@ $createIssue = new CreateIssue(
     $guard,
 );
 $createChildIssue = new CreateChildIssue($issueTypes, $workspaces, $fields, $createIssue);
+$storage = new WorkspaceStorage($workdirs, $workdirPaths);
+$reclaim = new ReclaimDependencies($workdirs, $runs, $workdirPaths);
 
 (new ExecuteSweep(
     $workspaces,
@@ -128,8 +131,8 @@ $createChildIssue = new CreateChildIssue($issueTypes, $workspaces, $fields, $cre
     $vcs,
     $runs,
     $workdirPaths,
-    new WorkspaceStorage($workdirs, $workdirPaths),
-    new OpenWardenExecutor($catalog),
+    $storage,
+    new OpenWardenExecutor($catalog, storage: $storage),
     new PromptComposer(),
     new AdvanceIssue(
         $issues,
@@ -148,6 +151,7 @@ $createChildIssue = new CreateChildIssue($issueTypes, $workspaces, $fields, $cre
     new SiliconFlowTextStyler($catalog, (string) (getenv('ENSEMBLE_STYLER_MODEL') ?: 'ens26.1-lite')),
     $issueTypes,
     $createChildIssue,
+    $reclaim,
 ))->execute();
 
 echo "sweep ok\n";

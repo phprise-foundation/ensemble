@@ -7,6 +7,7 @@ namespace App\Application\Runner;
 use App\Domain\Contract\Kanban\IssueRepository;
 use App\Domain\Contract\Kanban\StatusRepository;
 use App\Application\Kanban\CreateChildIssue;
+use App\Application\Kanban\ReclaimDependencies;
 use App\Domain\Contract\Kanban\IssueTypeRepository;
 use App\Domain\Contract\Kanban\StorageUsage;
 use App\Domain\Contract\Kanban\WorkdirRepository;
@@ -80,6 +81,7 @@ final readonly class ExecuteSweep
         private TextStyler $styler,
         private ?IssueTypeRepository $issueTypes = null,
         private ?CreateChildIssue $childIssues = null,
+        private ?ReclaimDependencies $reclaim = null,
     ) {
     }
 
@@ -90,6 +92,10 @@ final readonly class ExecuteSweep
         $requested = $this->runRequested($now);
 
         foreach ($this->workspaces->all() as $workspace) {
+            $reclaimed = $this->reclaim?->execute($workspace->id()) ?? 0;
+            if ($reclaimed > 0) {
+                error_log('reclaimed ' . $reclaimed . ' dependency directories');
+            }
             $this->sweepWorkspace($workspace->id(), $now, $requested);
             $this->advanceWaitingParents($workspace->id());
         }

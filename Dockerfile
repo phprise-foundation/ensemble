@@ -53,6 +53,16 @@ COPY --from=engine /root/.opencode/bin/opencode /usr/local/bin/opencode
 ENV APP_ENV=production
 ENV ENSEMBLE_WORKDIR_ROOT=/var/lib/ensemble/workdirs
 ENV ENSEMBLE_RUNNER_HEARTBEAT=/var/www/html/var/runner-heartbeat
+RUN mkdir -p /var/cache/ensemble/composer /var/cache/ensemble/npm /var/cache/ensemble/pip /var/cache/ensemble/go /var/cache/ensemble/cargo /var/cache/ensemble/gradle \
+    && printf '{"config":{"preferred-install":"dist"}}' > /var/cache/ensemble/composer/config.json \
+    && chown -R www-data:www-data /var/cache/ensemble
+ENV COMPOSER_HOME=/var/cache/ensemble/composer \
+    COMPOSER_CACHE_DIR=/var/cache/ensemble/composer/cache \
+    npm_config_cache=/var/cache/ensemble/npm \
+    PIP_CACHE_DIR=/var/cache/ensemble/pip \
+    GOMODCACHE=/var/cache/ensemble/go \
+    CARGO_HOME=/var/cache/ensemble/cargo \
+    GRADLE_USER_HOME=/var/cache/ensemble/gradle
 VOLUME ["/var/www/html/var", "/var/lib/ensemble/workdirs"]
 EXPOSE 80
 
