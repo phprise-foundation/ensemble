@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Kanban;
 
+use App\Domain\Contract\Kanban\IssueRepository;
 use App\Domain\Contract\Kanban\WorkdirRepository;
 use App\Domain\Contract\Runner\RunRepository;
 use App\Domain\Kanban\WorkdirKind;
@@ -29,6 +30,7 @@ final readonly class ReclaimDependencies
 
     public function __construct(
         private WorkdirRepository $workdirs,
+        private IssueRepository $issues,
         private RunRepository $runs,
         private WorkdirPaths $paths,
     ) {
@@ -36,12 +38,16 @@ final readonly class ReclaimDependencies
 
     public function execute(WorkspaceId $workspaceId): int
     {
-        if ($this->runs->activeForWorkspace($workspaceId) !== []) {
+        $protected = $this->protectedWorkdirs($workspaceId);
+        if ($protected === null) {
             return 0;
         }
         $removed = 0;
         foreach ($this->workdirs->forWorkspace($workspaceId) as $workdir) {
             if ($workdir->kind() !== WorkdirKind::Repository) {
+                continue;
+            }
+            if (isset($protected[$workdir->id()->value()])) {
                 continue;
             }
             if (! $this->paths->exists($workspaceId, $workdir->id())) {
@@ -58,5 +64,21 @@ final readonly class ReclaimDependencies
         }
 
         return $removed;
+    }
+
+    /** @return array<string, true>|null */
+    private function protectedWorkdirs(WorkspaceId $workspaceId): ?array
+    {
+        $protected = [];
+        foreach ($this->runs->activeForWorkspace($workspaceId) as $run) {
+            $issue = $this->issues->findById($workspaceId, $run->issueId());
+            $workdirId = $issue?->workdirId();
+            if ($workdirId === null) {
+                return null;
+            }
+            $protected[$workdirId->value()] = true;
+        }
+
+        return $protected;
     }
 }

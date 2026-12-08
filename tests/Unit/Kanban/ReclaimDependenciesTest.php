@@ -5,9 +5,14 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Kanban;
 
 use App\Application\Kanban\ReclaimDependencies;
+use App\Domain\Contract\Kanban\IssueRepository;
 use App\Domain\Contract\Kanban\WorkdirRepository;
 use App\Domain\Contract\Runner\RunRepository;
+use App\Domain\Kanban\Issue;
 use App\Domain\Kanban\IssueId;
+use App\Domain\Kanban\IssueKey;
+use App\Domain\Kanban\IssueTypeId;
+use App\Domain\Kanban\StatusId;
 use App\Domain\Kanban\Workdir;
 use App\Domain\Kanban\WorkdirId;
 use App\Domain\Kanban\WorkdirKind;
@@ -37,14 +42,7 @@ final class ReclaimDependenciesTest extends TestCase
     public function testRemovesDependencyDirectoriesAndKeepsSources(): void
     {
         $workspace = WorkspaceId::generate();
-        $workdir = new Workdir(
-            WorkdirId::generate(),
-            $workspace,
-            IssueId::generate(),
-            WorkdirKind::Repository,
-            new GitRepositoryId(str_repeat('a', 32)),
-            'feat/KAN-1-demo',
-        );
+        $workdir = $this->workdir($workspace, 'a');
         $paths = new VarWorkdirPaths($this->root);
         $base = $paths->ensure($workspace, $workdir->id());
         $this->write($base . '/vendor/pkg/file.php');
@@ -61,37 +59,60 @@ final class ReclaimDependenciesTest extends TestCase
         self::assertFileExists($base . '/src/main.php');
     }
 
-    public function testSkipsWhenARunIsActive(): void
+    public function testProtectsOnlyTheWorkdirWithAnActiveRun(): void
     {
         $workspace = WorkspaceId::generate();
-        $workdir = new Workdir(
+        $active = $this->workdir($workspace, 'b');
+        $idle = $this->workdir($workspace, 'c');
+        $paths = new VarWorkdirPaths($this->root);
+        $this->write($paths->ensure($workspace, $active->id()) . '/vendor/pkg/file.php');
+        $idleBase = $paths->ensure($workspace, $idle->id());
+        $this->write($idleBase . '/vendor/pkg/file.php');
+
+        $issueId = IssueId::generate();
+        $issue = new Issue(
+            $issueId,
+            new IssueKey('KAN-1'),
+            $workspace,
+            IssueTypeId::generate(),
+            StatusId::generate(),
+            'Active',
+            '',
+            'admin',
+            workdirId: $active->id(),
+        );
+        $run = new Run(RunId::generate(), $workspace, AgentId::generate(), $issueId);
+
+        $removed = $this->service([$active, $idle], $paths, [$run], $issue)->execute($workspace);
+
+        self::assertSame(1, $removed);
+        self::assertDirectoryExists($paths->path($workspace, $active->id()) . '/vendor');
+        self::assertDirectoryDoesNotExist($idleBase . '/vendor');
+    }
+
+    /** @param list<Workdir> $workdirs @param list<Run> $active */
+    private function service(array $workdirs, VarWorkdirPaths $paths, array $active = [], ?Issue $issue = null): ReclaimDependencies
+    {
+        $repository = $this->createStub(WorkdirRepository::class);
+        $repository->method('forWorkspace')->willReturn($workdirs);
+        $issues = $this->createStub(IssueRepository::class);
+        $issues->method('findById')->willReturn($issue);
+        $runs = $this->createStub(RunRepository::class);
+        $runs->method('activeForWorkspace')->willReturn($active);
+
+        return new ReclaimDependencies($repository, $issues, $runs, $paths);
+    }
+
+    private function workdir(WorkspaceId $workspace, string $seed): Workdir
+    {
+        return new Workdir(
             WorkdirId::generate(),
             $workspace,
             IssueId::generate(),
             WorkdirKind::Repository,
-            new GitRepositoryId(str_repeat('b', 32)),
-            'feat/KAN-2-demo',
+            new GitRepositoryId(str_repeat($seed, 32)),
+            'feat/KAN-1-demo',
         );
-        $paths = new VarWorkdirPaths($this->root);
-        $base = $paths->ensure($workspace, $workdir->id());
-        $this->write($base . '/vendor/pkg/file.php');
-        $run = new Run(RunId::generate(), $workspace, AgentId::generate(), IssueId::generate());
-
-        $removed = $this->service([$workdir], $paths, [$run])->execute($workspace);
-
-        self::assertSame(0, $removed);
-        self::assertDirectoryExists($base . '/vendor');
-    }
-
-    /** @param list<Workdir> $workdirs @param list<Run> $active */
-    private function service(array $workdirs, VarWorkdirPaths $paths, array $active = []): ReclaimDependencies
-    {
-        $repository = $this->createStub(WorkdirRepository::class);
-        $repository->method('forWorkspace')->willReturn($workdirs);
-        $runs = $this->createStub(RunRepository::class);
-        $runs->method('activeForWorkspace')->willReturn($active);
-
-        return new ReclaimDependencies($repository, $runs, $paths);
     }
 
     private function write(string $path): void
