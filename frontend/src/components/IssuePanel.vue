@@ -91,6 +91,8 @@ const commentRows = computed(() =>
 )
 
 const status = computed(() => (issue.value ? statusOf(issue.value.statusId) : null))
+const statusName = (id) => boardStore.status(id)?.name || id
+const statusColor = (id) => boardStore.status(id)?.color || 'var(--border)'
 const agent = computed(() => (issue.value ? boardStore.agent(issue.value.assigneeId) : null))
 const role = computed(() => (agent.value ? agent.value.roleIds.map((id) => boardStore.role(id)?.name).filter(Boolean).join(', ') : ''))
 const targets = computed(() => (issue.value ? boardStore.userTargets(issue.value.statusId, issue.value.issueTypeId) : []))
@@ -441,10 +443,6 @@ function onTabKeydown(event) {
   }
 }
 
-function transitionTarget(transition) {
-  return statusOf(transition.toStatusId ?? transition.to)
-}
-
 async function pollComments() {
   if (!issue.value || comment.value.trim() !== '' || activeTab.value !== 'comments') {
     return
@@ -762,10 +760,10 @@ async function submitComment() {
         v-for="transition in transitions"
         :key="transition.id"
         class="button ghost status-action"
+        :style="{ borderLeftColor: statusColor(transition.toStatusId ?? transition.to) }"
         @click="applyTransition(transition)"
       >
-        <StatusBadge :status="transitionTarget(transition)" />
-        <span v-if="transition.name" class="status-action-name">{{ transition.name }}</span>
+        {{ transition.name || statusName(transition.toStatusId ?? transition.to) }}
       </button>
     </div>
 
