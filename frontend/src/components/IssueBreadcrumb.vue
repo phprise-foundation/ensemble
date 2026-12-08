@@ -23,8 +23,6 @@ function open(ancestor) {
           :title="ancestor.summary"
           :aria-label="`${ancestorKey(ancestor)}: ${ancestor.summary}`"
           @click="open(ancestor)"
-          @keydown.enter.prevent="open(ancestor)"
-          @keydown.space.prevent="open(ancestor)"
         >
           <span class="issue-breadcrumb-id">{{ ancestorKey(ancestor) }}</span>
           <span class="issue-breadcrumb-summary">{{ ancestor.summary }}</span>

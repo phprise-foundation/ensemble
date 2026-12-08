@@ -70,12 +70,17 @@ describe('IssueBreadcrumb', () => {
     expect(openIssue).toHaveBeenCalledExactlyOnceWith('STORY-2')
   })
 
-  it('opens an ancestor with Enter and Space', async () => {
+  it('activates the native button click that Enter and Space dispatch, exactly once', async () => {
     const wrapper = mountBreadcrumb()
     const [first, , last] = wrapper.findAll('.issue-breadcrumb-link')
 
-    await first.trigger('keydown.enter')
-    await last.trigger('keydown.space')
+    expect(first.element.tagName).toBe('BUTTON')
+    expect(first.attributes('type')).toBe('button')
+
+    await first.trigger('keydown', { key: 'Enter' })
+    first.element.click()
+    await last.trigger('keydown', { key: ' ' })
+    last.element.click()
 
     expect(openIssue.mock.calls).toEqual([['EPIC-1'], ['TASK-3']])
   })
