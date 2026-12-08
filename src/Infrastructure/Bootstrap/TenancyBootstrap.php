@@ -207,6 +207,7 @@ use App\Interface\Http\Tenancy\UserController;
 use App\Interface\Http\Tenancy\UserPresenter;
 use App\Interface\Http\Tenancy\WorkspaceController;
 use App\Interface\Http\Tenancy\WorkspacePresenter;
+use Doctrine\ORM\EntityManagerInterface;
 use App\Interface\Http\Security\SecretController;
 use App\Interface\Http\Security\SecretPresenter;
 use App\Interface\Http\Team\ProfileController;
@@ -222,15 +223,23 @@ use App\Interface\Http\Vcs\RepositoryPresenter;
 
 final readonly class TenancyBootstrap
 {
+    private EntityManagerInterface $entityManager;
+
     public function __construct(
-        private DoctrineEntityManagerFactory $entityManagers,
+        DoctrineEntityManagerFactory $entityManagers,
         private JsonResponder $responder,
     ) {
+        $this->entityManager = $entityManagers->create();
+    }
+
+    public function clearEntityManager(): void
+    {
+        $this->entityManager->clear();
     }
 
     public function router(): TenancyRouter
     {
-        $entityManager = $this->entityManagers->create();
+        $entityManager = $this->entityManager;
         $modelsPath = getenv('ENSEMBLE_MODELS_FILE');
         $modelsPath = $modelsPath === false || $modelsPath === '' ? dirname(__DIR__, 3) . '/config/models.yaml' : $modelsPath;
         $catalog = (new YamlModelCatalog($modelsPath))->load();
@@ -592,7 +601,7 @@ final readonly class TenancyBootstrap
             new RepositoryController(
                 $currentUser,
                 new ListRepositories($gitRepositories, $guard),
-                new CreateRepository($gitRepositories, $workspaceSecrets, $guard),
+                new CreateRepository($gitRepositories, $workspaceSecrets, $workspaces, $guard),
                 new ReadRepository($gitRepositories, $guard),
                 new UpdateRepository($gitRepositories, $workspaceSecrets, $guard),
                 new DeleteRepository($gitRepositories, $guard),

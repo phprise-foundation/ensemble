@@ -54,9 +54,9 @@ final readonly class ExecuteSweep
 {
     private const LEASE_SECONDS = 1800;
 
-    private const MAX_ATTEMPTS = 3;
+    private const MAX_ATTEMPTS = 5;
 
-    private const TARGET_RUN_COST_MICROS = 30_000;
+    private const TARGET_RUN_COST_MICROS = 50_000;
 
     public function __construct(
         private WorkspaceRepository $workspaces,
@@ -266,7 +266,7 @@ final readonly class ExecuteSweep
 
             return;
         }
-        if ($this->storage->usedBytes($run->workspaceId()) >= PlanLimits::STORAGE_BYTES_PER_WORKSPACE) {
+        if ($this->storage->usedBytes($run->workspaceId()) >= $this->storageLimit($run->workspaceId())) {
             $this->finishRequested($run, 'workspace storage quota exceeded', $now);
 
             return;
@@ -349,7 +349,7 @@ final readonly class ExecuteSweep
 
             return;
         }
-        if ($this->storage->usedBytes($workspaceId) >= PlanLimits::STORAGE_BYTES_PER_WORKSPACE) {
+        if ($this->storage->usedBytes($workspaceId) >= $this->storageLimit($workspaceId)) {
             $this->skip($workspaceId, $agent, $issue, 'workspace storage quota exceeded', $latest, $now);
 
             return;
@@ -740,6 +740,11 @@ final readonly class ExecuteSweep
         return $agentValue > 0 ? min($agentValue, $modelValue) : $modelValue;
     }
 
+    private function storageLimit(WorkspaceId $workspaceId): int
+    {
+        return $this->workspaces->find($workspaceId)?->storageLimitBytes() ?? PlanLimits::STORAGE_BYTES_PER_WORKSPACE;
+    }
+
     private function availableRetail(Agent $agent, DateTimeImmutable $now, ?Run $excluding = null): ?int
     {
         $workspace = $this->workspaces->find($agent->workspaceId());
@@ -1069,7 +1074,7 @@ final readonly class ExecuteSweep
     private function reclaimExpired(DateTimeImmutable $now): void
     {
         foreach ($this->runs->withExpiredLeases() as $run) {
-            $run->reclaim($now, self::LEASE_SECONDS, self::MAX_ATTEMPTS);
+            $run->reclaim($now);
             $this->runs->update($run);
         }
     }

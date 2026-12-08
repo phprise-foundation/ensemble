@@ -22,6 +22,7 @@ final class WorkspaceRecordMapper
             $record->bonusMicros(),
             $record->bonusConsumedMicros(),
             $record->bonusExpiresAt(),
+            \App\Domain\Tenancy\WorkspacePlan::from($record->plan()),
         );
     }
 
@@ -36,6 +37,7 @@ final class WorkspaceRecordMapper
             $workspace->bonusMicros(),
             $workspace->bonusConsumedMicros(),
             $workspace->bonusExpiresAt(),
+            $workspace->plan()->value,
         );
     }
 
@@ -49,5 +51,6 @@ final class WorkspaceRecordMapper
             $workspace->bonusConsumedMicros(),
             $workspace->bonusExpiresAt(),
         );
+        $record->changePlan($workspace->plan()->value);
     }
 }

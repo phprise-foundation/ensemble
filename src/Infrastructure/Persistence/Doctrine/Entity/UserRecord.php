@@ -36,6 +36,9 @@ final class UserRecord
     #[ORM\Column(name: 'created_at', type: 'datetime_immutable')]
     private DateTimeImmutable $createdAt;
 
+    #[ORM\Column(name: 'paid_at', type: 'datetime_immutable', nullable: true)]
+    private ?DateTimeImmutable $paidAt;
+
     public function __construct(
         string $id,
         string $login,
@@ -45,6 +48,7 @@ final class UserRecord
         string $avatarColor,
         bool $isAdmin,
         DateTimeImmutable $createdAt,
+        ?DateTimeImmutable $paidAt = null,
     ) {
         $this->id = $id;
         $this->login = $login;
@@ -54,6 +58,7 @@ final class UserRecord
         $this->avatarColor = $avatarColor;
         $this->isAdmin = $isAdmin;
         $this->createdAt = $createdAt;
+        $this->paidAt = $paidAt;
     }
 
     public function id(): string
@@ -96,12 +101,23 @@ final class UserRecord
         return $this->createdAt;
     }
 
-    public function sync(string $passwordHash, string $displayName, ?string $avatar, string $avatarColor, bool $isAdmin): void
+    public function paidAt(): ?DateTimeImmutable
+    {
+        return $this->paidAt;
+    }
+
+    public function changePaidAt(?DateTimeImmutable $paidAt): void
+    {
+        $this->paidAt = $paidAt;
+    }
+
+    public function sync(string $passwordHash, string $displayName, ?string $avatar, string $avatarColor, bool $isAdmin, ?DateTimeImmutable $paidAt = null): void
     {
         $this->passwordHash = $passwordHash;
         $this->displayName = $displayName;
         $this->avatar = $avatar;
         $this->avatarColor = $avatarColor;
         $this->isAdmin = $isAdmin;
+        $this->paidAt = $paidAt;
     }
 }

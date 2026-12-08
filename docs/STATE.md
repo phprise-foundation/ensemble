@@ -1,5 +1,25 @@
 # STATE
 
+## Trial/pago, limites por plano e correções da esteira (2026-12-08)
+
+**Branch `feat/trial-plan-and-scheduler-fixes` (ainda não mesclada).**
+
+- `WorkspacePlan` (`trial`/`paid`) no workspace e `paid_at` no usuário. Trial:
+  **1 workspace por usuário**, **1 repositório**, **512 MiB** persistidos; pago:
+  até 5 workspaces, 10 repositórios e **2 GiB**. O bônus de $5/30 dias é só no
+  trial; qualquer recarga marca o usuário como pago e novos workspaces nascem
+  pagos, sem bônus.
+- TPM dos agentes passou a contar **tokens novos** (input + output + reasoning +
+  cache write), sem `cache_read` — o limite de 200k era atingido por ~2,5M de
+  cache e travava os agentes Lite. O teto de custo por run subiu para **$0,05**
+  reais e as tentativas para **5**.
+- Run que perde o lease agora vira **failed** (“the run lost its lease”) em vez
+  de ficar `claimed` sem execução; o próximo sweep cria a nova tentativa.
+- A herança de workdir usa o **root do workflow** (não o menor nível do
+  workspace): Story cria o próprio branch, Feat/Fix herdam o da Story. Corrige
+  os Feats que estavam criando branches próprias em workflows 0-based.
+- Bar: **264 PHPUnit / 1904 assertions**, Psalm 1, **405 frontend**.
+
 ## Archive do workdir ao concluir (2026-12-08)
 
 **Branch `feat/archive-completed-workdirs` (ainda não mesclada).**
