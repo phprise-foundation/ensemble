@@ -607,6 +607,7 @@ final readonly class TenancyBootstrap
                     $workdirs,
                     $issueRepository,
                     $runs,
+                    $statuses,
                     new GitWorkdirVcs(
                         new GitClient(),
                         $gitRepositories,

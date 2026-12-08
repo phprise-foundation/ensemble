@@ -1140,7 +1140,7 @@ final class RunnerSweepTest extends TestCase
         $workdir->markActive(new DateTimeImmutable('-10 days'));
         $this->workdirs->update($workdir);
 
-        $report = (new ArchiveWorkdirs($this->workdirs, $this->issues, $this->runs, $this->vcs, $this->paths))
+        $report = (new ArchiveWorkdirs($this->workdirs, $this->issues, $this->runs, $this->statuses, $this->vcs, $this->paths))
             ->execute($this->workspaceId, new DateTimeImmutable(), 7);
 
         self::assertSame(1, $report->archived);
@@ -1163,7 +1163,7 @@ final class RunnerSweepTest extends TestCase
         $this->vcs->publishedToRemote = false;
         $this->vcs->preserveFailure = 'push failed';
 
-        $report = (new ArchiveWorkdirs($this->workdirs, $this->issues, $this->runs, $this->vcs, $this->paths))
+        $report = (new ArchiveWorkdirs($this->workdirs, $this->issues, $this->runs, $this->statuses, $this->vcs, $this->paths))
             ->execute($this->workspaceId, new DateTimeImmutable(), 7);
 
         self::assertSame(0, $report->archived);
@@ -1183,7 +1183,7 @@ final class RunnerSweepTest extends TestCase
         $this->issue->archive(new DateTimeImmutable());
         $this->issues->update($this->issue);
 
-        $report = (new ArchiveWorkdirs($this->workdirs, $this->issues, $this->runs, $this->vcs, $this->paths))
+        $report = (new ArchiveWorkdirs($this->workdirs, $this->issues, $this->runs, $this->statuses, $this->vcs, $this->paths))
             ->execute($this->workspaceId, new DateTimeImmutable(), 7);
 
         self::assertSame(1, $report->archived);
