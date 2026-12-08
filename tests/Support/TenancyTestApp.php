@@ -29,6 +29,10 @@ final class TenancyTestApp
 {
     private TenancyRouter $router;
 
+    private \App\Infrastructure\Bootstrap\TenancyBootstrap $bootstrap;
+
+    private \Doctrine\ORM\EntityManagerInterface $entityManager;
+
     public function __construct(
         string $adminLogin = 'admin',
         string $adminPassword = 'admin1234',
@@ -37,6 +41,7 @@ final class TenancyTestApp
     ) {
         $factory = DoctrineEntityManagerFactory::fromEnvironment(true);
         $entityManager = $factory->recreateSchema();
+        $this->entityManager = $entityManager;
         $users = new DoctrineUserRepository($entityManager, new UserRecordMapper());
         $workspaces = new DoctrineWorkspaceRepository($entityManager, new WorkspaceRecordMapper());
         $memberships = new DoctrineMembershipRepository($entityManager, new MembershipRecordMapper());
@@ -47,12 +52,23 @@ final class TenancyTestApp
             $workspaceName,
             new WorkspacePrefix($workspacePrefix),
         );
-        $this->router = (new TenancyBootstrap($factory, new JsonResponder()))->router();
+        $this->bootstrap = new TenancyBootstrap($factory, new JsonResponder());
+        $this->router = $this->bootstrap->router();
     }
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         return $this->router->handle($request);
+    }
+
+    public function markPaid(string $login): void
+    {
+        $this->entityManager->getConnection()->executeStatement(
+            'UPDATE users SET paid_at = now() WHERE login = :login',
+            ['login' => $login],
+        );
+        $this->entityManager->clear();
+        $this->bootstrap->clearEntityManager();
     }
 
     public function login(string $login, string $password): string

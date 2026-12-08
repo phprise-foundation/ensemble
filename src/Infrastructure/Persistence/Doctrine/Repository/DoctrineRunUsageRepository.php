@@ -90,7 +90,7 @@ final readonly class DoctrineRunUsageRepository implements RunUsageRepository
     {
         $row = $this->entityManager->getConnection()->fetchAssociative(
             'SELECT COALESCE(SUM(requests), 0) AS requests,
-                    COALESCE(SUM(input_tokens + output_tokens + reasoning_tokens + cache_read_tokens + cache_write_tokens), 0) AS tokens
+                    COALESCE(SUM(input_tokens + output_tokens + reasoning_tokens + cache_write_tokens), 0) AS tokens
              FROM run_usage
              WHERE agent_id = :agent AND created_at >= :since',
             ['agent' => $agentId->value(), 'since' => $since->format('Y-m-d H:i:s')],

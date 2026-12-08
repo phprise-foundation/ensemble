@@ -8,6 +8,8 @@ final class PlanLimits
 {
     public const MEMBERS_PER_WORKSPACE = 5;
     public const WORKSPACES_PER_USER = 5;
+
+    public const TRIAL_WORKSPACES_PER_USER = 1;
     public const BOARDS_PER_WORKSPACE = 3;
     public const WORKFLOWS_PER_WORKSPACE = 5;
     public const ISSUE_TYPES_PER_WORKFLOW = 5;
@@ -18,8 +20,12 @@ final class PlanLimits
     public const ROLES_PER_TEAM = 10;
     public const PROFILES_PER_TEAM = 10;
     public const SOURCES_PER_WORKSPACE = 10;
+
+    public const TRIAL_SOURCES_PER_WORKSPACE = 1;
     public const SECRETS_PER_WORKSPACE = 100;
     public const STORAGE_BYTES_PER_WORKSPACE = 536870912;
+
+    public const PAID_STORAGE_BYTES_PER_WORKSPACE = 2147483648;
 
     public const STORAGE_BYTES_DURING_RUN = 4294967296;
 }

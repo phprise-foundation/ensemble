@@ -77,28 +77,23 @@ final class RunTest extends TestCase
         self::assertSame('git push rejected', $run->reason());
     }
 
-    public function testReclaimIncrementsUntilTheCeiling(): void
+    public function testReclaimedRunFailsWhenTheLeaseExpires(): void
     {
         $run = new Run(
             RunId::generate(),
             $this->workspaceId,
             AgentId::generate(),
             IssueId::generate(),
-            leaseExpiresAt: new DateTimeImmutable('-1 hour'),
         );
 
         $now = new DateTimeImmutable();
         $run->start('p', $now, 1);
-        self::assertSame(1, $run->attempt());
+        $run->reclaim($run->leaseExpiresAt()->modify('+10 seconds'));
 
-        $run->reclaim($now->modify('+10 seconds'), 1800, 3);
-        self::assertTrue($run->state()->isActive());
-        self::assertSame(2, $run->attempt());
-
-        $run->reclaim($run->leaseExpiresAt()->modify('+10 seconds'), 1800, 3);
-        $run->reclaim($run->leaseExpiresAt()->modify('+10 seconds'), 1800, 3);
         self::assertSame('failed', $run->state()->value);
-        self::assertSame('the run lost its lease too many times', $run->reason());
+        self::assertSame('the run lost its lease', $run->reason());
+        self::assertNull($run->leaseExpiresAt());
+        self::assertSame(1, $run->attempt());
     }
 
     public function testRunningRunRequiresStartAndLease(): void

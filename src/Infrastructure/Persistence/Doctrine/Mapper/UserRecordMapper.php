@@ -23,6 +23,7 @@ final class UserRecordMapper
             $record->avatarColor(),
             $record->isAdmin(),
             $record->createdAt(),
+            $record->paidAt(),
         );
     }
 
@@ -37,6 +38,7 @@ final class UserRecordMapper
             $user->avatarColor(),
             $user->isAdmin(),
             $user->createdAt(),
+            $user->paidAt(),
         );
     }
 
@@ -48,6 +50,7 @@ final class UserRecordMapper
             $user->avatar(),
             $user->avatarColor(),
             $user->isAdmin(),
+            $user->paidAt(),
         );
     }
 }
