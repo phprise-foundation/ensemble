@@ -370,6 +370,9 @@ final class IssueApiTest extends TestCase
         $this->assertReparentRejected($epic, $story);
         $this->assertReparentRejected($theme, $epic);
         $this->assertReparentRejected($story, $this->createForeignIssue());
+        $this->updateIssueTypeLevel($l3TypeId, 1);
+        $this->assertReparentRejected($story, $detail);
+        $this->updateIssueTypeLevel($l3TypeId, 3);
 
         $this->archiveIssue($detail);
         $this->assertReparentRejected($detail, $epic);
@@ -439,6 +442,13 @@ final class IssueApiTest extends TestCase
             $data['issues'],
         ));
         usort($issues, static fn(array $left, array $right): int => strcmp($left['key'], $right['key']));
+        $children = [];
+        foreach ($issues as $issue) {
+            $children[$issue['parentKey'] ?? 'Root'][] = $issue['key'];
+        }
+        foreach ($issues as $index => $issue) {
+            $issues[$index]['children'] = $children[$issue['key']] ?? [];
+        }
 
         return $issues;
     }
@@ -591,6 +601,16 @@ final class IssueApiTest extends TestCase
         )), 201);
 
         return $data['issueType']['id'];
+    }
+
+    private function updateIssueTypeLevel(string $issueTypeId, int $level): void
+    {
+        $this->app->json($this->app->handle($this->app->request(
+            'PATCH',
+            '/api/workspaces/' . $this->workspaceId . '/issue-types/' . $issueTypeId,
+            ['level' => $level],
+            $this->adminToken,
+        )));
     }
 
     private function createStatus(string $issueTypeId, string $name, string $type): string
