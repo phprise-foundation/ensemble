@@ -120,7 +120,7 @@ $createIssue = new CreateIssue(
 );
 $createChildIssue = new CreateChildIssue($issueTypes, $workspaces, $fields, $createIssue);
 $storage = new WorkspaceStorage($workdirs, $workdirPaths);
-$reclaim = new ReclaimDependencies($workdirs, $runs, $workdirPaths);
+$reclaim = new ReclaimDependencies($workdirs, $issues, $runs, $workdirPaths);
 
 (new ExecuteSweep(
     $workspaces,
