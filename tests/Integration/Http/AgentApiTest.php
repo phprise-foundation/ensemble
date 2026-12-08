@@ -43,7 +43,7 @@ final class AgentApiTest extends TestCase
             'active' => false,
             'language' => 'en',
             'gender' => 'female',
-            'dailyBudgetUsd' => 5.5,
+            'dailyBudgetUsd' => 1.0,
             'requestsPerMinute' => 30,
             'tokensPerMinute' => 50_000,
         ]);
@@ -60,7 +60,7 @@ final class AgentApiTest extends TestCase
         self::assertSame('en', $agent['language']);
         self::assertSame('female', $agent['gender']);
         self::assertSame('', $agent['portrait']);
-        self::assertSame(5.5, $agent['dailyBudgetUsd']);
+        self::assertEquals(1.0, $agent['dailyBudgetUsd']);
         self::assertSame(30, $agent['requestsPerMinute']);
         self::assertSame(50_000, $agent['tokensPerMinute']);
 
@@ -83,7 +83,7 @@ final class AgentApiTest extends TestCase
         $updated = $this->app->json($this->app->handle($this->app->request(
             'PATCH',
             $this->agentPath($agent['id']),
-            ['name' => 'Builder', 'whoAmI' => 'A patient builder.', 'age' => null, 'maritalStatus' => 'Married', 'active' => true, 'interval' => 60, 'language' => 'pt-BR', 'dailyBudgetUsd' => 2, 'requestsPerMinute' => 10, 'tokensPerMinute' => 20_000],
+            ['name' => 'Builder', 'whoAmI' => 'A patient builder.', 'age' => null, 'maritalStatus' => 'Married', 'active' => true, 'interval' => 60, 'language' => 'pt-BR', 'dailyBudgetUsd' => 1.2, 'requestsPerMinute' => 10, 'tokensPerMinute' => 20_000],
             $this->adminToken,
         )))['agent'];
         self::assertSame('Builder', $updated['name']);
@@ -92,7 +92,7 @@ final class AgentApiTest extends TestCase
         self::assertTrue($updated['active']);
         self::assertSame(60, $updated['interval']);
         self::assertSame('pt-BR', $updated['language']);
-        self::assertEquals(2.0, $updated['dailyBudgetUsd']);
+        self::assertEquals(1.2, $updated['dailyBudgetUsd']);
         self::assertSame(10, $updated['requestsPerMinute']);
         self::assertSame(20_000, $updated['tokensPerMinute']);
     }
@@ -173,6 +173,15 @@ final class AgentApiTest extends TestCase
         ));
         self::assertSame(422, $badRate->getStatusCode());
         self::assertSame('requestsPerMinute', $this->app->json($badRate, 422)['field']);
+
+        $overLimit = $this->app->handle($this->app->request(
+            'POST',
+            $this->teamAgentPath($team),
+            ['name' => 'Kaio', 'modelId' => 'ens26.1-flash', 'dailyBudgetUsd' => 5],
+            $this->adminToken,
+        ));
+        self::assertSame(422, $overLimit->getStatusCode());
+        self::assertSame('limits', $this->app->json($overLimit, 422)['field']);
 
         $badInterval = $this->app->handle($this->app->request(
             'POST',

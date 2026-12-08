@@ -500,9 +500,9 @@ final readonly class TenancyBootstrap
             new AgentController(
                 $currentUser,
                 new ListAgents($agents, $guard),
-                new CreateAgent($teams, $agents, $roles, $profiles, $guard),
+                new CreateAgent($teams, $agents, $roles, $profiles, $guard, $catalog),
                 new ReadAgent($agents, $guard),
-                new UpdateAgent($agents, $teams, $roles, $profiles, $guard),
+                new UpdateAgent($agents, $teams, $roles, $profiles, $guard, $catalog),
                 new DeleteAgent($agents, $guard),
                 $catalog,
                 $agentPresenter,

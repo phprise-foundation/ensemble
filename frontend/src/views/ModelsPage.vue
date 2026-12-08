@@ -10,6 +10,7 @@ const error = ref('')
 const loading = ref(true)
 
 const usd = (value) => `$${Number(value || 0).toFixed(2)}`
+const number = (value) => Number(value || 0).toLocaleString('en-US')
 
 onMounted(async () => {
   try {
@@ -45,6 +46,9 @@ onMounted(async () => {
             <dt>Cached input / 1M</dt><dd>{{ usd(model.pricePerMillion.cachedInputTokens) }}</dd>
             <dt>Input / 1M</dt><dd>{{ usd(model.pricePerMillion.inputTokens) }}</dd>
             <dt>Output / 1M</dt><dd>{{ usd(model.pricePerMillion.outputTokens) }}</dd>
+            <dt>Requests / min</dt><dd>{{ model.limits?.requestsPerMinute ?? '—' }}</dd>
+            <dt>Tokens / min</dt><dd>{{ model.limits ? number(model.limits.tokensPerMinute) : '—' }}</dd>
+            <dt>Daily budget</dt><dd>{{ model.limits ? usd(model.limits.dailyBudgetMicros / 1_000_000) : '—' }}</dd>
           </dl>
           <p class="muted small"><AppIcon name="roles" size="14" /> Prices are charged by Ensemble; provider details are internal.</p>
         </article>

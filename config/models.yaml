@@ -7,6 +7,10 @@ models:
       cached_input_tokens: 0.009
       input_tokens: 0.27
       output_tokens: 1.05
+    limits:
+      requests_per_minute: 60
+      tokens_per_minute: 200000
+      daily_budget_micros: 1000000
     internal:
       model: deepseek/deepseek-flash#none
       fallback_model: siliconflow/zai-org/GLM-5.3-Flash#low
@@ -20,6 +24,10 @@ models:
       cached_input_tokens: 0.010
       input_tokens: 0.31
       output_tokens: 1.20
+    limits:
+      requests_per_minute: 60
+      tokens_per_minute: 250000
+      daily_budget_micros: 1500000
     internal:
       model: deepseek/deepseek-flash#low
       fallback_model: siliconflow/zai-org/GLM-5.3-Flash#low
@@ -33,6 +41,10 @@ models:
       cached_input_tokens: 0.012
       input_tokens: 0.36
       output_tokens: 1.43
+    limits:
+      requests_per_minute: 90
+      tokens_per_minute: 300000
+      daily_budget_micros: 2000000
     internal:
       model: deepseek/deepseek-flash
       fallback_model: siliconflow/zai-org/GLM-5.3-Flash
@@ -46,6 +58,10 @@ models:
       cached_input_tokens: 0.015
       input_tokens: 0.45
       output_tokens: 1.77
+    limits:
+      requests_per_minute: 120
+      tokens_per_minute: 400000
+      daily_budget_micros: 3000000
     internal:
       model: deepseek/deepseek-flash#high
       fallback_model: siliconflow/zai-org/GLM-5.3-Flash#high
@@ -59,6 +75,10 @@ models:
       cached_input_tokens: 0.020
       input_tokens: 0.57
       output_tokens: 2.26
+    limits:
+      requests_per_minute: 150
+      tokens_per_minute: 500000
+      daily_budget_micros: 4000000
     internal:
       model: deepseek/deepseek-flash#max
       fallback_model: siliconflow/zai-org/GLM-5.3-Flash#max
