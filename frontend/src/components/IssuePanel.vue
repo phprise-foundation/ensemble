@@ -8,6 +8,7 @@ import FieldLimit from './FieldLimit.vue'
 import FieldValueInput from './FieldValueInput.vue'
 import MarkdownText from './MarkdownText.vue'
 import MarkdownTextarea from './MarkdownTextarea.vue'
+import IssueChildren from './IssueChildren.vue'
 import IssueHistory from './IssueHistory.vue'
 import StatusBadge from './StatusBadge.vue'
 import { focusElement, useFocusFallback } from '../composables/useFocusFallback.js'
@@ -887,6 +888,8 @@ async function submitComment() {
         </button>
       </div>
     </section>
+
+    <IssueChildren :children="issue.children ?? []" />
 
     <section class="panel-section panel-runs">
       <div class="section-heading">
