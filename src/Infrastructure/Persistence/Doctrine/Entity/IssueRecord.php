@@ -155,6 +155,7 @@ final class IssueRecord
         bool $blocked,
         array $fieldValues,
         ?string $workdirId,
+        ?string $parentKey,
         DateTimeImmutable $updatedAt,
         DateTimeImmutable $enteredAt,
         int $position,
@@ -170,6 +171,7 @@ final class IssueRecord
         $this->readyToMerge = $readyToMerge;
         $this->fieldValues = $fieldValues;
         $this->workdirId = $workdirId;
+        $this->parentKey = $parentKey;
         $this->updatedAt = $updatedAt;
         $this->enteredAt = $enteredAt;
         $this->position = $position;

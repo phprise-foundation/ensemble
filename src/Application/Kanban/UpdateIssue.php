@@ -8,8 +8,10 @@ use App\Application\Tenancy\WorkspaceGuard;
 use App\Domain\Contract\Kanban\FieldDefinitionRepository;
 use App\Domain\Contract\Kanban\IssueEventRepository;
 use App\Domain\Contract\Kanban\IssueRepository;
+use App\Domain\Contract\Kanban\IssueTypeRepository;
 use App\Domain\Contract\Team\AgentRepository;
 use App\Domain\Exception\NotFoundException;
+use App\Domain\Exception\ValidationException;
 use App\Domain\Kanban\Issue;
 use App\Domain\Kanban\IssueEvent;
 use App\Domain\Kanban\IssueEventId;
@@ -26,6 +28,7 @@ final readonly class UpdateIssue
 {
     public function __construct(
         private IssueRepository $issues,
+        private IssueTypeRepository $issueTypes,
         private FieldDefinitionRepository $fields,
         private ValidateFieldValues $validateFields,
         private IssueEventRepository $events,
@@ -49,13 +52,20 @@ final readonly class UpdateIssue
         array $fieldValues,
         bool $readyToMergeProvided = false,
         ?bool $readyToMerge = null,
+        bool $parentProvided = false,
+        ?IssueKey $parentKey = null,
     ): Issue {
         $this->guard->assertMember($actor, $workspaceId);
         $issue = $this->issues->find($workspaceId, $key) ?? throw NotFoundException::issue();
+        if ($parentProvided) {
+            $this->assertReparentable($workspaceId, $issue, $parentKey);
+        }
+        $previousParent = $issue->parentKey();
         $previousAssignee = $issue->assigneeId();
         $summaryChanged = $summary !== null && $summary !== $issue->summary();
         $descriptionChanged = $description !== null && $description !== $issue->description();
         $assigneeChanged = $assigneeProvided && $assigneeId !== $previousAssignee;
+        $parentChanged = $parentProvided && !$this->sameParent($previousParent, $parentKey);
 
         if ($summaryChanged) {
             $issue->rename($summary);
@@ -78,8 +88,15 @@ final readonly class UpdateIssue
                 $fieldValues,
             ));
         }
-        $issue->touch(new DateTimeImmutable());
-        $this->issues->update($issue);
+        if ($parentChanged) {
+            $issue->changeParent($parentKey);
+        }
+        $changed = $summaryChanged || $descriptionChanged || $assigneeChanged
+            || $blockedProvided || $readyToMergeProvided || $fieldsProvided || $parentChanged;
+        if ($changed) {
+            $issue->touch(new DateTimeImmutable());
+            $this->issues->update($issue);
+        }
 
         $actorLogin = $actor->login()->value();
         if ($summaryChanged) {
@@ -101,8 +118,109 @@ final readonly class UpdateIssue
                 ),
             );
         }
+        if ($parentChanged) {
+            $this->record(
+                $workspaceId,
+                $issue->id(),
+                IssueEventType::Parent,
+                $actorLogin,
+                $this->parentLabel($previousParent) . ' -> ' . $this->parentLabel($parentKey),
+            );
+        }
 
         return $issue;
+    }
+
+    private function assertReparentable(WorkspaceId $workspaceId, Issue $issue, ?IssueKey $parentKey): void
+    {
+        if ($issue->archived()) {
+            throw new ValidationException('parentKey', 'An archived issue cannot change its parent.');
+        }
+        if ($parentKey === null) {
+            return;
+        }
+        $parent = $this->parentIssue($workspaceId, $parentKey);
+        $this->assertParentLevel($workspaceId, $issue, $parent);
+        if ($parent->key()->value() === $issue->key()->value()) {
+            throw new ValidationException('parentKey', 'An issue cannot be its own parent.');
+        }
+        if ($this->isDescendant($workspaceId, $issue->key(), $parent->key())) {
+            throw new ValidationException('parentKey', 'The parent cannot be a descendant of the issue.');
+        }
+    }
+
+    private function parentIssue(WorkspaceId $workspaceId, IssueKey $parentKey): Issue
+    {
+        $parent = $this->issues->find($workspaceId, $parentKey)
+            ?? throw new ValidationException('parentKey', 'The parent issue does not exist in this workspace.');
+        if ($parent->archived()) {
+            throw new ValidationException('parentKey', 'An archived issue cannot be used as a parent.');
+        }
+
+        return $parent;
+    }
+
+    private function assertParentLevel(WorkspaceId $workspaceId, Issue $issue, Issue $parent): void
+    {
+        $ownLevel = $this->typeLevel($workspaceId, $issue->issueTypeId());
+        if ($ownLevel === 0) {
+            throw new ValidationException('parentKey', 'A top-level issue cannot have a parent.');
+        }
+        $parentLevel = $this->typeLevel($workspaceId, $parent->issueTypeId());
+        if ($parentLevel !== $ownLevel - 1) {
+            throw new ValidationException('parentKey', 'The parent issue type must be exactly one level above the issue.');
+        }
+    }
+
+    private function typeLevel(WorkspaceId $workspaceId, IssueTypeId $issueTypeId): int
+    {
+        $type = $this->issueTypes->find($workspaceId, $issueTypeId) ?? throw NotFoundException::issueType();
+
+        return $type->level()->value();
+    }
+
+    private function sameParent(?IssueKey $current, ?IssueKey $next): bool
+    {
+        return $current?->value() === $next?->value();
+    }
+
+    private function parentLabel(?IssueKey $parentKey): string
+    {
+        return $parentKey?->value() ?? 'Root';
+    }
+
+    private function isDescendant(WorkspaceId $workspaceId, IssueKey $issueKey, IssueKey $candidate): bool
+    {
+        $children = $this->childrenByParent($workspaceId);
+        $visited = [];
+        $pending = [$issueKey->value()];
+        while ($pending !== []) {
+            $current = array_shift($pending);
+            if (isset($visited[$current])) {
+                continue;
+            }
+            $visited[$current] = true;
+            foreach ($children[$current] ?? [] as $child) {
+                if ($child === $candidate->value()) {
+                    return true;
+                }
+                $pending[] = $child;
+            }
+        }
+
+        return false;
+    }
+
+    /** @return array<string, list<string>> */
+    private function childrenByParent(WorkspaceId $workspaceId): array
+    {
+        $children = [];
+        foreach ($this->issues->forWorkspace($workspaceId) as $issue) {
+            $parentKey = $issue->parentKey()?->value() ?? '';
+            $children[$parentKey][] = $issue->key()->value();
+        }
+
+        return $children;
     }
 
     private function record(

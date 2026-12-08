@@ -11,6 +11,7 @@ enum IssueEventType: string
     case Assignee = 'assignee';
     case Summary = 'summary';
     case Description = 'description';
+    case Parent = 'parent';
     case Comment = 'comment';
 
     public static function fromString(string $value): self
