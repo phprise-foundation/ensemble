@@ -28,7 +28,18 @@ final class PlanLimitsApiTest extends TestCase
     public function testLimitsWorkspacesPerUser(): void
     {
         $this->createUser('owner1', 'owner12345', 'Owner');
-        for ($index = 1; $index <= 5; $index++) {
+        $this->createWorkspace('Owned 1', 'OW1', 'owner1');
+
+        $trialBlocked = $this->app->handle($this->app->request(
+            'POST',
+            '/api/workspaces',
+            ['name' => 'Owned 2', 'prefix' => 'OW2', 'owner' => 'owner1'],
+            $this->adminToken,
+        ));
+        $this->assertLimit($trialBlocked, 'workspaces per user');
+
+        $this->app->markPaid('owner1');
+        for ($index = 2; $index <= 5; $index++) {
             $this->createWorkspace('Owned ' . $index, 'OW' . $index, 'owner1');
         }
 

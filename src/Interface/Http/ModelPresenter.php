@@ -12,6 +12,7 @@ final class ModelPresenter
     public function present(ModelDefinition $model): array
     {
         $price = $model->price();
+        $limits = $model->limits();
 
         return [
             'id' => $model->id()->value(),
@@ -20,6 +21,11 @@ final class ModelPresenter
                 'cachedInputTokens' => round($price->toUsd($price->cachedInputMicros()), 6),
                 'inputTokens' => round($price->toUsd($price->inputMicros()), 6),
                 'outputTokens' => round($price->toUsd($price->outputMicros()), 6),
+            ],
+            'limits' => [
+                'requestsPerMinute' => $limits->requestsPerMinute(),
+                'tokensPerMinute' => $limits->tokensPerMinute(),
+                'dailyBudgetMicros' => $limits->dailyBudgetMicros(),
             ],
         ];
     }

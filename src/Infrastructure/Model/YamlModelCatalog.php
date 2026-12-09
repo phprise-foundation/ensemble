@@ -9,6 +9,7 @@ use App\Domain\Model\InternalModel;
 use App\Domain\Model\ModelCatalog;
 use App\Domain\Model\ModelDefinition;
 use App\Domain\Model\ModelId;
+use App\Domain\Model\ModelLimits;
 use App\Domain\Model\ModelPrice;
 use Symfony\Component\Yaml\Yaml;
 
@@ -52,6 +53,7 @@ final readonly class YamlModelCatalog
             $this->text($entry, 'name', $id),
             $this->price($id, $entry['price_per_million'] ?? null),
             $this->internal($id, $entry['internal'] ?? null),
+            $this->limits($id, $entry['limits'] ?? null),
         );
     }
 
@@ -81,6 +83,32 @@ final readonly class YamlModelCatalog
             $this->optional($entry, 'fallback_subagent'),
             $this->factor($entry, $id),
         );
+    }
+
+    private function limits(string $id, mixed $entry): ModelLimits
+    {
+        if (! is_array($entry)) {
+            throw new ValidationException('models', sprintf('Model "%s" needs a limits mapping.', $id));
+        }
+
+        return new ModelLimits(
+            $this->integer($entry, 'requests_per_minute', $id),
+            $this->integer($entry, 'tokens_per_minute', $id),
+            $this->integer($entry, 'daily_budget_micros', $id),
+        );
+    }
+
+    /** @param array<array-key, mixed> $entry */
+    private function integer(array $entry, string $key, string $id): int
+    {
+        if (! isset($entry[$key]) || ! is_numeric($entry[$key])) {
+            throw new ValidationException(
+                'models',
+                sprintf('Model "%s" needs a numeric "%s".', $id, $key),
+            );
+        }
+
+        return (int) $entry[$key];
     }
 
     /** @param array<array-key, mixed> $entry */

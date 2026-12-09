@@ -1,5 +1,63 @@
 # STATE
 
+## Trial/pago, limites por plano e correções da esteira (2026-12-08)
+
+**Branch `feat/trial-plan-and-scheduler-fixes` (ainda não mesclada).**
+
+- `WorkspacePlan` (`trial`/`paid`) no workspace e `paid_at` no usuário. Trial:
+  **1 workspace por usuário**, **1 repositório**, **512 MiB** persistidos; pago:
+  até 5 workspaces, 10 repositórios e **2 GiB**. O bônus de $5/30 dias é só no
+  trial; qualquer recarga marca o usuário como pago e novos workspaces nascem
+  pagos, sem bônus.
+- TPM dos agentes passou a contar **tokens novos** (input + output + reasoning +
+  cache write), sem `cache_read` — o limite de 200k era atingido por ~2,5M de
+  cache e travava os agentes Lite. O teto de custo por run subiu para **$0,05**
+  reais e as tentativas para **5**.
+- Run que perde o lease agora vira **failed** (“the run lost its lease”) em vez
+  de ficar `claimed` sem execução; o próximo sweep cria a nova tentativa.
+- A herança de workdir usa o **root do workflow** (não o menor nível do
+  workspace): Story cria o próprio branch, Feat/Fix herdam o da Story. Corrige
+  os Feats que estavam criando branches próprias em workflows 0-based.
+- Bar: **264 PHPUnit / 1904 assertions**, Psalm 1, **405 frontend**.
+
+## Archive do workdir ao concluir (2026-12-08)
+
+**Branch `feat/archive-completed-workdirs` (ainda não mesclada).**
+
+- `ArchiveWorkdirs::executeCompleted` arquiva o workdir cujo issue dono está em
+  **status final** e sem run ativo: preserva se não estiver publicado, remove o
+  diretório e marca `archived`.
+- O runner chama após cada sweep; o `Clean`/ociosidade continua com 7 dias.
+- Reduz cópias de `.git` e dependências de Stories concluídas sem esperar a
+  retenção.
+- Bar: **264 PHPUnit / 1897 assertions**, Psalm 1, **405 frontend**.
+
+## Um run por agente (2026-12-08)
+
+**Branch `fix/agent-single-run` (ainda não mesclada).**
+
+- `RunRepository::activeForAgent`; o `actorFor` ignora agentes com run ativo e
+  escolhe outro agente com o papel exigido. Se todos estiverem ocupados, a
+  issue espera o próximo sweep. O agente escolhido vira o assignee.
+- Runs solicitados para um agente ocupado ficam na fila (claimed) e são
+  tentados novamente quando ele liberar.
+- Teste: agente ocupado não pega outra issue; um agente livre com o mesmo papel
+  pega.
+- Bar: **262 PHPUnit / 1890 assertions**, Psalm 1, **405 frontend**.
+
+## Limites de RPM/TPM e budget por modelo (2026-12-08)
+
+**Branch `feat/model-limits` (ainda não mesclada).**
+
+- Cada modelo declara `limits` no catálogo: Lite 60 RPM / 200k TPM / $1 por dia;
+  Flash 60/250k/$1,50; Plus 90/300k/$2; Pro 120/400k/$3; Max 150/500k/$4.
+- O agente pode configurar limites **menores**; acima do cap do modelo a API
+  devolve 422 no campo `limits`. Zero herda o cap do modelo.
+- O runner aplica o cap efetivo (`min(agente, modelo)`) no gate diário, de RPM
+  e de TPM, e no budget reservado por run.
+- `GET /api/models` e a página Models exibem RPM, TPM e budget diário.
+- Bar: **261 PHPUnit / 1887 assertions**, Psalm 1, **405 frontend**.
+
 ## Storage: 512 MiB persistido e 4 GiB transitório (2026-12-08)
 
 **Branch `feat/storage-guard` (ainda não mesclada).**
@@ -9,16 +67,16 @@
   e verifica o uso a cada 30s; ao passar, encerra o run e reporta: “the run
   exceeded the 4 GiB transient storage limit; the current product does not
   support this dependency footprint”.
-- `ReclaimDependencies` roda a cada sweep, quando **não há run ativo**: remove
-  `vendor`, `node_modules`, `frontend/node_modules`, `.venv`, `venv`, `target`,
-  `coverage`, `.phpunit.cache`, `.next`, `.nuxt`, `.turbo` e `.gradle`. Nunca
-  remove código-fonte.
+- `ReclaimDependencies` roda a cada sweep e limpa os workdirs **sem run ativo**;
+  o workdir do run em andamento fica protegido. Remove `vendor`, `node_modules`,
+  `frontend/node_modules`, `.venv`, `venv`, `target`, `coverage`,
+  `.phpunit.cache`, `.next`, `.nuxt`, `.turbo` e `.gradle`. Nunca remove fonte.
 - Composer com `preferred-install dist` e caches compartilhados no Dockerfile
   (`COMPOSER_HOME/CACHE`, npm, pip, go, cargo, gradle); o prompt orienta
   instalação dist/offline e a não deixar dependências para trás.
 - Produção: `vendor` de 7,8 GiB do EWS-39 removido manualmente; workspace caiu
   de 8,2 GiB para **201 MiB**. Auto-delete de branches no GitHub habilitado.
-- Bar: **259 PHPUnit / 1871 assertions**, Psalm 1, **405 frontend**.
+- Bar: **259 PHPUnit / 1872 assertions**, Psalm 1, **405 frontend**.
 
 ## Merge apenas no dono do workdir (2026-12-07)
 

@@ -11,6 +11,7 @@ use App\Application\Runner\ReadAgentOutcome;
 use App\Application\Runner\ReportStage;
 use App\Application\Runner\ResolveProfile;
 use App\Application\Kanban\ArchiveDeliveredTree;
+use App\Application\Kanban\ArchiveWorkdirs;
 use App\Application\Kanban\CreateChildIssue;
 use App\Application\Kanban\ReclaimDependencies;
 use App\Application\Kanban\CreateIssue;
@@ -120,9 +121,9 @@ $createIssue = new CreateIssue(
 );
 $createChildIssue = new CreateChildIssue($issueTypes, $workspaces, $fields, $createIssue);
 $storage = new WorkspaceStorage($workdirs, $workdirPaths);
-$reclaim = new ReclaimDependencies($workdirs, $runs, $workdirPaths);
+$reclaim = new ReclaimDependencies($workdirs, $issues, $runs, $workdirPaths);
 
-(new ExecuteSweep(
+$sweep = new ExecuteSweep(
     $workspaces,
     $agents,
     $statuses,
@@ -152,6 +153,12 @@ $reclaim = new ReclaimDependencies($workdirs, $runs, $workdirPaths);
     $issueTypes,
     $createChildIssue,
     $reclaim,
-))->execute();
+);
+$sweep->execute();
+
+$archive = new ArchiveWorkdirs($workdirs, $issues, $runs, $statuses, $vcs, $workdirPaths);
+foreach ($workspaces->all() as $workspace) {
+    $archive->executeCompleted($workspace->id(), new DateTimeImmutable());
+}
 
 echo "sweep ok\n";

@@ -16,6 +16,7 @@ use App\Domain\Tenancy\WorkspaceId;
 use App\Domain\Tenancy\WorkspacePrefix;
 use App\Domain\Exception\LimitReachedException;
 use App\Domain\Tenancy\PlanLimits;
+use App\Domain\Tenancy\WorkspacePlan;
 use DateTimeImmutable;
 
 final readonly class CreateWorkspace
@@ -38,17 +39,22 @@ final readonly class CreateWorkspace
             $this->memberships->forUser($owner->id()),
             static fn(Membership $membership): bool => $membership->isOwner(),
         );
-        if (count($owned) >= PlanLimits::WORKSPACES_PER_USER) {
-            throw LimitReachedException::for('workspaces per user', PlanLimits::WORKSPACES_PER_USER);
+        $paid = $owner->isAdmin() || $owner->paidAt() !== null;
+        $plan = $paid ? WorkspacePlan::Paid : WorkspacePlan::Trial;
+        $limit = $plan->workspacesPerUser();
+        if (count($owned) >= $limit) {
+            throw LimitReachedException::for('workspaces per user', $limit);
         }
 
         /** @var Workspace $workspace */
-        $workspace = $this->unitOfWork->run(function () use ($owner, $name, $prefix): Workspace {
-            $workspace = new Workspace(WorkspaceId::generate(), $name, $prefix, creditMicros: 0);
-            $workspace->grantBonus(
-                self::TRIAL_BONUS_MICROS,
-                new DateTimeImmutable('+' . self::TRIAL_DAYS . ' days'),
-            );
+        $workspace = $this->unitOfWork->run(function () use ($owner, $name, $prefix, $plan): Workspace {
+            $workspace = new Workspace(WorkspaceId::generate(), $name, $prefix, creditMicros: 0, plan: $plan);
+            if ($plan === WorkspacePlan::Trial) {
+                $workspace->grantBonus(
+                    self::TRIAL_BONUS_MICROS,
+                    new DateTimeImmutable('+' . self::TRIAL_DAYS . ' days'),
+                );
+            }
             $this->workspaces->add($workspace);
             $this->memberships->add(new Membership($workspace->id(), $owner->id(), MembershipRole::Owner));
             $this->defaults->seed($workspace->id());

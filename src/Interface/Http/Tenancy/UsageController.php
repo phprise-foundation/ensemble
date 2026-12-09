@@ -11,7 +11,6 @@ use App\Domain\Contract\Runner\RunUsageRepository;
 use App\Domain\Contract\Tenancy\WorkspaceRepository;
 use App\Domain\Exception\NotFoundException;
 use App\Domain\Runner\WorkspaceUsage;
-use App\Domain\Tenancy\PlanLimits;
 use App\Domain\Tenancy\WorkspaceId;
 use App\Interface\Http\BearerToken;
 use App\Interface\Http\JsonResponder;
@@ -57,7 +56,7 @@ final readonly class UsageController
             'month' => $this->present($month),
             'storage' => [
                 'usedBytes' => $this->storage->usedBytes($workspaceId),
-                'limitBytes' => PlanLimits::STORAGE_BYTES_PER_WORKSPACE,
+                'limitBytes' => $workspace->storageLimitBytes(),
             ],
         ]);
     }

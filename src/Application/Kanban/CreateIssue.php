@@ -146,12 +146,19 @@ final readonly class CreateIssue
         IssueType $issueType,
         string $summary,
     ): WorkdirId {
-        $parentWorkdir = $this->parentWorkdir($workspaceId, $parentKey);
+        $parent = $parentKey === null ? null : $this->issues->find($workspaceId, $parentKey);
+        $parentWorkdir = null;
+        if ($parent !== null && $parent->workdirId() !== null) {
+            $parentWorkdir = $this->workdirs->find($workspaceId, $parent->workdirId());
+        }
         if ($parentWorkdir !== null && $parentWorkdir->kind() === WorkdirKind::Scratch) {
             return $parentWorkdir->id();
         }
-        if ($parentWorkdir !== null && $issueType->level()->value() >= 3) {
-            return $parentWorkdir->id();
+        if ($parentWorkdir !== null && $parent !== null) {
+            $parentType = $this->issueTypes->find($workspaceId, $parent->issueTypeId());
+            if ($parentType !== null && $parentType->level()->value() > $this->rootLevel($workspaceId, $parentType->workflowId())) {
+                return $parentWorkdir->id();
+            }
         }
         $repositoryId ??= $parentWorkdir?->repositoryId();
         $workdir = $repositoryId === null
@@ -162,18 +169,16 @@ final readonly class CreateIssue
         return $workdir->id();
     }
 
-    private function parentWorkdir(WorkspaceId $workspaceId, ?IssueKey $parentKey): ?Workdir
+    private function rootLevel(WorkspaceId $workspaceId, WorkflowId $workflowId): int
     {
-        if ($parentKey === null) {
-            return null;
-        }
-        $parent = $this->issues->find($workspaceId, $parentKey) ?? throw NotFoundException::issue();
-        $workdirId = $parent->workdirId();
-        if ($workdirId === null) {
-            return null;
+        $level = PHP_INT_MAX;
+        foreach ($this->issueTypes->forWorkspace($workspaceId) as $type) {
+            if ($type->workflowId()->value() === $workflowId->value()) {
+                $level = min($level, $type->level()->value());
+            }
         }
 
-        return $this->workdirs->find($workspaceId, $workdirId);
+        return $level === PHP_INT_MAX ? 0 : $level;
     }
 
     private function repositoryWorkdir(
