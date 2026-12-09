@@ -13,7 +13,7 @@ COPY frontend/ ./
 RUN npm run build
 
 FROM golang:1.27 AS warden
-ARG OPEN_WARDEN_VERSION=v0.7.2
+ARG OPEN_WARDEN_VERSION=v0.8.0
 RUN CGO_ENABLED=0 go install -trimpath \
     github.com/esdras-schonevald/open-warden/cmd/open-warden@${OPEN_WARDEN_VERSION}
 

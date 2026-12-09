@@ -17,6 +17,8 @@ models:
       subagent: free-tier/deepseek-flash#none
       fallback_subagent: deepseek/deepseek-flash#none
       budget_factor: 0.30
+      economy: balanced
+      context_window: 0
 
   ens26.1-flash:
     name: Ensemble 26.1 Flash
@@ -34,6 +36,8 @@ models:
       subagent: free-tier/deepseek-flash#none
       fallback_subagent: deepseek/deepseek-flash#none
       budget_factor: 0.30
+      economy: balanced
+      context_window: 0
 
   ens26.1-plus:
     name: Ensemble 26.1 Plus
@@ -51,6 +55,8 @@ models:
       subagent: free-tier/deepseek-flash#none
       fallback_subagent: deepseek/deepseek-flash#none
       budget_factor: 0.25
+      economy: balanced
+      context_window: 0
 
   ens26.1-pro:
     name: Ensemble 26.1 Pro
@@ -68,6 +74,8 @@ models:
       subagent: free-tier/deepseek-flash#none
       fallback_subagent: deepseek/deepseek-flash#none
       budget_factor: 0.20
+      economy: balanced
+      context_window: 0
 
   ens26.1-max:
     name: Ensemble 26.1 Max
@@ -85,3 +93,5 @@ models:
       subagent: free-tier/deepseek-flash#none
       fallback_subagent: deepseek/deepseek-flash#none
       budget_factor: 0.15
+      economy: balanced
+      context_window: 0

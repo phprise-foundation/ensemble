@@ -82,7 +82,46 @@ final readonly class YamlModelCatalog
             $this->optional($entry, 'subagent'),
             $this->optional($entry, 'fallback_subagent'),
             $this->factor($entry, $id),
+            $this->economy($entry, $id),
+            $this->contextWindow($entry, $id),
         );
+    }
+
+    /** @param array<array-key, mixed> $entry */
+    private function economy(array $entry, string $id): string
+    {
+        if (! isset($entry['economy'])) {
+            return 'balanced';
+        }
+        if (! is_string($entry['economy'])) {
+            throw new ValidationException('models', sprintf('Model "%s" needs a string "economy".', $id));
+        }
+        $economy = trim($entry['economy']);
+        if (! in_array($economy, ['off', 'balanced', 'aggressive', 'relaxed', 'generous'], true)) {
+            throw new ValidationException(
+                'models',
+                sprintf('Model "%s" needs an economy of off, balanced, aggressive, relaxed or generous.', $id),
+            );
+        }
+
+        return $economy;
+    }
+
+    /** @param array<array-key, mixed> $entry */
+    private function contextWindow(array $entry, string $id): int
+    {
+        if (! isset($entry['context_window'])) {
+            return 0;
+        }
+        if (! is_numeric($entry['context_window'])) {
+            throw new ValidationException('models', sprintf('Model "%s" needs a numeric "context_window".', $id));
+        }
+        $window = (int) $entry['context_window'];
+        if ($window < 0) {
+            throw new ValidationException('models', sprintf('Model "%s" needs a non-negative "context_window".', $id));
+        }
+
+        return $window;
     }
 
     private function limits(string $id, mixed $entry): ModelLimits

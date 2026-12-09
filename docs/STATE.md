@@ -1,5 +1,23 @@
 # STATE
 
+## Warden v0.8.0 integrado ao catálogo (2026-12-09)
+
+**Branch `feat/warden-v080-models` (ainda não mesclada).**
+
+- Dockerfile passou a usar **open-warden v0.8.0**: novos modos de economia
+  `relaxed` (16k/32k) e `generous` (32k/64k), `balanced` 8k/16k, output padrão
+  de 32768 tokens desacoplado do modo e janela de contexto hard com corte de
+  mensagens antigas (system e turno atual preservados, pares tool call/result
+  removidos juntos).
+- O catálogo de modelos ganhou `internal.economy`
+  (`off|balanced|aggressive|relaxed|generous`, default `balanced`) e
+  `internal.context_window` (tokens, `0` = sem janela). Todos os modelos estão
+  em `balanced`/`0` por enquanto; a escada por modelo é só configuração.
+- `OpenWardenExecutor` passa `--economy` conforme o modelo e
+  `--context-window` quando a janela é maior que zero.
+- `GET /api/models` e a página Models exibem `economy` e `contextWindow`.
+- Bar: **264 PHPUnit / 1908 assertions**, Psalm 1, **405 frontend**.
+
 ## Trial/pago, limites por plano e correções da esteira (2026-12-08)
 
 **Branch `feat/trial-plan-and-scheduler-fixes` (ainda não mesclada).**

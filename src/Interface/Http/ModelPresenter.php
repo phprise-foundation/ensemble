@@ -22,6 +22,8 @@ final class ModelPresenter
                 'inputTokens' => round($price->toUsd($price->inputMicros()), 6),
                 'outputTokens' => round($price->toUsd($price->outputMicros()), 6),
             ],
+            'economy' => $model->internal()->economy(),
+            'contextWindow' => $model->internal()->contextWindow(),
             'limits' => [
                 'requestsPerMinute' => $limits->requestsPerMinute(),
                 'tokensPerMinute' => $limits->tokensPerMinute(),
