@@ -153,7 +153,7 @@ final readonly class OpenWardenExecutor implements AgentExecutor
             '--model',
             $internal->model(),
             '--economy',
-            'balanced',
+            $internal->economy(),
             '--workdir',
             $workdirPath,
             '--prompt-file',
@@ -161,6 +161,10 @@ final readonly class OpenWardenExecutor implements AgentExecutor
             '--report-file',
             $reportFile,
         ];
+        if ($internal->contextWindow() > 0) {
+            $command[] = '--context-window';
+            $command[] = (string) $internal->contextWindow();
+        }
         if ($remainingBudgetMicros !== null && $remainingBudgetMicros > 0) {
             $command[] = '--budget';
             $command[] = number_format($remainingBudgetMicros / 1_000_000, 6, '.', '');

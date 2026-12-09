@@ -46,6 +46,8 @@ onMounted(async () => {
             <dt>Cached input / 1M</dt><dd>{{ usd(model.pricePerMillion.cachedInputTokens) }}</dd>
             <dt>Input / 1M</dt><dd>{{ usd(model.pricePerMillion.inputTokens) }}</dd>
             <dt>Output / 1M</dt><dd>{{ usd(model.pricePerMillion.outputTokens) }}</dd>
+            <dt>Economy</dt><dd>{{ model.economy || 'balanced' }}</dd>
+            <dt>Context window</dt><dd>{{ model.contextWindow ? `${number(model.contextWindow)} tokens` : 'off' }}</dd>
             <dt>Requests / min</dt><dd>{{ model.limits?.requestsPerMinute ?? '—' }}</dd>
             <dt>Tokens / min</dt><dd>{{ model.limits ? number(model.limits.tokensPerMinute) : '—' }}</dd>
             <dt>Daily budget</dt><dd>{{ model.limits ? usd(model.limits.dailyBudgetMicros / 1_000_000) : '—' }}</dd>
