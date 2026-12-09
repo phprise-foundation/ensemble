@@ -705,11 +705,11 @@ final readonly class ExecuteSweep
     private function limitReason(Agent $agent, DateTimeImmutable $now): ?string
     {
         $limits = $this->catalog->resolve($agent->model())->limits();
-        $dailyBudget = $this->effectiveLimit($agent->dailyBudgetMicros(), $limits->dailyBudgetMicros());
+        $dailyBudget = $agent->dailyBudgetMicros();
         $requestsPerMinute = $this->effectiveLimit($agent->requestsPerMinute(), $limits->requestsPerMinute());
         $tokensPerMinute = $this->effectiveLimit($agent->tokensPerMinute(), $limits->tokensPerMinute());
         $spent = $this->usageLedger->chargedSince($agent->id(), $now->setTime(0, 0));
-        if ($spent >= $dailyBudget) {
+        if ($dailyBudget > 0 && $spent >= $dailyBudget) {
             return sprintf(
                 'daily budget reached ($%s of $%s)',
                 $this->usd($spent),
@@ -767,15 +767,26 @@ final readonly class ExecuteSweep
     private function runBudget(Agent $agent, DateTimeImmutable $now, float $factor, ?int $reserve): int
     {
         $workspaceBudget = $reserve === null ? null : $this->costBudget($reserve, $factor);
-        $limits = $this->catalog->resolve($agent->model())->limits();
-        $daily = $this->effectiveLimit($agent->dailyBudgetMicros(), $limits->dailyBudgetMicros());
-        $spent = $this->usageLedger->chargedSince($agent->id(), $now->setTime(0, 0));
-        $dailyBudget = $this->costBudget(max(0, $daily - $spent), $factor);
+        $dailyBudget = $this->dailyBudget($agent, $now, $factor);
         if ($workspaceBudget === null) {
-            return $dailyBudget;
+            return $dailyBudget ?? self::TARGET_RUN_COST_MICROS;
+        }
+        if ($dailyBudget === null) {
+            return $workspaceBudget;
         }
 
         return min($workspaceBudget, $dailyBudget);
+    }
+
+    private function dailyBudget(Agent $agent, DateTimeImmutable $now, float $factor): ?int
+    {
+        $daily = $agent->dailyBudgetMicros();
+        if ($daily <= 0) {
+            return null;
+        }
+        $spent = $this->usageLedger->chargedSince($agent->id(), $now->setTime(0, 0));
+
+        return $this->costBudget(max(0, $daily - $spent), $factor);
     }
 
     private function runReserve(float $factor): int

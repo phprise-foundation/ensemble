@@ -165,6 +165,10 @@ final readonly class OpenWardenExecutor implements AgentExecutor
             $command[] = '--context-window';
             $command[] = (string) $internal->contextWindow();
         }
+        if ($internal->maxOutputTokens() > 0) {
+            $command[] = '--max-output';
+            $command[] = (string) $internal->maxOutputTokens();
+        }
         if ($remainingBudgetMicros !== null && $remainingBudgetMicros > 0) {
             $command[] = '--budget';
             $command[] = number_format($remainingBudgetMicros / 1_000_000, 6, '.', '');

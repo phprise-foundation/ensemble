@@ -177,7 +177,7 @@ final class AgentApiTest extends TestCase
         $overLimit = $this->app->handle($this->app->request(
             'POST',
             $this->teamAgentPath($team),
-            ['name' => 'Kaio', 'modelId' => 'ens26.1-flash', 'dailyBudgetUsd' => 5],
+            ['name' => 'Kaio', 'modelId' => 'ens26.1-flash', 'requestsPerMinute' => 10_000],
             $this->adminToken,
         ));
         self::assertSame(422, $overLimit->getStatusCode());
