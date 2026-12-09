@@ -4,9 +4,12 @@
 
 **Branch `feat/model-tiers-v081` → release v0.58.0.**
 
-- open-warden **v0.8.2**: `--max-output` por run (aceita `K`/`M`, `0` desliga) e
-  contexto do **GLM-5.3 Flash** corrigido para **1M** na SiliconFlow, igual ao
-  DeepSeek — o fallback mantém a janela do modelo principal.
+- open-warden **v0.8.3**: `--max-output` por run (aceita `K`/`M`, `0` desliga),
+  contexto do **GLM-5.3 Flash** corrigido para **1M** na SiliconFlow (igual ao
+  DeepSeek, o fallback mantém a janela) e janela hard que corta pares
+  tool call/result do loop do agente e **clampa o output** para caber, em vez
+  de rejeitar o request. Antes, tudo depois do último `user` ficava protegido e
+  o Lite (32K) falhava em loops longos.
 - Tabela aplicada em `config/models.yaml`. RPM/TPM são o **teto por agente**: o
   agente pode configurar valores menores (0 = usar o teto do modelo).
 
