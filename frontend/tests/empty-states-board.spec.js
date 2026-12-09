@@ -120,6 +120,7 @@ describe('board empty state', () => {
 
     expect(wrapper.find('.new-task-modal').exists()).toBe(true)
     expect(wrapper.find('#create-status').element.value).toBe('s1')
+    expect(boardStore.createIssue).not.toHaveBeenCalled()
 
     wrapper.unmount()
   })
@@ -139,6 +140,7 @@ describe('column empty states', () => {
 
     expect(wrapper.find('.new-task-modal').exists()).toBe(true)
     expect(wrapper.find('#create-status').element.value).toBe('s2')
+    expect(boardStore.createIssue).not.toHaveBeenCalled()
 
     wrapper.unmount()
   })
@@ -170,6 +172,7 @@ describe('backlog empty state', () => {
     await flushPromises()
 
     expect(wrapper.find('.new-task-modal').exists()).toBe(true)
+    expect(boardStore.createIssue).not.toHaveBeenCalled()
 
     wrapper.unmount()
   })
