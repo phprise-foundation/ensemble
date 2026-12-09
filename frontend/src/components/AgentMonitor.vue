@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { boardStore } from '../store/board.js'
 import Avatar from './Avatar.vue'
+import IssueIdLabel from './IssueIdLabel.vue'
 import StatusBadge from './StatusBadge.vue'
 import { statusOf } from '../lib/status.js'
 
@@ -52,7 +53,7 @@ function imageOf(agent) {
         <div class="monitor-info">
           <strong class="monitor-agent">{{ entry.agent?.name ?? 'Agent' }}</strong>
           <span class="monitor-context muted small">
-            {{ entry.issueKey ?? 'issue' }} · <StatusBadge :status="entry.status" />
+            <IssueIdLabel :issue-key="entry.issueKey ?? 'issue'" :issue-type-id="entry.issueTypeId" /> · <StatusBadge :status="entry.status" />
           </span>
           <span class="monitor-summary">{{ entry.issueSummary ?? 'Working' }}</span>
         </div>

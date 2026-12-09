@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import { boardStore } from '../store/board.js'
 import BoardColumn from '../components/BoardColumn.vue'
 import IssuePanel from '../components/IssuePanel.vue'
+import IssueIdLabel from '../components/IssueIdLabel.vue'
 import BoardSkeleton from '../components/skeletons/BoardSkeleton.vue'
 import BacklogSkeleton from '../components/skeletons/BacklogSkeleton.vue'
 import SearchSkeleton from '../components/skeletons/SearchSkeleton.vue'
@@ -381,7 +382,7 @@ async function drop(columnId, beforeId) {
       <SearchSkeleton v-if="searchLoading" />
       <div v-else-if="searchResults.length" class="board-search-results">
         <button v-for="issue in searchResults" :key="issue.id" class="search-result" @click="openFound(issue)">
-          <strong>{{ issue.key }}</strong>
+          <IssueIdLabel :issue-key="issue.id" :issue-type-id="issue.issueTypeId" />
           <span>{{ issue.summary }}</span>
           <StatusBadge :status="statusOf(issue.statusId)" />
           <span v-if="issue.archived" class="badge">archived</span>
@@ -397,7 +398,7 @@ async function drop(columnId, beforeId) {
         <div v-for="group in backlogGroups" :key="group.status.id" class="backlog-group">
           <h3><StatusBadge :status="group.status" /> <span class="muted small">{{ group.issues.length }}</span></h3>
           <button v-for="issue in group.issues" :key="issue.id" class="backlog-card" @click="openFound(issue)">
-            <strong>{{ issue.key }}</strong>
+            <IssueIdLabel :issue-key="issue.id" :issue-type-id="issue.issueTypeId" />
             <span>{{ issue.summary }}</span>
             <span v-if="issue.archived" class="badge">archived</span>
           </button>

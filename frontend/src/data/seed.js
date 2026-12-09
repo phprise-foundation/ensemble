@@ -35,6 +35,7 @@ export function createSeed() {
         workflowId: 'standard',
         name: 'Task',
         level: 1,
+        color: '#4c9aff',
         fields: [
           { key: 'summary', label: 'Summary', type: 'text', required: true, system: true },
           { key: 'description', label: 'Description', type: 'textarea', required: true, system: true },

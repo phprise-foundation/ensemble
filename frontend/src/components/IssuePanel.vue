@@ -9,6 +9,7 @@ import FieldValueInput from './FieldValueInput.vue'
 import MarkdownText from './MarkdownText.vue'
 import MarkdownTextarea from './MarkdownTextarea.vue'
 import IssueHistory from './IssueHistory.vue'
+import IssueIdLabel from './IssueIdLabel.vue'
 import StatusBadge from './StatusBadge.vue'
 import { focusElement, useFocusFallback } from '../composables/useFocusFallback.js'
 import { formatCommentTimestamp, resolveAuthor } from '../lib/comment-author.js'
@@ -636,7 +637,7 @@ async function submitComment() {
 <template>
   <aside ref="panel" class="issue-panel" tabindex="-1" v-if="issue">
     <header class="panel-header">
-      <span class="card-id muted">{{ issue.id }}</span>
+      <IssueIdLabel :issue-key="issue.id" :issue-type-id="issue.issueTypeId" />
       <div class="spacer"></div>
       <button class="icon-btn" title="Close" aria-label="Close" @click="closePanel">
         <AppIcon name="close" size="20" />
