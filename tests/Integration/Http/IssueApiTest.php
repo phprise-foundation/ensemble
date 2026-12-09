@@ -314,6 +314,61 @@ final class IssueApiTest extends TestCase
         self::assertSame([[$first, 0]], $byStatus($this->refinedId));
     }
 
+    public function testShowExposesParentAndChildrenIncludingArchived(): void
+    {
+        $childType = $this->createIssueType('Sub-issue', 'sub-issue', 2);
+        $parent = $this->createIssue(['summary' => 'Parent issue']);
+        $firstChild = $this->createIssue(['summary' => 'First child', 'issueTypeId' => $childType, 'parentKey' => $parent]);
+        $secondChild = $this->createIssue(['summary' => 'Second child', 'issueTypeId' => $childType, 'parentKey' => $parent]);
+        $this->archive($secondChild);
+
+        $hierarchy = $this->show($parent);
+        self::assertSame($parent, $hierarchy['issue']['key']);
+        self::assertNull($hierarchy['parent']);
+        self::assertSame([$firstChild, $secondChild], array_column($hierarchy['children'], 'key'));
+        self::assertNull($hierarchy['children'][0]['archivedAt']);
+        self::assertNotNull($hierarchy['children'][1]['archivedAt']);
+
+        $leaf = $this->show($firstChild);
+        self::assertSame($parent, $leaf['parent']['key']);
+        self::assertSame('Parent issue', $leaf['parent']['summary']);
+        self::assertSame($this->taskTypeId, $leaf['parent']['issueTypeId']);
+        self::assertSame($this->refiningId, $leaf['parent']['statusId']);
+        self::assertSame([], $leaf['children']);
+
+        $this->archive($parent);
+
+        $withArchivedParent = $this->show($firstChild);
+        self::assertNotNull($withArchivedParent['parent']['archivedAt']);
+
+        $archived = $this->show($parent);
+        self::assertNotNull($archived['issue']['archivedAt']);
+        self::assertSame([$firstChild, $secondChild], array_column($archived['children'], 'key'));
+        self::assertNotNull($archived['children'][1]['archivedAt']);
+    }
+
+    public function testShowHidesIssuesFromOtherWorkspacesAsMissingOnes(): void
+    {
+        $alpha = $this->createIssue(['summary' => 'Alpha private']);
+        $other = $this->createWorkspace('Beta', 'BET');
+        $foreign = $this->app->handle($this->app->request(
+            'GET',
+            '/api/workspaces/' . $other . '/issues/' . $alpha,
+            [],
+            $this->adminToken,
+        ));
+        $missing = $this->app->handle($this->app->request(
+            'GET',
+            '/api/workspaces/' . $other . '/issues/BET-404',
+            [],
+            $this->adminToken,
+        ));
+
+        self::assertSame(404, $foreign->getStatusCode());
+        self::assertSame(404, $missing->getStatusCode());
+        self::assertSame($this->app->json($missing, 404), $this->app->json($foreign, 404));
+    }
+
     /** @param array<string, mixed> $overrides */
     private function createIssue(array $overrides): string
     {
@@ -330,6 +385,27 @@ final class IssueApiTest extends TestCase
         )), 201);
 
         return $data['issue']['key'];
+    }
+
+    /** @return array<string, mixed> */
+    private function show(string $key): array
+    {
+        return $this->app->json($this->app->handle($this->app->request(
+            'GET',
+            '/api/workspaces/' . $this->workspaceId . '/issues/' . $key,
+            [],
+            $this->adminToken,
+        )));
+    }
+
+    private function archive(string $key): void
+    {
+        $this->app->json($this->app->handle($this->app->request(
+            'POST',
+            '/api/workspaces/' . $this->workspaceId . '/issues/' . $key . '/archive',
+            [],
+            $this->adminToken,
+        )));
     }
 
     private function createWorkspace(string $name, string $prefix): string
