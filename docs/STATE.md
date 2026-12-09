@@ -32,6 +32,19 @@
   output e não mostra mais o daily budget do modelo.
 - Bar: **266 PHPUnit / 1920 assertions**, Psalm 1, **405 frontend**.
 
+### Verificado em produção (2026-12-09)
+
+- VPS em **Ensemble v0.58.1 + open-warden v0.8.3**; `/api/health` ok e
+  `open-warden models` mostra **GLM-5.3 Flash 1048k**, então o fallback mantém a
+  janela de 1M do DeepSeek.
+- O fim do daily budget por modelo destravou **EWS-51..56** (antes `skipped` com
+  `$1.000030 de $1.000000`). O `context_overflow` do Lite (32K) também sumiu com
+  a v0.8.3, que corta pares tool call/result e clampa o output.
+- Novo limite observado no Lite: o agente estoura **32 RPM** em rajada
+  (69 requests/min) e o run para no **budget de $0,05 reais**. As cards ficam
+  `skipped`/`failed` e voltam no próximo sweep; falta decidir se o Lite sobe RPM
+  ou o budget por run.
+
 ## Trial/pago, limites por plano e correções da esteira (2026-12-08)
 
 **Branch `feat/trial-plan-and-scheduler-fixes` (ainda não mesclada).**
