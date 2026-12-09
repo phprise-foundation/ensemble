@@ -1,7 +1,7 @@
 const keyOf = (issue) => issue?.key ?? issue?.id ?? null
 
 function indexByKey(issues) {
-  return new Map(issues.map((issue) => [keyOf(issue), issue]))
+  return new Map((issues ?? []).map((issue) => [keyOf(issue), issue]))
 }
 
 function isArchived(issue) {
@@ -33,7 +33,7 @@ export function childrenOf(issues, issue) {
   if (!issue) {
     return []
   }
-  return issues
+  return (issues ?? [])
     .filter((candidate) => !isArchived(candidate) && candidate.parentKey === keyOf(issue))
     .slice()
     .sort((left, right) => String(keyOf(left)).localeCompare(String(keyOf(right))))
@@ -47,7 +47,7 @@ export function descendantKeys(issues, issue) {
   const pending = [keyOf(issue)]
   while (pending.length > 0) {
     const parent = pending.shift()
-    for (const candidate of issues) {
+    for (const candidate of issues ?? []) {
       const key = keyOf(candidate)
       if (candidate.parentKey === parent && !visited.has(key)) {
         visited.add(key)
@@ -65,7 +65,7 @@ export function parentCandidates(issues, issue, typeLevel) {
     return []
   }
   const descendants = descendantKeys(issues, issue)
-  return issues
+  return (issues ?? [])
     .filter((candidate) => {
       if (keyOf(candidate) === keyOf(issue) || descendants.has(keyOf(candidate))) {
         return false

@@ -514,7 +514,7 @@ async function changeAssignee(assigneeId) {
   await boardStore.updateIssue(issue.value.id, { assigneeId: assigneeId || null })
 }
 
-async function changeParent(event) {
+function selectParent(event) {
   const select = event.target
   const next = select.value || null
   const current = issue.value.parentKey ?? null
@@ -522,6 +522,10 @@ async function changeParent(event) {
     select.value = current ?? ''
     return
   }
+  void saveParent({ select, next, current })
+}
+
+async function saveParent({ select, next, current }) {
   parentSaving.value = true
   parentError.value = ''
   try {
@@ -529,13 +533,17 @@ async function changeParent(event) {
     toast.success(next ? 'Parent updated.' : 'Parent removed.')
   } catch (failure) {
     select.value = current ?? ''
-    if (failure?.field === 'parentKey') {
-      parentError.value = failure.message
-    } else {
-      toast.error(failure?.message ?? 'Could not change the parent.')
-    }
+    reportParentFailure(failure)
   } finally {
     parentSaving.value = false
+  }
+}
+
+function reportParentFailure(failure) {
+  const inline = failure?.status === 422 && failure?.field === 'parentKey'
+  parentError.value = inline ? failure.message : ''
+  if (!inline) {
+    toast.error(failure?.message ?? 'Could not change the parent.')
   }
 }
 
@@ -889,7 +897,7 @@ async function submitComment() {
           :value="issue.parentKey ?? ''"
           :disabled="issue.archived || parentSaving"
           aria-label="Parent issue"
-          @change="changeParent"
+          @change="selectParent"
         >
           <option v-if="currentLevel === 0" value="" disabled>Top-level issue</option>
           <option v-else value="">No parent (root)</option>
