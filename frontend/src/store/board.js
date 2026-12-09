@@ -390,6 +390,7 @@ export const boardStore = {
         return { issue: null, parent: null, children: [] }
       }
       upsertIssue(issue)
+      state.selectedIssueId = issue.id
       await hydrateIssue(issueOf(issue.id))
       return {
         issue: issueOf(issue.id),
@@ -402,10 +403,6 @@ export const boardStore = {
       }
       return { issue: null, parent: null, children: [] }
     }
-  },
-
-  selectLoaded(issueId) {
-    state.selectedIssueId = issueId
   },
 
   async loadBacklog(boardId) {
