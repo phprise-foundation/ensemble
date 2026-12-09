@@ -1,22 +1,33 @@
 # STATE
 
-## Warden v0.8.0 integrado ao catálogo (2026-12-09)
+## Tiers por modelo e warden v0.8.2 (2026-12-09)
 
-**Branch `feat/warden-v080-models` (ainda não mesclada).**
+**Branch `feat/model-tiers-v081` → release v0.58.0.**
 
-- Dockerfile passou a usar **open-warden v0.8.0**: novos modos de economia
-  `relaxed` (16k/32k) e `generous` (32k/64k), `balanced` 8k/16k, output padrão
-  de 32768 tokens desacoplado do modo e janela de contexto hard com corte de
-  mensagens antigas (system e turno atual preservados, pares tool call/result
-  removidos juntos).
-- O catálogo de modelos ganhou `internal.economy`
-  (`off|balanced|aggressive|relaxed|generous`, default `balanced`) e
-  `internal.context_window` (tokens, `0` = sem janela). Todos os modelos estão
-  em `balanced`/`0` por enquanto; a escada por modelo é só configuração.
-- `OpenWardenExecutor` passa `--economy` conforme o modelo e
-  `--context-window` quando a janela é maior que zero.
-- `GET /api/models` e a página Models exibem `economy` e `contextWindow`.
-- Bar: **264 PHPUnit / 1908 assertions**, Psalm 1, **405 frontend**.
+- open-warden **v0.8.2**: `--max-output` por run (aceita `K`/`M`, `0` desliga) e
+  contexto do **GLM-5.3 Flash** corrigido para **1M** na SiliconFlow, igual ao
+  DeepSeek — o fallback mantém a janela do modelo principal.
+- Tabela aplicada em `config/models.yaml`. RPM/TPM são o **teto por agente**: o
+  agente pode configurar valores menores (0 = usar o teto do modelo).
+
+  | Modelo | Economy | max_output | context_window | RPM | TPM |
+  |---|---|---|---|---|---|
+  | Lite | balanced | 16K | 32K | 32 | 1M |
+  | Flash | balanced | 32K | 64K | 64 | 4M |
+  | Plus | relaxed | 32K | 128K | 128 | 16M |
+  | Pro | relaxed | 32K | 256K | 256 | 64M |
+  | Max | generous | 64K | 1M | 512 | 512M |
+
+- Novo `internal.max_output_tokens` no catálogo; o `OpenWardenExecutor` passa
+  `--max-output` quando maior que zero. `context_window` e `max_output_tokens`
+  aceitam sufixos `K` (1000) e `M` (1.000.000).
+- **Removido o daily budget por modelo**: o teto diário é do agente
+  (`dailyBudgetUsd`, `0` = ilimitado) e o saldo do workspace. Isso destrava o
+  Lite, antes preso em $1,00/dia por modelo; o campo
+  `limits.dailyBudgetMicros` saiu da API.
+- `GET /api/models` expõe `maxOutputTokens`; a página Models mostra o cap de
+  output e não mostra mais o daily budget do modelo.
+- Bar: **266 PHPUnit / 1920 assertions**, Psalm 1, **405 frontend**.
 
 ## Trial/pago, limites por plano e correções da esteira (2026-12-08)
 

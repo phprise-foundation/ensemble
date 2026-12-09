@@ -48,9 +48,9 @@ onMounted(async () => {
             <dt>Output / 1M</dt><dd>{{ usd(model.pricePerMillion.outputTokens) }}</dd>
             <dt>Economy</dt><dd>{{ model.economy || 'balanced' }}</dd>
             <dt>Context window</dt><dd>{{ model.contextWindow ? `${number(model.contextWindow)} tokens` : 'off' }}</dd>
+            <dt>Output cap</dt><dd>{{ model.maxOutputTokens ? `${number(model.maxOutputTokens)} tokens` : 'default' }}</dd>
             <dt>Requests / min</dt><dd>{{ model.limits?.requestsPerMinute ?? '—' }}</dd>
             <dt>Tokens / min</dt><dd>{{ model.limits ? number(model.limits.tokensPerMinute) : '—' }}</dd>
-            <dt>Daily budget</dt><dd>{{ model.limits ? usd(model.limits.dailyBudgetMicros / 1_000_000) : '—' }}</dd>
           </dl>
           <p class="muted small"><AppIcon name="roles" size="14" /> Prices are charged by Ensemble; provider details are internal.</p>
         </article>
