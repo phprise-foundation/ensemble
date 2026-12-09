@@ -7,6 +7,7 @@ namespace App\Application\Runner;
 use App\Domain\Contract\Kanban\IssueRepository;
 use App\Domain\Contract\Kanban\StatusRepository;
 use App\Application\Kanban\CreateChildIssue;
+use App\Application\Kanban\ReclaimDependencies;
 use App\Domain\Contract\Kanban\IssueTypeRepository;
 use App\Domain\Contract\Kanban\StorageUsage;
 use App\Domain\Contract\Kanban\WorkdirRepository;
@@ -53,9 +54,9 @@ final readonly class ExecuteSweep
 {
     private const LEASE_SECONDS = 1800;
 
-    private const MAX_ATTEMPTS = 3;
+    private const MAX_ATTEMPTS = 5;
 
-    private const TARGET_RUN_COST_MICROS = 30_000;
+    private const TARGET_RUN_COST_MICROS = 50_000;
 
     public function __construct(
         private WorkspaceRepository $workspaces,
@@ -80,6 +81,7 @@ final readonly class ExecuteSweep
         private TextStyler $styler,
         private ?IssueTypeRepository $issueTypes = null,
         private ?CreateChildIssue $childIssues = null,
+        private ?ReclaimDependencies $reclaim = null,
     ) {
     }
 
@@ -90,6 +92,10 @@ final readonly class ExecuteSweep
         $requested = $this->runRequested($now);
 
         foreach ($this->workspaces->all() as $workspace) {
+            $reclaimed = $this->reclaim?->execute($workspace->id()) ?? 0;
+            if ($reclaimed > 0) {
+                error_log('reclaimed ' . $reclaimed . ' dependency directories');
+            }
             $this->sweepWorkspace($workspace->id(), $now, $requested);
             $this->advanceWaitingParents($workspace->id());
         }
@@ -151,13 +157,13 @@ final readonly class ExecuteSweep
         $assigneeId = $issue->assigneeId();
         if ($assigneeId !== null) {
             $assigned = $this->agents->find($workspaceId, new AgentId($assigneeId));
-            if ($assigned !== null && $assigned->active() && $this->hasStageRole($assigned, $status)) {
+            if ($assigned !== null && $assigned->active() && $this->hasStageRole($assigned, $status) && $this->isFree($assigned)) {
                 return $assigned;
             }
         }
 
         foreach ($this->agents->forWorkspace($workspaceId) as $agent) {
-            if (! $agent->active() || ! $this->hasStageRole($agent, $status)) {
+            if (! $agent->active() || ! $this->hasStageRole($agent, $status) || ! $this->isFree($agent)) {
                 continue;
             }
 
@@ -170,6 +176,11 @@ final readonly class ExecuteSweep
         }
 
         return null;
+    }
+
+    private function isFree(Agent $agent): bool
+    {
+        return $this->runs->activeForAgent($agent->workspaceId(), $agent->id()) === null;
     }
 
     private function hasStageRole(Agent $agent, Status $status): bool
@@ -223,6 +234,11 @@ final readonly class ExecuteSweep
             return;
         }
 
+        $active = $this->runs->activeForAgent($run->workspaceId(), $agent->id());
+        if ($active !== null && $active->id()->value() !== $run->id()->value()) {
+            return;
+        }
+
         $status = $this->statuses->find($run->workspaceId(), $issue->statusId());
         if ($status === null) {
             $this->finishRequested($run, 'the issue has no status', $now);
@@ -250,7 +266,7 @@ final readonly class ExecuteSweep
 
             return;
         }
-        if ($this->storage->usedBytes($run->workspaceId()) >= PlanLimits::STORAGE_BYTES_PER_WORKSPACE) {
+        if ($this->storage->usedBytes($run->workspaceId()) >= $this->storageLimit($run->workspaceId())) {
             $this->finishRequested($run, 'workspace storage quota exceeded', $now);
 
             return;
@@ -333,7 +349,7 @@ final readonly class ExecuteSweep
 
             return;
         }
-        if ($this->storage->usedBytes($workspaceId) >= PlanLimits::STORAGE_BYTES_PER_WORKSPACE) {
+        if ($this->storage->usedBytes($workspaceId) >= $this->storageLimit($workspaceId)) {
             $this->skip($workspaceId, $agent, $issue, 'workspace storage quota exceeded', $latest, $now);
 
             return;
@@ -489,7 +505,7 @@ final readonly class ExecuteSweep
         $available = $this->availableRetail($agent, $now, $requested);
         $reserve = $available === null ? null : min($available, $this->runReserve($factor));
         $budget = $this->runBudget($agent, $now, $factor, $reserve);
-        if ($budget !== null && $budget <= 0) {
+        if ($budget <= 0) {
             if ($requested !== null) {
                 $this->finishRequested($requested, 'the workspace balance is exhausted', $now);
             }
@@ -688,36 +704,45 @@ final readonly class ExecuteSweep
 
     private function limitReason(Agent $agent, DateTimeImmutable $now): ?string
     {
-        if ($agent->dailyBudgetMicros() > 0) {
-            $spent = $this->usageLedger->chargedSince($agent->id(), $now->setTime(0, 0));
-            if ($spent >= $agent->dailyBudgetMicros()) {
-                return sprintf(
-                    'daily budget reached ($%s of $%s)',
-                    $this->usd($spent),
-                    $this->usd($agent->dailyBudgetMicros()),
-                );
-            }
-        }
-        if ($agent->requestsPerMinute() <= 0 && $agent->tokensPerMinute() <= 0) {
-            return null;
+        $limits = $this->catalog->resolve($agent->model())->limits();
+        $dailyBudget = $this->effectiveLimit($agent->dailyBudgetMicros(), $limits->dailyBudgetMicros());
+        $requestsPerMinute = $this->effectiveLimit($agent->requestsPerMinute(), $limits->requestsPerMinute());
+        $tokensPerMinute = $this->effectiveLimit($agent->tokensPerMinute(), $limits->tokensPerMinute());
+        $spent = $this->usageLedger->chargedSince($agent->id(), $now->setTime(0, 0));
+        if ($spent >= $dailyBudget) {
+            return sprintf(
+                'daily budget reached ($%s of $%s)',
+                $this->usd($spent),
+                $this->usd($dailyBudget),
+            );
         }
         $usage = $this->usageLedger->usageSince($agent->id(), $now->modify('-1 minute'));
-        if ($agent->requestsPerMinute() > 0 && $usage->requests() >= $agent->requestsPerMinute()) {
+        if ($usage->requests() >= $requestsPerMinute) {
             return sprintf(
                 'request rate reached (%d requests in the last minute, limit %d)',
                 $usage->requests(),
-                $agent->requestsPerMinute(),
+                $requestsPerMinute,
             );
         }
-        if ($agent->tokensPerMinute() > 0 && $usage->tokens() >= $agent->tokensPerMinute()) {
+        if ($usage->tokens() >= $tokensPerMinute) {
             return sprintf(
                 'token rate reached (%d tokens in the last minute, limit %d)',
                 $usage->tokens(),
-                $agent->tokensPerMinute(),
+                $tokensPerMinute,
             );
         }
 
         return null;
+    }
+
+    private function effectiveLimit(int $agentValue, int $modelValue): int
+    {
+        return $agentValue > 0 ? min($agentValue, $modelValue) : $modelValue;
+    }
+
+    private function storageLimit(WorkspaceId $workspaceId): int
+    {
+        return $this->workspaces->find($workspaceId)?->storageLimitBytes() ?? PlanLimits::STORAGE_BYTES_PER_WORKSPACE;
     }
 
     private function availableRetail(Agent $agent, DateTimeImmutable $now, ?Run $excluding = null): ?int
@@ -739,19 +764,18 @@ final readonly class ExecuteSweep
         return max(0, $available - $reserved);
     }
 
-    private function runBudget(Agent $agent, DateTimeImmutable $now, float $factor, ?int $reserve): ?int
+    private function runBudget(Agent $agent, DateTimeImmutable $now, float $factor, ?int $reserve): int
     {
         $workspaceBudget = $reserve === null ? null : $this->costBudget($reserve, $factor);
-        $dailyBudget = null;
-        if ($agent->dailyBudgetMicros() > 0) {
-            $spent = $this->usageLedger->chargedSince($agent->id(), $now->setTime(0, 0));
-            $dailyBudget = $this->costBudget(max(0, $agent->dailyBudgetMicros() - $spent), $factor);
-        }
+        $limits = $this->catalog->resolve($agent->model())->limits();
+        $daily = $this->effectiveLimit($agent->dailyBudgetMicros(), $limits->dailyBudgetMicros());
+        $spent = $this->usageLedger->chargedSince($agent->id(), $now->setTime(0, 0));
+        $dailyBudget = $this->costBudget(max(0, $daily - $spent), $factor);
         if ($workspaceBudget === null) {
             return $dailyBudget;
         }
 
-        return $dailyBudget === null ? $workspaceBudget : min($workspaceBudget, $dailyBudget);
+        return min($workspaceBudget, $dailyBudget);
     }
 
     private function runReserve(float $factor): int
@@ -1050,7 +1074,7 @@ final readonly class ExecuteSweep
     private function reclaimExpired(DateTimeImmutable $now): void
     {
         foreach ($this->runs->withExpiredLeases() as $run) {
-            $run->reclaim($now, self::LEASE_SECONDS, self::MAX_ATTEMPTS);
+            $run->reclaim($now);
             $this->runs->update($run);
         }
     }

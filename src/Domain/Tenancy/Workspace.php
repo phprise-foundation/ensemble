@@ -23,6 +23,7 @@ final class Workspace
         private int $bonusMicros = 0,
         private int $bonusConsumedMicros = 0,
         private ?DateTimeImmutable $bonusExpiresAt = null,
+        private WorkspacePlan $plan = WorkspacePlan::Trial,
     ) {
         $this->name = new StringObject($this->validName($name));
         $this->prefix = $prefix;
@@ -58,6 +59,21 @@ final class Workspace
     public function changeCredit(?int $creditMicros): void
     {
         $this->creditMicros = $this->validCredit($creditMicros);
+    }
+
+    public function plan(): WorkspacePlan
+    {
+        return $this->plan;
+    }
+
+    public function markPaid(): void
+    {
+        $this->plan = WorkspacePlan::Paid;
+    }
+
+    public function storageLimitBytes(): int
+    {
+        return $this->plan->storageBytes();
     }
 
     public function bonusMicros(): int

@@ -11,7 +11,9 @@ use App\Application\Runner\ReadAgentOutcome;
 use App\Application\Runner\ReportStage;
 use App\Application\Runner\ResolveProfile;
 use App\Application\Kanban\ArchiveDeliveredTree;
+use App\Application\Kanban\ArchiveWorkdirs;
 use App\Application\Kanban\CreateChildIssue;
+use App\Application\Kanban\ReclaimDependencies;
 use App\Application\Kanban\CreateIssue;
 use App\Application\Kanban\ValidateFieldValues;
 use App\Application\Tenancy\WorkspaceGuard;
@@ -118,8 +120,10 @@ $createIssue = new CreateIssue(
     $guard,
 );
 $createChildIssue = new CreateChildIssue($issueTypes, $workspaces, $fields, $createIssue);
+$storage = new WorkspaceStorage($workdirs, $workdirPaths);
+$reclaim = new ReclaimDependencies($workdirs, $issues, $runs, $workdirPaths);
 
-(new ExecuteSweep(
+$sweep = new ExecuteSweep(
     $workspaces,
     $agents,
     $statuses,
@@ -128,8 +132,8 @@ $createChildIssue = new CreateChildIssue($issueTypes, $workspaces, $fields, $cre
     $vcs,
     $runs,
     $workdirPaths,
-    new WorkspaceStorage($workdirs, $workdirPaths),
-    new OpenWardenExecutor($catalog),
+    $storage,
+    new OpenWardenExecutor($catalog, storage: $storage),
     new PromptComposer(),
     new AdvanceIssue(
         $issues,
@@ -148,6 +152,13 @@ $createChildIssue = new CreateChildIssue($issueTypes, $workspaces, $fields, $cre
     new SiliconFlowTextStyler($catalog, (string) (getenv('ENSEMBLE_STYLER_MODEL') ?: 'ens26.1-lite')),
     $issueTypes,
     $createChildIssue,
-))->execute();
+    $reclaim,
+);
+$sweep->execute();
+
+$archive = new ArchiveWorkdirs($workdirs, $issues, $runs, $statuses, $vcs, $workdirPaths);
+foreach ($workspaces->all() as $workspace) {
+    $archive->executeCompleted($workspace->id(), new DateTimeImmutable());
+}
 
 echo "sweep ok\n";

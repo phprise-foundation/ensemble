@@ -6,6 +6,7 @@ namespace App\Application\Vcs;
 
 use App\Application\Tenancy\WorkspaceGuard;
 use App\Domain\Contract\Security\WorkspaceSecretRepository;
+use App\Domain\Contract\Tenancy\WorkspaceRepository;
 use App\Domain\Contract\Vcs\GitRepositories;
 use App\Domain\Exception\ConflictException;
 use App\Domain\Exception\NotFoundException;
@@ -16,13 +17,13 @@ use App\Domain\Vcs\GitRepository;
 use App\Domain\Vcs\GitRepositoryId;
 use App\Domain\Vcs\Provider;
 use App\Domain\Exception\LimitReachedException;
-use App\Domain\Tenancy\PlanLimits;
 
 final readonly class CreateRepository
 {
     public function __construct(
         private GitRepositories $repositories,
         private WorkspaceSecretRepository $secrets,
+        private WorkspaceRepository $workspaces,
         private WorkspaceGuard $guard,
     ) {
     }
@@ -37,8 +38,10 @@ final readonly class CreateRepository
         ?WorkspaceSecretId $secretId,
     ): GitRepository {
         $this->guard->assertManager($actor, $workspaceId);
-        if (count($this->repositories->all($workspaceId)) >= PlanLimits::SOURCES_PER_WORKSPACE) {
-            throw LimitReachedException::for('sources per workspace', PlanLimits::SOURCES_PER_WORKSPACE);
+        $workspace = $this->workspaces->find($workspaceId) ?? throw NotFoundException::workspace();
+        $limit = $workspace->plan()->sourcesPerWorkspace();
+        if (count($this->repositories->all($workspaceId)) >= $limit) {
+            throw LimitReachedException::for('sources per workspace', $limit);
         }
         $repository = new GitRepository(
             GitRepositoryId::generate(),

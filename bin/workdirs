@@ -9,11 +9,13 @@ use App\Infrastructure\Persistence\Doctrine\DoctrineEntityManagerFactory;
 use App\Infrastructure\Persistence\Doctrine\Mapper\GitRepositoryRecordMapper;
 use App\Infrastructure\Persistence\Doctrine\Mapper\IssueRecordMapper;
 use App\Infrastructure\Persistence\Doctrine\Mapper\RunRecordMapper;
+use App\Infrastructure\Persistence\Doctrine\Mapper\StatusRecordMapper;
 use App\Infrastructure\Persistence\Doctrine\Mapper\WorkdirRecordMapper;
 use App\Infrastructure\Persistence\Doctrine\Mapper\WorkspaceSecretRecordMapper;
 use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineGitRepositories;
 use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineIssueRepository;
 use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineRunRepository;
+use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineStatusRepository;
 use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineWorkdirRepository;
 use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineWorkspaceSecretRepository;
 use App\Infrastructure\Runner\GitClient;
@@ -48,6 +50,7 @@ $report = (new ArchiveWorkdirs(
     new DoctrineWorkdirRepository($entityManager, new WorkdirRecordMapper()),
     new DoctrineIssueRepository($entityManager, new IssueRecordMapper()),
     new DoctrineRunRepository($entityManager, new RunRecordMapper()),
+    new DoctrineStatusRepository($entityManager, new StatusRecordMapper()),
     $vcs,
     $paths,
 ))->execute($workspaceId, new DateTimeImmutable(), $days);

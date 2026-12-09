@@ -36,6 +36,9 @@ final class WorkspaceRecord
     #[ORM\Column(name: 'bonus_expires_at', type: 'datetime_immutable', nullable: true)]
     private ?DateTimeImmutable $bonusExpiresAt;
 
+    #[ORM\Column(type: 'string', length: 8, options: ['default' => 'trial'])]
+    private string $plan;
+
     public function __construct(
         string $id,
         string $name,
@@ -45,6 +48,7 @@ final class WorkspaceRecord
         int $bonusMicros = 0,
         int $bonusConsumedMicros = 0,
         ?DateTimeImmutable $bonusExpiresAt = null,
+        string $plan = 'trial',
     ) {
         $this->id = $id;
         $this->name = $name;
@@ -54,6 +58,7 @@ final class WorkspaceRecord
         $this->bonusMicros = $bonusMicros;
         $this->bonusConsumedMicros = $bonusConsumedMicros;
         $this->bonusExpiresAt = $bonusExpiresAt;
+        $this->plan = $plan;
     }
 
     public function id(): string
@@ -106,6 +111,16 @@ final class WorkspaceRecord
         $this->bonusMicros = $micros;
         $this->bonusConsumedMicros = $consumed;
         $this->bonusExpiresAt = $expiresAt;
+    }
+
+    public function plan(): string
+    {
+        return $this->plan;
+    }
+
+    public function changePlan(string $plan): void
+    {
+        $this->plan = $plan;
     }
 
     public function rename(string $name): void

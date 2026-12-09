@@ -314,13 +314,16 @@ final class RunnerSweepTest extends TestCase
             new DateTimeImmutable('-10 seconds'),
         );
         $this->runs->add($run);
+        $this->attachPending();
 
         $this->sweep();
 
         $runs = $this->runs->forIssue($this->workspaceId, $this->issue->id());
-        self::assertCount(1, $runs);
-        self::assertSame(3, $runs[0]->attempt());
-        self::assertSame('claimed', $runs[0]->state()->value);
+        self::assertCount(2, $runs);
+        self::assertSame('failed', $runs[0]->state()->value);
+        self::assertSame('the run lost its lease', $runs[0]->reason());
+        self::assertSame(3, $runs[1]->attempt());
+        self::assertSame('succeeded', $runs[1]->state()->value);
     }
 
     public function testRecordsUsageInTheLedger(): void
@@ -360,6 +363,30 @@ final class RunnerSweepTest extends TestCase
         $runs = $this->runs->forIssue($this->workspaceId, $this->issue->id());
         self::assertSame('skipped', $runs[0]->state()->value);
         self::assertSame('daily budget reached ($1.000000 of $1.000000)', $runs[0]->reason());
+        self::assertSame([], $this->executor->executions);
+    }
+
+    public function testKeepsTheModelDailyBudgetWhenTheAgentHasNoLimit(): void
+    {
+        $this->recordUsage(2_000_000);
+        $this->attachPending();
+        $this->sweep();
+
+        $runs = $this->runs->forIssue($this->workspaceId, $this->issue->id());
+        self::assertSame('skipped', $runs[0]->state()->value);
+        self::assertSame('daily budget reached ($2.000000 of $1.500000)', $runs[0]->reason());
+        self::assertSame([], $this->executor->executions);
+    }
+
+    public function testKeepsTheModelTokenRateWhenTheAgentHasNoLimit(): void
+    {
+        $this->recordUsage(0, 1, 300_000);
+        $this->attachPending();
+        $this->sweep();
+
+        $runs = $this->runs->forIssue($this->workspaceId, $this->issue->id());
+        self::assertSame('skipped', $runs[0]->state()->value);
+        self::assertSame('token rate reached (300000 tokens in the last minute, limit 250000)', $runs[0]->reason());
         self::assertSame([], $this->executor->executions);
     }
 
@@ -435,8 +462,8 @@ final class RunnerSweepTest extends TestCase
 
         $runs = $this->runs->forIssue($this->workspaceId, $this->issue->id());
         self::assertCount(1, $runs);
-        self::assertSame(100_000, $runs[0]->budgetMicros());
-        self::assertSame(30_000, $this->executor->contexts[0]->remainingBudgetMicros());
+        self::assertSame(166_667, $runs[0]->budgetMicros());
+        self::assertSame(50_000, $this->executor->contexts[0]->remainingBudgetMicros());
     }
 
     public function testAnActiveReservationReducesTheAvailableBalance(): void
@@ -447,7 +474,7 @@ final class RunnerSweepTest extends TestCase
         $reserved = new Run(
             RunId::generate(),
             $this->workspaceId,
-            $this->agent->id(),
+            AgentId::generate(),
             new IssueId(str_repeat('a', 32)),
             RunState::Running,
             leaseExpiresAt: new DateTimeImmutable('+1 hour'),
@@ -470,7 +497,7 @@ final class RunnerSweepTest extends TestCase
         $reserved = new Run(
             RunId::generate(),
             $this->workspaceId,
-            $this->agent->id(),
+            AgentId::generate(),
             new IssueId(str_repeat('b', 32)),
             RunState::Running,
             leaseExpiresAt: new DateTimeImmutable('+1 hour'),
@@ -633,7 +660,7 @@ final class RunnerSweepTest extends TestCase
         self::assertCount(0, $this->executor->executions);
     }
 
-    public function testFailsAtTheReclaimCeiling(): void
+    public function testFailsAReclaimedRun(): void
     {
         $run = new Run(
             RunId::generate(),
@@ -646,13 +673,15 @@ final class RunnerSweepTest extends TestCase
             new DateTimeImmutable('-10 seconds'),
         );
         $this->runs->add($run);
+        $this->attachPending();
 
         $this->sweep();
 
         $runs = $this->runs->forIssue($this->workspaceId, $this->issue->id());
-        self::assertCount(1, $runs);
+        self::assertCount(2, $runs);
         self::assertSame('failed', $runs[0]->state()->value);
-        self::assertSame('the run lost its lease too many times', $runs[0]->reason());
+        self::assertSame('the run lost its lease', $runs[0]->reason());
+        self::assertSame('succeeded', $runs[1]->state()->value);
     }
 
     private function recordUsage(
@@ -808,6 +837,30 @@ final class RunnerSweepTest extends TestCase
             'agent/KAN-1',
             WorkdirState::Pending,
         ));
+    }
+
+    public function testABusyAgentIsNotPickedForAnotherIssue(): void
+    {
+        $free = new Agent(AgentId::generate(), $this->workspaceId, new TeamId($this->teamId), 'Sanji');
+        $free->assignRoles(new RoleIds([$this->coderRoleId]));
+        $this->agents->add($free);
+        $busyRun = new Run(
+            RunId::generate(),
+            $this->workspaceId,
+            $this->agent->id(),
+            IssueId::generate(),
+            RunState::Running,
+            leaseExpiresAt: new DateTimeImmutable('+1 hour'),
+            startedAt: new DateTimeImmutable(),
+        );
+        $this->runs->add($busyRun);
+        $this->attachPending();
+        $this->sweep();
+
+        $runs = $this->runs->forIssue($this->workspaceId, $this->issue->id());
+        self::assertCount(1, $runs);
+        self::assertSame($free->id()->value(), $runs[0]->agentId()->value());
+        self::assertNotSame($this->agent->id()->value(), $runs[0]->agentId()->value());
     }
 
     public function testPendingWorkdirIsPreparedThenRun(): void
@@ -1069,18 +1122,18 @@ final class RunnerSweepTest extends TestCase
         $this->attachPending();
         $this->executor->failure = 'open-warden failed: model unavailable';
 
-        $this->sweep();
-        $this->sweep();
-        $this->sweep();
+        for ($index = 0; $index < 5; $index++) {
+            $this->sweep();
+        }
 
         $runs = $this->runs->forIssue($this->workspaceId, $this->issue->id());
-        self::assertCount(3, $runs);
-        self::assertSame([1, 2, 3], array_map(static fn(Run $run): int => $run->attempt(), $runs));
-        self::assertSame('failed', $runs[2]->state()->value);
+        self::assertCount(5, $runs);
+        self::assertSame([1, 2, 3, 4, 5], array_map(static fn(Run $run): int => $run->attempt(), $runs));
+        self::assertSame('failed', $runs[4]->state()->value);
         $issue = $this->issues->find($this->workspaceId, $this->issue->key()) ?? self::fail('issue vanished');
         self::assertTrue($issue->blocked());
         self::assertSame([], $this->vcs->published);
-        self::assertCount(3, $this->vcs->preserved);
+        self::assertCount(5, $this->vcs->preserved);
     }
 
     public function testArchivesAnIdlePublishedWorkdir(): void
@@ -1092,7 +1145,7 @@ final class RunnerSweepTest extends TestCase
         $workdir->markActive(new DateTimeImmutable('-10 days'));
         $this->workdirs->update($workdir);
 
-        $report = (new ArchiveWorkdirs($this->workdirs, $this->issues, $this->runs, $this->vcs, $this->paths))
+        $report = (new ArchiveWorkdirs($this->workdirs, $this->issues, $this->runs, $this->statuses, $this->vcs, $this->paths))
             ->execute($this->workspaceId, new DateTimeImmutable(), 7);
 
         self::assertSame(1, $report->archived);
@@ -1115,7 +1168,7 @@ final class RunnerSweepTest extends TestCase
         $this->vcs->publishedToRemote = false;
         $this->vcs->preserveFailure = 'push failed';
 
-        $report = (new ArchiveWorkdirs($this->workdirs, $this->issues, $this->runs, $this->vcs, $this->paths))
+        $report = (new ArchiveWorkdirs($this->workdirs, $this->issues, $this->runs, $this->statuses, $this->vcs, $this->paths))
             ->execute($this->workspaceId, new DateTimeImmutable(), 7);
 
         self::assertSame(0, $report->archived);
@@ -1135,7 +1188,7 @@ final class RunnerSweepTest extends TestCase
         $this->issue->archive(new DateTimeImmutable());
         $this->issues->update($this->issue);
 
-        $report = (new ArchiveWorkdirs($this->workdirs, $this->issues, $this->runs, $this->vcs, $this->paths))
+        $report = (new ArchiveWorkdirs($this->workdirs, $this->issues, $this->runs, $this->statuses, $this->vcs, $this->paths))
             ->execute($this->workspaceId, new DateTimeImmutable(), 7);
 
         self::assertSame(1, $report->archived);
@@ -1500,6 +1553,12 @@ final class WorkdirPathsForTest implements WorkdirPaths
         $path = $this->path($workspaceId, $workdirId);
         unset($this->files[$path]);
         $this->removed[] = $path;
+    }
+
+    #[Override]
+    public function removeWithin(WorkspaceId $workspaceId, WorkdirId $workdirId, string $relative): void
+    {
+        $this->removed[] = $this->path($workspaceId, $workdirId) . '/' . $relative;
     }
 }
 

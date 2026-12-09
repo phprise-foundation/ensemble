@@ -19,6 +19,7 @@ final class WorkspacePresenter
             'prefix' => $workspace->prefix()->value(),
             'role' => $role?->value,
             'creditMicros' => $workspace->creditMicros(),
+            'plan' => $workspace->plan()->value,
             'createdAt' => $workspace->createdAt()->format(DATE_ATOM),
         ];
     }

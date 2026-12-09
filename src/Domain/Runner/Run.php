@@ -176,26 +176,16 @@ final class Run
         $this->leaseExpiresAt = null;
     }
 
-    public function reclaim(DateTimeImmutable $now, int $seconds, int $maxAttempts): void
+    public function reclaim(DateTimeImmutable $now): void
     {
-        if ($this->attempt >= $maxAttempts) {
-            $this->state = RunState::Failed;
-            $this->reason = 'the run lost its lease too many times';
-            $this->finishedAt = $now;
-            $this->leaseExpiresAt = null;
-
-            return;
-        }
-
         if (! $this->isLeaseExpired($now)) {
             return;
         }
 
-        $this->attempt++;
-        $this->state = RunState::Claimed;
-        $this->startedAt = null;
-        $this->prompt = null;
-        $this->lease($now, $seconds);
+        $this->state = RunState::Failed;
+        $this->reason = 'the run lost its lease';
+        $this->finishedAt = $now;
+        $this->leaseExpiresAt = null;
     }
 
     public function isLeaseExpired(DateTimeImmutable $now): bool

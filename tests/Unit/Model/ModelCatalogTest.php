@@ -31,6 +31,9 @@ final class ModelCatalogTest extends TestCase
         self::assertSame('free-tier/deepseek-flash#none', $flash->internal()->subagent());
         self::assertSame('deepseek/deepseek-flash#none', $flash->internal()->fallbackSubagent());
         self::assertSame(0.30, $flash->internal()->budgetFactor());
+        self::assertSame(60, $flash->limits()->requestsPerMinute());
+        self::assertSame(250_000, $flash->limits()->tokensPerMinute());
+        self::assertSame(1_500_000, $flash->limits()->dailyBudgetMicros());
     }
 
     public function testUnknownModelsFallBackToTheDefault(): void

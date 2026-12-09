@@ -23,7 +23,14 @@ final class UsageApiTest extends TestCase
 
     public function testNewWorkspacesStartWithATrialBonusAndNoUsage(): void
     {
-        $token = $this->app->login('admin', 'admin1234');
+        $admin = $this->app->login('admin', 'admin1234');
+        $this->app->json($this->app->handle($this->app->request(
+            'POST',
+            '/api/users',
+            ['login' => 'trial', 'password' => 'trial12345', 'displayName' => 'Trial'],
+            $admin,
+        )), 201);
+        $token = $this->app->login('trial', 'trial12345');
         $created = $this->app->json($this->app->handle($this->app->request(
             'POST',
             '/api/workspaces',
