@@ -45,6 +45,11 @@ final readonly class DoctrineEntityManagerFactory
         (new StatusWorkflowMigration($this->build()->getConnection()))->run();
     }
 
+    public function migrateCanceledStatusColor(): void
+    {
+        (new CanceledStatusColorMigration($this->build()->getConnection()))->run();
+    }
+
     public function recreateSchema(): EntityManagerInterface
     {
         $entityManager = $this->build();

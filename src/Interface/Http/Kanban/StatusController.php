@@ -66,7 +66,7 @@ final readonly class StatusController
             $key === null || $key === '' ? Slug::fromName($name) : new Slug($key),
             $name,
             StatusType::fromString(JsonBody::string($body, 'type') ?? ''),
-            JsonBody::string($body, 'color') ?? '#6b7280',
+            JsonBody::string($body, 'color'),
             new Position(JsonBody::integer($body, 'position') ?? 0),
             $this->roleIdsFrom($body) ?? new RoleIds(),
             JsonBody::boolean($body, 'decomposes') ?? false,
