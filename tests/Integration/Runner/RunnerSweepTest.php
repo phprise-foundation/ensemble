@@ -1501,6 +1501,12 @@ final class WorkdirPathsForTest implements WorkdirPaths
         unset($this->files[$path]);
         $this->removed[] = $path;
     }
+
+    #[Override]
+    public function removeWithin(WorkspaceId $workspaceId, WorkdirId $workdirId, string $relative): void
+    {
+        $this->removed[] = $this->path($workspaceId, $workdirId) . '/' . $relative;
+    }
 }
 
 final class StorageUsageForTest implements StorageUsage

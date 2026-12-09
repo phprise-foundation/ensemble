@@ -29,6 +29,7 @@ final readonly class PromptComposer
             $agent->whoAmI(),
             $this->whoBlock($agent),
             'Always write user-facing comments, notes and messages in ' . $agent->language() . '.',
+            'Install dependencies with dist/offline modes (for example composer install --prefer-dist and npm ci) and do not leave vendor, node_modules or build artifacts behind; the runner reclaims them after the run.',
             'For questions about your appearance or personal details, run `ens profile physical` (or `communication`, `personality`, `interests`). Do not load your profile for technical work; user-facing comments and descriptions are stylized by the platform.',
             $this->stageBlock($status, $role, $capabilities, $childTypes),
         ])));

@@ -1,5 +1,25 @@
 # STATE
 
+## Storage: 512 MiB persistido e 4 GiB transitório (2026-12-08)
+
+**Branch `feat/storage-guard` (ainda não mesclada).**
+
+- O limite persistido por workspace caiu de 2 GiB para **512 MiB**; é o gate
+  antes de cada run. Durante o run, o `OpenWardenExecutor` permite até **4 GiB**
+  e verifica o uso a cada 30s; ao passar, encerra o run e reporta: “the run
+  exceeded the 4 GiB transient storage limit; the current product does not
+  support this dependency footprint”.
+- `ReclaimDependencies` roda a cada sweep, quando **não há run ativo**: remove
+  `vendor`, `node_modules`, `frontend/node_modules`, `.venv`, `venv`, `target`,
+  `coverage`, `.phpunit.cache`, `.next`, `.nuxt`, `.turbo` e `.gradle`. Nunca
+  remove código-fonte.
+- Composer com `preferred-install dist` e caches compartilhados no Dockerfile
+  (`COMPOSER_HOME/CACHE`, npm, pip, go, cargo, gradle); o prompt orienta
+  instalação dist/offline e a não deixar dependências para trás.
+- Produção: `vendor` de 7,8 GiB do EWS-39 removido manualmente; workspace caiu
+  de 8,2 GiB para **201 MiB**. Auto-delete de branches no GitHub habilitado.
+- Bar: **259 PHPUnit / 1871 assertions**, Psalm 1, **405 frontend**.
+
 ## Merge apenas no dono do workdir (2026-12-07)
 
 **Branch `fix/merge-owner-visibility` (ainda não mesclada).**

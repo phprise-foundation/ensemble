@@ -68,7 +68,7 @@ final class UsageApiTest extends TestCase
             $token,
         )));
         self::assertSame(0, $usage['storage']['usedBytes']);
-        self::assertSame(2_147_483_648, $usage['storage']['limitBytes']);
+        self::assertSame(536_870_912, $usage['storage']['limitBytes']);
 
         $clean = $this->app->json($this->app->handle($this->app->request(
             'POST',
