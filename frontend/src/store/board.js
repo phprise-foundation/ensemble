@@ -76,6 +76,15 @@ function entityById(collection, id) {
   return (state[collection] ?? []).find((item) => item.id === id) ?? null
 }
 
+function upsertIssue(issue) {
+  const index = state.issues.findIndex((candidate) => candidate.id === issue.id)
+  if (index < 0) {
+    state.issues.push(issue)
+    return
+  }
+  state.issues.splice(index, 1, { ...state.issues[index], ...issue })
+}
+
 function realPayload(collection, data) {
   const drops = REAL_BODY_DROPS[collection] ?? ['id', 'workspaceId']
   const map = LEGACY_TO_REAL_KEYS[collection]
@@ -368,14 +377,35 @@ export const boardStore = {
   },
 
   async selectFound(issue) {
-    const index = state.issues.findIndex((candidate) => candidate.id === issue.id)
-    if (index >= 0) {
-      state.issues.splice(index, 1, { ...state.issues[index], ...issue })
-    } else {
-      state.issues.push(issue)
-    }
+    upsertIssue(issue)
     state.selectedIssueId = issue.id
     await hydrateIssue(issueOf(issue.id))
+  },
+
+  async readIssue(issueKey) {
+    try {
+      const payload = await request('GET', scoped(`/issues/${encodeURIComponent(issueKey)}`))
+      const issue = presented(payload)
+      if (!issue) {
+        return { issue: null, parent: null, children: [] }
+      }
+      upsertIssue(issue)
+      await hydrateIssue(issueOf(issue.id))
+      return {
+        issue: issueOf(issue.id),
+        parent: normalizeEntity('issues', payload?.parent ?? null),
+        children: (payload?.children ?? []).map((child) => normalizeEntity('issues', child)),
+      }
+    } catch (failure) {
+      if (failure?.status !== 404 && failure?.status !== 403) {
+        throw failure
+      }
+      return { issue: null, parent: null, children: [] }
+    }
+  },
+
+  selectLoaded(issueId) {
+    state.selectedIssueId = issueId
   },
 
   async loadBacklog(boardId) {
