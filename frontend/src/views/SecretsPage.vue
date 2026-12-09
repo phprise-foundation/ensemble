@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import AppIcon from '../components/AppIcon.vue'
+import EmptyState from '../components/EmptyState.vue'
 import SecretsSkeleton from '../components/skeletons/SecretsSkeleton.vue'
 import { boardStore } from '../store/board.js'
 import { dialog } from '../store/dialog.js'
@@ -150,7 +151,12 @@ function format(value) {
             </button>
           </span>
         </div>
-        <p v-if="!secrets.length" class="muted pad">No secrets yet.</p>
+        <EmptyState
+          v-if="!secrets.length && !error"
+          message="No secrets yet."
+          action-label="New secret"
+          @action="openCreate"
+        />
       </template>
     </div>
 

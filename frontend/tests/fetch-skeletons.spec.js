@@ -101,7 +101,7 @@ describe('SecretsPage loading states', () => {
     expect(wrapper.find('.table-row.head').exists()).toBe(true)
     expect(wrapper.findAll('.table .table-row')).toHaveLength(5)
     expect(wrapper.find('.visually-hidden[role="status"]').text()).toBe('Loading secrets…')
-    expect(wrapper.find('.table .muted.pad').exists()).toBe(false)
+    expect(wrapper.find('.table .empty-state').exists()).toBe(false)
 
     boardStore.state.secrets = [{ id: 's1', name: 'GitHub', updatedAt: '2026-01-01T00:00:00Z' }]
     pending.resolve()
@@ -111,7 +111,7 @@ describe('SecretsPage loading states', () => {
     expect(wrapper.find('.visually-hidden[role="status"]').exists()).toBe(false)
     expect(wrapper.findAll('.table .table-row')).toHaveLength(2)
     expect(wrapper.find('.table .table-row:not(.head)').text()).toContain('GitHub')
-    expect(wrapper.find('.table .muted.pad').exists()).toBe(false)
+    expect(wrapper.find('.table .empty-state').exists()).toBe(false)
   })
 
   it('shows the empty state only for a resolved and empty result', async () => {
@@ -120,14 +120,14 @@ describe('SecretsPage loading states', () => {
     const wrapper = mountSecrets()
     await flushPromises()
 
-    expect(wrapper.find('.table .muted.pad').exists()).toBe(false)
+    expect(wrapper.find('.table .empty-state').exists()).toBe(false)
 
     pending.resolve()
     await flushPromises()
 
     expect(wrapper.find('.visually-hidden[role="status"]').exists()).toBe(false)
     expect(wrapper.findAll('.table .table-row')).toHaveLength(1)
-    expect(wrapper.find('.table .muted.pad').text()).toBe('No secrets yet.')
+    expect(wrapper.find('.table .empty-state-message').text()).toBe('No secrets yet.')
   })
 })
 

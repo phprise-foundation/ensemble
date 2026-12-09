@@ -684,6 +684,23 @@ summary:focus-visible,
   margin: 0 0 6px;
 }
 
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  padding: 24px;
+}
+
+.empty-state-message {
+  margin: 0;
+  max-width: 640px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
 .badge {
   display: inline-flex;
   align-items: center;
