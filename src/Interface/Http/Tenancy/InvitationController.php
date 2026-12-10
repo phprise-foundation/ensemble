@@ -10,7 +10,7 @@ use App\Application\Tenancy\AcceptInvitation;
 use App\Application\Tenancy\CreateInvitation;
 use App\Application\Tenancy\ReadInvitation;
 use App\Domain\Exception\ValidationException;
-use App\Domain\Security\PlainPassword;
+use App\Domain\Security\StrongPassword;
 use App\Domain\Tenancy\Login;
 use App\Domain\Tenancy\MembershipRole;
 use App\Domain\Tenancy\PlanLimits;
@@ -63,7 +63,7 @@ final readonly class InvitationController
     {
         $body = JsonBody::from($request);
         $login = new Login(JsonBody::string($body, 'login') ?? '');
-        $password = new PlainPassword(JsonBody::string($body, 'password') ?? '');
+        $password = new StrongPassword(JsonBody::string($body, 'password') ?? '');
         $accepted = $this->acceptInvitation->execute(
             $token,
             JsonBody::string($body, 'workspaceName') ?? '',
@@ -72,7 +72,7 @@ final readonly class InvitationController
             $password,
             JsonBody::string($body, 'displayName') ?? '',
         );
-        $session = $this->authenticate->execute($login, $password);
+        $session = $this->authenticate->execute($login, $password->plain());
 
         return $this->responder->respond([
             'token' => $session->token(),

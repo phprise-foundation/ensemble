@@ -41,7 +41,7 @@ final class InvitationApiTest extends TestCase
             '/api/invites/' . $invite['token'] . '/accept',
             [
                 'login' => 'client',
-                'password' => 'client12345',
+                'password' => 'Client12345!',
                 'displayName' => 'Client',
                 'workspaceName' => 'Client Workspace',
                 'prefix' => 'cli',
@@ -73,7 +73,7 @@ final class InvitationApiTest extends TestCase
             '/api/invites/' . $invite['token'] . '/accept',
             [
                 'login' => 'second',
-                'password' => 'second12345',
+                'password' => 'Second12345!',
                 'displayName' => 'Second',
                 'workspaceName' => 'Second Workspace',
             ],
@@ -95,7 +95,7 @@ final class InvitationApiTest extends TestCase
             '/api/invites/' . $invite['token'] . '/accept',
             [
                 'login' => 'late',
-                'password' => 'late123456',
+                'password' => 'Late123456!',
                 'displayName' => 'Late',
                 'workspaceName' => 'Late Workspace',
             ],
@@ -135,7 +135,7 @@ final class InvitationApiTest extends TestCase
             '/api/invites/' . $token . '/accept',
             [
                 'login' => 'nobody',
-                'password' => 'nobody12345',
+                'password' => 'Nobody12345!',
                 'workspaceName' => 'Nowhere',
             ],
         ))->getStatusCode());
@@ -156,7 +156,7 @@ final class InvitationApiTest extends TestCase
             '/api/invites/' . $invite['token'] . '/accept',
             [
                 'login' => 'taken',
-                'password' => 'taken12345',
+                'password' => 'Taken12345!',
                 'workspaceName' => 'Conflict Workspace',
             ],
         ));
@@ -170,8 +170,40 @@ final class InvitationApiTest extends TestCase
             '/api/invites/' . $invite['token'] . '/accept',
             [
                 'login' => 'available',
-                'password' => 'available12345',
+                'password' => 'Available12345!',
                 'workspaceName' => 'Available Workspace',
+            ],
+        ));
+        self::assertSame(201, $accepted->getStatusCode());
+    }
+
+    public function testRejectsWeakPasswordAndKeepsInvitationUsable(): void
+    {
+        $invite = $this->createInvite();
+
+        $weak = $this->app->handle($this->app->request(
+            'POST',
+            '/api/invites/' . $invite['token'] . '/accept',
+            [
+                'login' => 'weak',
+                'password' => 'client12345',
+                'workspaceName' => 'Weak Workspace',
+            ],
+        ));
+        self::assertSame(422, $weak->getStatusCode());
+        self::assertSame('password', $this->app->json($weak, 422)['field']);
+
+        self::assertSame(200, $this->app->handle(
+            $this->app->request('GET', '/api/invites/' . $invite['token']),
+        )->getStatusCode());
+
+        $accepted = $this->app->handle($this->app->request(
+            'POST',
+            '/api/invites/' . $invite['token'] . '/accept',
+            [
+                'login' => 'strong',
+                'password' => 'Strong12345!',
+                'workspaceName' => 'Strong Workspace',
             ],
         ));
         self::assertSame(201, $accepted->getStatusCode());

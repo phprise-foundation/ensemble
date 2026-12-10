@@ -751,6 +751,18 @@ summary:focus-visible,
   font-size: 11px;
 }
 
+.invite-rules {
+  margin: -2px 0 2px;
+  padding-left: 18px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.invite-rule-ok {
+  color: var(--success);
+}
+
 .invite-error {
   margin: 0;
   color: var(--danger);

@@ -1,5 +1,22 @@
 # STATE
 
+## Política de senha no convite (2026-12-10)
+
+**Branch `fix/invite-password-policy` → release `v0.60.1`.**
+
+- O aceite do convite passou a exigir senha forte: **8 a 128 caracteres**, com
+  maiúscula, minúscula, número e caractere especial (espaço não conta como
+  especial). `StrongPassword` (Domain/Security) valida no backend antes de criar
+  usuário/workspace; senha fraca responde `422 { field: "password" }` e **não
+  consome** o convite.
+- O formulário ganhou **confirmação de senha** e checklist ao vivo das regras;
+  o submit fica desabilitado até a senha ser forte e as duas digitadas
+  coincidirem. A confirmação é só de UI; a API recebe apenas `password`.
+- Testes: `StrongPasswordTest` (regras) e integração cobrindo rejeição de senha
+  fraca com o convite ainda utilizável.
+- Bar: **282 PHPUnit / 2010 assertions** (2 warnings antigos em
+  `WorkspaceDefaultsApiTest`), Psalm 1, **409 frontend**.
+
 ## Convites de workspace com crédito trial (2026-12-10)
 
 **Merged into `main` (#277) → release `v0.60.0`.**
