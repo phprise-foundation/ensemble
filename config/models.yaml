@@ -1,3 +1,6 @@
+# `internal.run_budget_micros` is the provider-cost safety quota for one
+# agent + issue + status + day. The runner enforces it to stop runaway loops.
+# It is intentionally absent from /api/models and the UI.
 default: ens26.1-flash
 
 models:
@@ -19,6 +22,7 @@ models:
       economy: balanced
       max_output_tokens: 16K
       context_window: 32K
+      run_budget_micros: 200000  # $0.20 provider cost
 
   ens26.1-flash:
     name: Ensemble 26.1 Flash
@@ -38,6 +42,7 @@ models:
       economy: balanced
       max_output_tokens: 32K
       context_window: 64K
+      run_budget_micros: 300000  # $0.30 provider cost
 
   ens26.1-plus:
     name: Ensemble 26.1 Plus
@@ -57,6 +62,7 @@ models:
       economy: relaxed
       max_output_tokens: 32K
       context_window: 128K
+      run_budget_micros: 400000  # $0.40 provider cost
 
   ens26.1-pro:
     name: Ensemble 26.1 Pro
@@ -76,6 +82,7 @@ models:
       economy: relaxed
       max_output_tokens: 32K
       context_window: 256K
+      run_budget_micros: 550000  # $0.55 provider cost
 
   ens26.1-max:
     name: Ensemble 26.1 Max
@@ -95,3 +102,4 @@ models:
       economy: generous
       max_output_tokens: 64K
       context_window: 1M
+      run_budget_micros: 600000  # $0.60 provider cost

@@ -56,7 +56,7 @@ final readonly class ExecuteSweep
 
     private const MAX_ATTEMPTS = 5;
 
-    private const TARGET_RUN_COST_MICROS = 50_000;
+    private const EXPECTED_RUN_COST_MICROS = 50_000;
 
     public function __construct(
         private WorkspaceRepository $workspaces,
@@ -501,10 +501,28 @@ final readonly class ExecuteSweep
         int $attempt,
         ?Run $requested = null,
     ): void {
-        $factor = $this->catalog->resolve($agent->model())->internal()->budgetFactor();
+        $internal = $this->catalog->resolve($agent->model())->internal();
+        $factor = $internal->budgetFactor();
+        $quota = $internal->runBudgetMicros();
+        $spent = $this->usageLedger->actualCostFor(
+            $agent->id(),
+            $issue->id(),
+            $status->id(),
+            $now->setTime(0, 0),
+        );
+        $remainingQuota = max(0, $quota - $spent);
+        if ($remainingQuota <= 0) {
+            $this->report->quotaExceeded($issue, $agent, $status);
+            if ($requested !== null) {
+                $this->finishRequested($requested, 'the safety quota for this stage is exhausted', $now);
+            }
+
+            return;
+        }
         $available = $this->availableRetail($agent, $now, $requested);
         $reserve = $available === null ? null : min($available, $this->runReserve($factor));
-        $budget = $this->runBudget($agent, $now, $factor, $reserve);
+        $budget = $this->runBudget($agent, $now, $factor, $available, $remainingQuota);
+        $quotaBound = $budget === $remainingQuota;
         if ($budget <= 0) {
             if ($requested !== null) {
                 $this->finishRequested($requested, 'the workspace balance is exhausted', $now);
@@ -531,6 +549,7 @@ final readonly class ExecuteSweep
         $descriptionPath = $this->descriptionPath($run);
         $childrenPath = $this->childrenPath($run);
         $run->reserve($reserve);
+        $run->attachStatus($status->id());
         $run->start($prompt, $now, self::LEASE_SECONDS);
         if ($requested === null) {
             $this->runs->add($run);
@@ -670,6 +689,10 @@ final readonly class ExecuteSweep
         $run->complete($outcome, new DateTimeImmutable());
         $this->runs->update($run);
 
+        if ($outcome->budgetReached && $quotaBound) {
+            $this->blockOnExhaustedQuota($agent, $issue, $status, $now, $quota);
+        }
+
         if ($failure !== null) {
             $this->report->failed($issue, $failure[0], $failure[1]);
 
@@ -764,18 +787,41 @@ final readonly class ExecuteSweep
         return max(0, $available - $reserved);
     }
 
-    private function runBudget(Agent $agent, DateTimeImmutable $now, float $factor, ?int $reserve): int
-    {
-        $workspaceBudget = $reserve === null ? null : $this->costBudget($reserve, $factor);
-        $dailyBudget = $this->dailyBudget($agent, $now, $factor);
-        if ($workspaceBudget === null) {
-            return $dailyBudget ?? self::TARGET_RUN_COST_MICROS;
+    private function runBudget(
+        Agent $agent,
+        DateTimeImmutable $now,
+        float $factor,
+        ?int $availableMicros,
+        int $remainingQuotaMicros,
+    ): int {
+        $budget = $remainingQuotaMicros;
+        if ($availableMicros !== null) {
+            $budget = min($budget, $this->costBudget($availableMicros, $factor));
         }
-        if ($dailyBudget === null) {
-            return $workspaceBudget;
+        $dailyBudget = $this->dailyBudget($agent, $now, $factor);
+        if ($dailyBudget !== null) {
+            $budget = min($budget, $dailyBudget);
         }
 
-        return min($workspaceBudget, $dailyBudget);
+        return $budget;
+    }
+
+    private function blockOnExhaustedQuota(
+        Agent $agent,
+        Issue $issue,
+        Status $status,
+        DateTimeImmutable $now,
+        int $quota,
+    ): void {
+        $spent = $this->usageLedger->actualCostFor(
+            $agent->id(),
+            $issue->id(),
+            $status->id(),
+            $now->setTime(0, 0),
+        );
+        if ($spent >= $quota) {
+            $this->report->quotaExceeded($issue, $agent, $status);
+        }
     }
 
     private function dailyBudget(Agent $agent, DateTimeImmutable $now, float $factor): ?int
@@ -791,7 +837,7 @@ final readonly class ExecuteSweep
 
     private function runReserve(float $factor): int
     {
-        return (int) ceil((float) self::TARGET_RUN_COST_MICROS / $factor);
+        return (int) ceil((float) self::EXPECTED_RUN_COST_MICROS / $factor);
     }
 
     private function costBudget(int $retailMicros, float $factor): int

@@ -160,6 +160,11 @@ describe('ModelsPage loading states', () => {
     expect(wrapper.findAll('.crud-card')).toHaveLength(1)
     expect(wrapper.find('.crud-card').text()).toContain('Fast')
     expect(wrapper.find('.chip').text()).toBe('Default')
+    expect(wrapper.text()).toContain('Price')
+    expect(wrapper.text()).toContain('Capabilities')
+    expect(wrapper.text()).toContain('Cache hit')
+    expect(wrapper.text()).toContain('Cache miss')
+    expect(wrapper.text()).toContain('$1.000')
   })
 
   it('keeps the error branch without the content grid', async () => {

@@ -15,6 +15,7 @@ use App\Domain\Kanban\IssueCommentId;
 use App\Domain\Kanban\IssueEvent;
 use App\Domain\Kanban\IssueEventId;
 use App\Domain\Kanban\IssueEventType;
+use App\Domain\Kanban\Status;
 use App\Domain\Team\Agent;
 use App\Domain\Team\AgentId;
 use App\Domain\Tenancy\WorkspaceId;
@@ -42,6 +43,26 @@ final readonly class ReportStage
         $mention = $unblocker === null ? '' : "\n@" . $this->agentName($issue->workspaceId(), $unblocker) . ' please unblock.';
         $body = mb_substr('Run failed: ' . $summary . ($detail === '' ? '' : "\n" . $detail), 0, 900) . $mention;
         $this->comment($issue, $body, 'Run failed: ' . $summary);
+    }
+
+    public function quotaExceeded(Issue $issue, Agent $agent, Status $status): void
+    {
+        $unblocker = $this->unblockerOf($issue->workspaceId());
+        $issue->block(true);
+        if ($unblocker !== null) {
+            $issue->assign($unblocker);
+        }
+        $this->issues->update($issue);
+
+        $mention = $unblocker === null ? '' : "\n@" . $this->agentName($issue->workspaceId(), $unblocker) . ' please unblock.';
+        $body = mb_substr(
+            'Run safety quota reached for the "' . $status->name() . '" stage while ' . $agent->name() . ' was working.'
+            . "\nThe run was stopped to protect the workspace. Next agent: review what drove the token usage and try a different approach before unblocking."
+            . $mention,
+            0,
+            1023,
+        );
+        $this->comment($issue, $body, 'Run safety quota reached');
     }
 
     public function agentDescription(Issue $issue, Agent $agent, string $body): void
