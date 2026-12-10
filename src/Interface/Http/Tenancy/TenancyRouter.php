@@ -71,6 +71,7 @@ final readonly class TenancyRouter
         private TenancyErrorResponder $errors,
         private JsonResponder $responder,
         private UsageController $usage,
+        private InvitationController $invitations,
     ) {
     }
 
@@ -92,6 +93,9 @@ final readonly class TenancyRouter
         return match (true) {
             $method === 'POST' && $path === '/api/auth/login' => $this->sessions->login($request),
             $method === 'POST' && $path === '/api/auth/logout' => $this->sessions->logout($request),
+            $method === 'POST' && $this->isInvitesRoot($segments) => $this->invitations->create($request),
+            $method === 'GET' && $this->isInvite($segments) => $this->invitations->preview($segments[2] ?? ''),
+            $method === 'POST' && $this->isInviteAccept($segments) => $this->invitations->accept($request, $segments[2] ?? ''),
             $method === 'GET' && $path === '/api/me' => $this->sessions->me($request),
             $method === 'PATCH' && $path === '/api/me' => $this->sessions->patch($request),
             $method === 'GET' && $this->isModels($segments) => $this->models->list($request),
@@ -199,6 +203,27 @@ final readonly class TenancyRouter
             $method === 'DELETE' && $this->isRepository($segments) => $this->repositories->delete($request, $this->workspaceId($segments), $this->repositoryId($segments)),
             default => $this->responder->error('not found', 404),
         };
+    }
+
+    /** @param list<string> $segments */
+    private function isInvitesRoot(array $segments): bool
+    {
+        return $segments === ['api', 'invites'];
+    }
+
+    /** @param list<string> $segments */
+    private function isInvite(array $segments): bool
+    {
+        return count($segments) === 3 && $segments[0] === 'api' && $segments[1] === 'invites';
+    }
+
+    /** @param list<string> $segments */
+    private function isInviteAccept(array $segments): bool
+    {
+        return count($segments) === 4
+            && $segments[0] === 'api'
+            && $segments[1] === 'invites'
+            && $segments[3] === 'accept';
     }
 
     /** @param list<string> $segments */

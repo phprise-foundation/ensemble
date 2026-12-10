@@ -12,6 +12,7 @@ final class TenancyPaths
             || $path === '/api/me'
             || str_starts_with($path, '/api/users')
             || str_starts_with($path, '/api/workspaces')
-            || $path === '/api/models';
+            || $path === '/api/models'
+            || str_starts_with($path, '/api/invites');
     }
 }
