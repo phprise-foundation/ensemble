@@ -119,7 +119,7 @@ onMounted(loadInvitation)
         <input
           v-model="form.login"
           class="input"
-          name="login"
+          id="invite-login"
           autocomplete="username"
           :aria-invalid="errorField === 'login' ? 'true' : undefined"
         />
@@ -127,7 +127,7 @@ onMounted(loadInvitation)
 
       <label class="invite-field">
         <span>Display name</span>
-        <input v-model="form.displayName" class="input" name="displayName" autocomplete="name" />
+        <input v-model="form.displayName" class="input" id="invite-display-name" autocomplete="name" />
       </label>
 
       <label class="invite-field">
@@ -135,7 +135,7 @@ onMounted(loadInvitation)
         <input
           v-model="form.password"
           class="input"
-          name="password"
+          id="invite-password"
           type="password"
           autocomplete="new-password"
           :aria-invalid="errorField === 'password' ? 'true' : undefined"
@@ -148,7 +148,7 @@ onMounted(loadInvitation)
         <input
           v-model="form.workspaceName"
           class="input"
-          name="workspaceName"
+          id="invite-workspace-name"
           autocomplete="organization"
           :aria-invalid="errorField === 'name' ? 'true' : undefined"
         />
@@ -159,7 +159,7 @@ onMounted(loadInvitation)
         <input
           v-model="form.prefix"
           class="input"
-          name="prefix"
+          id="invite-prefix"
           maxlength="10"
           placeholder="Derived from the workspace name"
           :aria-invalid="errorField === 'prefix' ? 'true' : undefined"

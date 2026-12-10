@@ -32,11 +32,11 @@ function mountPage() {
 }
 
 async function fillForm(wrapper) {
-  await wrapper.find('input[name="login"]').setValue('client')
-  await wrapper.find('input[name="displayName"]').setValue('Client')
-  await wrapper.find('input[name="password"]').setValue('client12345')
-  await wrapper.find('input[name="workspaceName"]').setValue('Client Workspace')
-  await wrapper.find('input[name="prefix"]').setValue('CLI')
+  await wrapper.find('#invite-login').setValue('client')
+  await wrapper.find('#invite-display-name').setValue('Client')
+  await wrapper.find('#invite-password').setValue('client12345')
+  await wrapper.find('#invite-workspace-name').setValue('Client Workspace')
+  await wrapper.find('#invite-prefix').setValue('CLI')
 }
 
 describe('InviteAcceptPage', () => {
