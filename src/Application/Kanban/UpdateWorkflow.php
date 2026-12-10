@@ -21,12 +21,15 @@ final readonly class UpdateWorkflow
     ) {
     }
 
-    public function execute(User $actor, WorkspaceId $workspaceId, WorkflowId $id, ?string $name): Workflow
+    public function execute(User $actor, WorkspaceId $workspaceId, WorkflowId $id, ?string $name, ?int $priority = null): Workflow
     {
         $this->guard->assertManager($actor, $workspaceId);
         $workflow = $this->workflows->find($workspaceId, $id) ?? throw NotFoundException::workflow();
         if ($name !== null) {
             $workflow->rename($name);
+        }
+        if ($priority !== null) {
+            $workflow->changePriority($priority);
         }
         $workflow->touch(new DateTimeImmutable());
         $this->workflows->update($workflow);

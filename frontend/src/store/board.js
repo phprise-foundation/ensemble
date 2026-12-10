@@ -5,7 +5,8 @@ import { session } from './session.js'
 const scoped = (path) => `/api/workspaces/${session.workspaceId}${path}`
 const issueOf = (issueId) => state.issues.find((issue) => issue.id === issueId)
 const presented = (payload) => normalizeEntity('issues', payload?.issue ?? payload ?? null)
-const orderKeyOf = (issue) => issue.position ?? Date.parse(issue.enteredAt ?? '') ?? 0
+const orderKeyOf = (issue) => issue.rank ?? 0
+const statusPositionOf = (issue) => boardStore.status(issue.statusId)?.position ?? 0
 
 const REAL_ROUTES = {
   workspaces: { key: 'workspace', path: () => '/api/workspaces', editPath: (data) => `/api/workspaces/${data.id}` },
@@ -258,7 +259,7 @@ export const boardStore = {
     }
     return state.issues
       .filter((issue) => !issue.archived && column.statusIds.includes(issue.statusId))
-      .sort((a, b) => orderKeyOf(a) - orderKeyOf(b))
+      .sort((a, b) => statusPositionOf(b) - statusPositionOf(a) || orderKeyOf(a) - orderKeyOf(b))
   },
 
   canUserMove(fromStatusId, toStatusId) {
@@ -460,7 +461,7 @@ export const boardStore = {
       issue.assigneeId = update.assigneeId ?? null
       issue.blocked = Boolean(update.blocked)
       issue.readyToMerge = Boolean(update.readyToMerge)
-      issue.position = update.position
+      issue.rank = update.rank
       issue.enteredAt = update.enteredAt
       issue.updatedAt = update.updatedAt
     }

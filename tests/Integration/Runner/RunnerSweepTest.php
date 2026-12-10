@@ -278,6 +278,45 @@ final class RunnerSweepTest extends TestCase
         $this->agents->add($this->agent);
     }
 
+    public function testSweepsTheStatusClosestToTheEndFirst(): void
+    {
+        $late = new Status(
+            StatusId::generate(),
+            $this->workspaceId,
+            $this->workflowId,
+            Slug::fromName('Late'),
+            'Late',
+            StatusType::Transitional,
+            '#ff0000',
+            new Position(50),
+            null,
+            null,
+            new RoleIds([$this->coderRoleId]),
+        );
+        $this->statuses->add($late);
+        $lateIssue = new Issue(
+            IssueId::generate(),
+            new IssueKey('KAN-2'),
+            $this->workspaceId,
+            $this->issueTypeId,
+            $late->id(),
+            'Late priority',
+            'Deliver first.',
+            'admin',
+            null,
+            new FieldValues(),
+            workdirId: $this->workdirId,
+            rank: 1,
+        );
+        $this->issues->add($lateIssue);
+        $this->attachPending();
+        $this->sweep();
+
+        self::assertCount(2, $this->executor->prompts);
+        self::assertStringContainsString('Late priority', $this->executor->prompts[0]);
+        self::assertStringContainsString('Ship the runner', $this->executor->prompts[1]);
+    }
+
     public function testSweepVisiblySkipsWhenUnboundAndRunsWhenBound(): void
     {
         $this->sweep();

@@ -342,19 +342,26 @@ async function drop(columnId, beforeId) {
     return endDrag()
   }
   const column = columns.value.find((candidate) => candidate.id === columnId)
+  const sameColumn = column.statusIds.includes(issue.statusId)
   let statusId = issue.statusId
-  if (!column.statusIds.includes(statusId)) {
+  if (!sameColumn) {
     statusId = column.statusIds.find((candidate) => boardStore.canUserMove(issue.statusId, candidate))
   }
-  const list = boardStore.issuesForColumn(columnId).filter((candidate) => candidate.id !== id)
-  let index = list.length
-  if (beforeId) {
-    const position = list.findIndex((candidate) => candidate.id === beforeId)
-    if (position >= 0) {
-      index = position
+  const payload = { columnId, statusId }
+  if (sameColumn) {
+    const list = boardStore
+      .issuesForColumn(columnId)
+      .filter((candidate) => candidate.id !== id && candidate.statusId === issue.statusId)
+    let index = list.length
+    if (beforeId) {
+      const position = list.findIndex((candidate) => candidate.id === beforeId)
+      if (position >= 0) {
+        index = position
+      }
     }
+    payload.position = index
   }
-  await boardStore.moveIssue(id, { columnId, statusId, position: index })
+  await boardStore.moveIssue(id, payload)
   endDrag()
 }
 </script>

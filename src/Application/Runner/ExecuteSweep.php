@@ -107,7 +107,7 @@ final readonly class ExecuteSweep
         if (! $this->hasBalance($workspaceId, $now)) {
             return;
         }
-        foreach ($this->issues->forWorkspace($workspaceId) as $issue) {
+        foreach ($this->issues->forWorkspaceByPriority($workspaceId) as $issue) {
             if ($issue->archived() || $issue->blocked() || $issue->readyToMerge() || in_array($issue->id()->value(), $requestedIssues, true)) {
                 continue;
             }
@@ -1088,7 +1088,7 @@ final readonly class ExecuteSweep
     private function advanceWaitingParents(WorkspaceId $workspaceId): void
     {
         $owned = $this->ownedStatusIds($workspaceId);
-        foreach ($this->issues->forWorkspace($workspaceId) as $issue) {
+        foreach ($this->issues->forWorkspaceByPriority($workspaceId) as $issue) {
             if ($issue->blocked() || in_array($issue->statusId()->value(), $owned, true)) {
                 continue;
             }

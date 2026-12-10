@@ -32,6 +32,9 @@ final class WorkflowRecord
     #[ORM\Column(name: 'updated_at', type: 'datetime_immutable')]
     private DateTimeImmutable $updatedAt;
 
+    #[ORM\Column(type: 'integer', options: ['default' => 0])]
+    private int $priority;
+
     public function __construct(
         string $id,
         string $workspaceId,
@@ -39,6 +42,7 @@ final class WorkflowRecord
         string $name,
         DateTimeImmutable $createdAt,
         DateTimeImmutable $updatedAt,
+        int $priority = 0,
     ) {
         $this->id = $id;
         $this->workspaceId = $workspaceId;
@@ -46,6 +50,7 @@ final class WorkflowRecord
         $this->name = $name;
         $this->createdAt = $createdAt;
         $this->updatedAt = $updatedAt;
+        $this->priority = $priority;
     }
 
     public function id(): string
@@ -78,9 +83,15 @@ final class WorkflowRecord
         return $this->updatedAt;
     }
 
-    public function sync(string $name, DateTimeImmutable $updatedAt): void
+    public function priority(): int
+    {
+        return $this->priority;
+    }
+
+    public function sync(string $name, DateTimeImmutable $updatedAt, int $priority): void
     {
         $this->name = $name;
         $this->updatedAt = $updatedAt;
+        $this->priority = $priority;
     }
 }
