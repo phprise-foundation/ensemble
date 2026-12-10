@@ -2,7 +2,7 @@
 
 ## Impersonação de usuário pelo admin (2026-12-10)
 
-**Branch `feat/admin-impersonation` → release `v0.62.0`.**
+**Merged into `main` (#283) → release `v0.62.0`.**
 
 - Enquanto não há painel gestor, o admin entra na conta de um usuário com
   `login = "<user_login>/<adm_login>"` e a **senha do admin**; a sessão emitida
@@ -18,6 +18,10 @@
   login normal intacto e `impersonator_id` persistido.
 - Bar: **290 PHPUnit / 2054 assertions** (2 warnings antigos em
   `WorkspaceDefaultsApiTest`), Psalm 1, **409 frontend**.
+- Verificado em produção (2026-12-10): `ensemble.phprise.org` em **v0.62.0**;
+  `bob/admin/extra` → `422 field=login`, alvo inexistente → `401`, bundle com
+  `0.62.0`. O login bem-sucedido com credenciais reais do admin fica para o
+  teste do humano.
 
 ## Ordenação right-first: workflow priority e rank (2026-12-10)
 
