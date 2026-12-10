@@ -1,5 +1,28 @@
 # STATE
 
+## Ordenação right-first: workflow priority e rank (2026-12-10)
+
+**Branch `feat/workflow-priority-rank` → release v0.61.0.**
+
+- `workflows.priority` explícito e editável na criação/edição do workflow
+  (menor roda primeiro). Seed: **Subtask 1**, **Story 2**, **Epic 3**. Os
+  workflows existentes recebem a prioridade pelo `issue_type.level` (2→1,
+  1→2, 0→3) em uma migração de uma vez.
+- A issue deixou de ter `position` por status e passou a ter **`rank` por
+  workflow**, único em `(workflow_id, rank)`. A ordem de exibição e do runner é
+  `workflow.priority ASC, status.position DESC, rank ASC`; o rank só desempata
+  **dentro do mesmo status**.
+- Arrastar para outra coluna muda só o status (o rank permanece); arrastar
+  dentro da mesma coluna reordena o rank. A reordenação usa um offset
+  temporário para não violar o índice único.
+- Migração: renomeia `issues.position` → `rank`, adiciona `workflow_id` e
+  preenche ambos preservando a ordem atual; o runner consulta o workflow pelo
+  issue type, então issues antigas sem `workflow_id` continuam participando.
+- API: issues expõem `rank` (o `position` de issue saiu); o endpoint de move
+  continua recebendo o índice da coluna em `position`. A página de workflow
+  ganhou o campo de prioridade.
+- Bar: **285 PHPUnit / 2025 assertions**, Psalm 1, **409 frontend**.
+
 ## Política de senha no convite (2026-12-10)
 
 **Branch `fix/invite-password-policy` → release `v0.60.1`.**
