@@ -41,6 +41,22 @@ The first slice exposes `POST /api/auth/login`, `POST /api/auth/logout`,
 `GET/POST/PATCH/DELETE /api/workspaces` with members. Non-members receive
 `404`; workspaces are fully isolated.
 
+Until self-service exists, an admin can create a single-use invitation that
+bootstraps a workspace and its owner. Only the token hash is stored; the link
+expires (24h by default) and is invalidated on first use:
+
+```bash
+curl -X POST localhost:8081/api/invites \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"creditMicros":5000000,"expiresInHours":24}'
+# => {"invite":{"token":"…","url":"…/#/invite/…","creditMicros":5000000,…}}
+```
+
+`GET /api/invites/{token}` previews the invitation and
+`POST /api/invites/{token}/accept` creates the user, the workspace (owner
+membership), the trial bonus and the session. Set `ENSEMBLE_APP_URL` to the
+public SPA base so the returned `url` points at the right host.
+
 P1a adds the workflow chain under `/api/workspaces/{workspace}`:
 
 ```

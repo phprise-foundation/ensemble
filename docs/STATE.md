@@ -1,5 +1,35 @@
 # STATE
 
+## Convites de workspace com crédito trial (2026-12-10)
+
+**Branch `feat/workspace-invites` (ainda não mesclada).**
+
+- Onboarding assistido enquanto não existe self-service: um admin gera um link
+  de **uso único** que cria usuário + workspace (owner) e já autentica o
+  convidado.
+- `POST /api/invites` (somente admin global) recebe `creditMicros` (default
+  **5.000.000**, crédito trial) e `expiresInHours` (default **24h**, máx. 168) e
+  devolve `{ invite: { token, url, creditMicros, expiresAt, … } }`. Só o
+  **SHA-256 do token** é persistido; a URL sai apenas na criação.
+- `GET /api/invites/{token}` (público) pré-visualiza o convite: `404` para
+  token desconhecido, `410` (`unavailable`) para usado/expirado.
+- `POST /api/invites/{token}/accept` (público) recebe `login`, `password`,
+  `displayName`, `workspaceName` e `prefix` opcional (derivado do nome). O
+  convidado define o workspace; o crédito entra como **bônus trial de 30 dias**
+  (`grantBonus`), saldo pago fica 0. A resposta traz `token` de sessão, `user` e
+  `workspace` (owner), então a UI cai direto no board.
+- Uso único garantido por transação + lock pessimista no token; falha no meio
+  (ex.: login duplicado, `409`) faz rollback e **não** consome o convite.
+- `ProvisionWorkspace` foi extraído de `CreateWorkspace` para que o convite
+  reuse as mesmas regras (plano/limite, bônus, membership owner, seed) dentro da
+  transação do aceite.
+- SPA: rota pública `/app/#/invite/<token>` (`InviteAcceptPage.vue`), fora do
+  gate de login; mostra o crédito trial, valida erros por campo e já entra
+  logado. `ENSEMBLE_APP_URL` define a base do link (fallback: host da request +
+  `/app`); sem UI de geração ainda, o endpoint é chamado pelo admin.
+- Bar: **279 PHPUnit / 1996 assertions** (2 warnings antigos em
+  `WorkspaceDefaultsApiTest`), Psalm 1, **408 frontend**.
+
 ## Cota de segurança por modelo e catálogo na UI (2026-12-10)
 
 **Branch `feat/run-safety-quota` → release v0.59.0.**

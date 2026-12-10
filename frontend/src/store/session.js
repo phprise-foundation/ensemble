@@ -93,6 +93,14 @@ export const session = {
     state.signedIn = true
     return payload.user
   },
+  async acceptInvite(inviteToken, data) {
+    const payload = await request('POST', `/api/invites/${encodeURIComponent(inviteToken)}/accept`, data)
+    setToken(payload.token)
+    applyUser(payload.user)
+    await applyWorkspaces()
+    state.signedIn = true
+    return payload
+  },
   async updateProfile({ displayName, avatar }) {
     const payload = await request('PATCH', '/api/me', {
       ...(displayName !== undefined ? { displayName } : {}),

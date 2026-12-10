@@ -219,6 +219,25 @@ bootstrap. Development PostgreSQL is provisioned by `docker-compose.dev.yml`
 (never used in production). The legacy SQLite board remains isolated and will
 be removed when the workspace workflow API and the frontend cutover land.
 
+## Invitations (self-service bootstrap)
+
+Until public self-service exists, an admin bootstraps a client with a
+single-use invitation. `Domain/Tenancy/Invitation` stores the SHA-256 hash of
+the token (never the token), the trial credit, the expiry (24h by default) and,
+after use, the user and workspace it created. `DoctrineInvitationRepository`
+locks the token row with `PESSIMISTIC_WRITE`, so two concurrent acceptances
+cannot both succeed; a failed acceptance (for example a duplicate login) rolls
+the provision back and leaves the invitation usable.
+
+The endpoints are `POST /api/invites` (global admin only) and the public
+`GET /api/invites/{token}` + `POST /api/invites/{token}/accept`. Acceptance
+creates the user, the workspace with the guest as owner, the trial bonus for
+`creditMicros` (`grantBonus`, 30 days) and seeds the workspace defaults, then
+returns a session token so the guest lands signed in. `ProvisionWorkspace`
+holds the shared creation rules for `CreateWorkspace` and the invitation flow.
+The returned URL is built from `ENSEMBLE_APP_URL` (falling back to the request
+host) and targets the SPA route `/app/#/invite/{token}`.
+
 ## Kanban workflow model (P1)
 
 The product workflow lives in `Domain/Kanban`: `Workflow`, `IssueType`,
