@@ -81,6 +81,16 @@ final class TenancyTestApp
         $this->bootstrap->clearEntityManager();
     }
 
+    public function impersonatedBy(string $token): ?string
+    {
+        $value = $this->entityManager->getConnection()->fetchOne(
+            'SELECT impersonator_id FROM sessions WHERE token_hash = :hash',
+            ['hash' => hash('sha256', $token)],
+        );
+
+        return is_string($value) ? $value : null;
+    }
+
     public function login(string $login, string $password): string
     {
         $response = $this->handle($this->request('POST', '/api/auth/login', [

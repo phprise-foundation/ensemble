@@ -238,6 +238,17 @@ holds the shared creation rules for `CreateWorkspace` and the invitation flow.
 The returned URL is built from `ENSEMBLE_APP_URL` (falling back to the request
 host) and targets the SPA route `/app/#/invite/{token}`.
 
+## Admin impersonation
+
+Until a user-management panel exists, an admin can sign in as another user by
+sending `<user_login>/<admin_login>` as the login and the admin password to
+`POST /api/auth/login`. `ImpersonateUser` validates that the second login is an
+admin and that the password matches that admin, then issues a session for the
+target user. Unknown targets, non-admin impersonators and wrong passwords all
+return the same `401`; a malformed value (not exactly one slash) is `422`. The
+session records the admin in `sessions.impersonator_id` and expires in 8 hours;
+normal logins keep their 30-day session.
+
 ## Kanban workflow model (P1)
 
 The product workflow lives in `Domain/Kanban`: `Workflow`, `IssueType`,

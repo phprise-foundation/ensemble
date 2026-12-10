@@ -1,5 +1,24 @@
 # STATE
 
+## Impersonação de usuário pelo admin (2026-12-10)
+
+**Branch `feat/admin-impersonation` → release `v0.62.0`.**
+
+- Enquanto não há painel gestor, o admin entra na conta de um usuário com
+  `login = "<user_login>/<adm_login>"` e a **senha do admin**; a sessão emitida
+  pertence ao usuário alvo (não ao admin).
+- `ImpersonateUser` exige que o segundo login exista, seja admin e que a senha
+  confira; alvo inexistente, impersonador não-admin e senha errada respondem
+  todos `401` (sem enumerar contas). Formato inválido (≠ 1 barra) → `422 login`.
+- Login normal segue igual (`30 dias`). Sessão de impersonação expira em
+  **8 horas** e grava o admin em `sessions.impersonator_id` (auditoria via SQL;
+  ainda sem indicador visual nem painel).
+- Testes de integração: entrada como `bob/admin` com senha do admin, senha do
+  alvo rejeitada, não-admin bloqueado, alvo inexistente, formato inválido,
+  login normal intacto e `impersonator_id` persistido.
+- Bar: **290 PHPUnit / 2054 assertions** (2 warnings antigos em
+  `WorkspaceDefaultsApiTest`), Psalm 1, **409 frontend**.
+
 ## Ordenação right-first: workflow priority e rank (2026-12-10)
 
 **Branch `feat/workflow-priority-rank` → release v0.61.0.**
