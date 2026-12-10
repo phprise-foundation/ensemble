@@ -21,6 +21,7 @@ const form = reactive({
   login: '',
   displayName: '',
   password: '',
+  passwordConfirmation: '',
   workspaceName: '',
   prefix: '',
 })
@@ -33,8 +34,29 @@ const creditLabel = computed(() => {
   return `US$ ${(micros / 1_000_000).toFixed(2)}`
 })
 
-const canSubmit = computed(() =>
-  form.login.trim() !== '' && form.password.length >= 8 && form.workspaceName.trim() !== '' && !submitting.value,
+const passwordRules = computed(() => [
+  { label: 'At least 8 characters', ok: form.password.length >= 8 },
+  { label: 'One uppercase letter', ok: /[A-Z]/.test(form.password) },
+  { label: 'One lowercase letter', ok: /[a-z]/.test(form.password) },
+  { label: 'One number', ok: /[0-9]/.test(form.password) },
+  { label: 'One special character', ok: /[^A-Za-z0-9\s]/.test(form.password) },
+])
+
+const passwordStrong = computed(() => passwordRules.value.every((rule) => rule.ok))
+const passwordsMatch = computed(
+  () => form.password !== '' && form.password === form.passwordConfirmation,
+)
+const confirmationError = computed(
+  () => form.passwordConfirmation !== '' && form.password !== form.passwordConfirmation,
+)
+
+const canSubmit = computed(
+  () =>
+    form.login.trim() !== '' &&
+    passwordStrong.value &&
+    passwordsMatch.value &&
+    form.workspaceName.trim() !== '' &&
+    !submitting.value,
 )
 
 function messageFor(error) {
@@ -65,6 +87,9 @@ async function loadInvitation() {
 }
 
 async function submit() {
+  if (!canSubmit.value) {
+    return
+  }
   error.value = ''
   errorField.value = ''
   submitting.value = true
@@ -138,9 +163,30 @@ onMounted(loadInvitation)
           id="invite-password"
           type="password"
           autocomplete="new-password"
+          aria-describedby="invite-password-rules"
           :aria-invalid="errorField === 'password' ? 'true' : undefined"
         />
-        <small class="invite-hint">At least 8 characters.</small>
+      </label>
+      <ul id="invite-password-rules" class="invite-rules">
+        <li v-for="rule in passwordRules" :key="rule.label" :class="{ 'invite-rule-ok': rule.ok }">
+          {{ rule.ok ? '✓' : '•' }} {{ rule.label }}
+        </li>
+      </ul>
+
+      <label class="invite-field">
+        <span>Confirm password</span>
+        <input
+          v-model="form.passwordConfirmation"
+          class="input"
+          id="invite-password-confirmation"
+          type="password"
+          autocomplete="new-password"
+          :aria-invalid="confirmationError ? 'true' : undefined"
+          :aria-describedby="confirmationError ? 'invite-password-mismatch' : undefined"
+        />
+        <small v-if="confirmationError" id="invite-password-mismatch" class="invite-error">
+          Passwords do not match.
+        </small>
       </label>
 
       <label class="invite-field">

@@ -7,7 +7,7 @@ namespace App\Application\Tenancy;
 use App\Domain\Contract\Tenancy\InvitationRepository;
 use App\Domain\Contract\Tenancy\UnitOfWork;
 use App\Domain\Exception\NotFoundException;
-use App\Domain\Security\PlainPassword;
+use App\Domain\Security\StrongPassword;
 use App\Domain\Tenancy\InvitationTokenHash;
 use App\Domain\Tenancy\Login;
 use App\Domain\Tenancy\WorkspacePrefix;
@@ -28,7 +28,7 @@ final readonly class AcceptInvitation
         string $workspaceName,
         ?WorkspacePrefix $prefix,
         Login $login,
-        PlainPassword $password,
+        StrongPassword $password,
         string $displayName,
     ): AcceptedInvitation {
         /** @var AcceptedInvitation $accepted */
@@ -45,7 +45,7 @@ final readonly class AcceptInvitation
             ) ?? throw NotFoundException::invitation();
             $now = new DateTimeImmutable();
             $invitation->assertUsable($now);
-            $user = $this->registerUser->execute($login, $password, $displayName, false);
+            $user = $this->registerUser->execute($login, $password->plain(), $displayName, false);
             $workspace = $this->provision->execute(
                 $user,
                 $workspaceName,
