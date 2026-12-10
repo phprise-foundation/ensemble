@@ -232,6 +232,7 @@ final class YamlWorkspaceDefaults implements WorkspaceDefaults
                 $workspaceId,
                 new Slug($key),
                 $this->text($item, 'name', 'workflows.name'),
+                priority: $this->optionalInt($item, 'priority') ?? 10,
             );
             $this->workflows->add($workflow);
 

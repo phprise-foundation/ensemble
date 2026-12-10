@@ -10,9 +10,11 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Entity]
 #[ORM\Table(name: 'issues')]
 #[ORM\UniqueConstraint(name: 'uniq_issues_workspace_key', columns: ['workspace_id', 'key'])]
+#[ORM\UniqueConstraint(name: 'uniq_issues_workflow_rank', columns: ['workflow_id', 'rank'])]
 #[ORM\Index(name: 'idx_issues_workspace', columns: ['workspace_id'])]
 #[ORM\Index(name: 'idx_issues_status', columns: ['status_id'])]
 #[ORM\Index(name: 'idx_issues_type', columns: ['issue_type_id'])]
+#[ORM\Index(name: 'idx_issues_workflow', columns: ['workflow_id'])]
 final class IssueRecord
 {
     #[ORM\Id]
@@ -27,6 +29,9 @@ final class IssueRecord
 
     #[ORM\Column(name: 'issue_type_id', type: 'string', length: 32)]
     private string $issueTypeId;
+
+    #[ORM\Column(name: 'workflow_id', type: 'string', length: 32, nullable: true)]
+    private ?string $workflowId;
 
     #[ORM\Column(name: 'status_id', type: 'string', length: 32)]
     private string $statusId;
@@ -72,7 +77,7 @@ final class IssueRecord
     private DateTimeImmutable $enteredAt;
 
     #[ORM\Column(type: 'integer', options: ['default' => 0])]
-    private int $position;
+    private int $rank;
 
     #[ORM\Column(name: 'archived_at', type: 'datetime_immutable', nullable: true)]
     private ?DateTimeImmutable $archivedAt;
@@ -96,9 +101,10 @@ final class IssueRecord
         DateTimeImmutable $createdAt,
         DateTimeImmutable $updatedAt,
         DateTimeImmutable $enteredAt,
-        int $position,
+        int $rank,
         bool $readyToMerge = false,
         ?DateTimeImmutable $archivedAt = null,
+        ?string $workflowId = null,
     ) {
         $this->id = $id;
         $this->workspaceId = $workspaceId;
@@ -118,8 +124,9 @@ final class IssueRecord
         $this->createdAt = $createdAt;
         $this->updatedAt = $updatedAt;
         $this->enteredAt = $enteredAt;
-        $this->position = $position;
+        $this->rank = $rank;
         $this->archivedAt = $archivedAt;
+        $this->workflowId = $workflowId;
     }
 
     public function id(): string { return $this->id; }
@@ -142,7 +149,9 @@ final class IssueRecord
     public function createdAt(): DateTimeImmutable { return $this->createdAt; }
     public function updatedAt(): DateTimeImmutable { return $this->updatedAt; }
     public function enteredAt(): DateTimeImmutable { return $this->enteredAt; }
-    public function position(): int { return $this->position; }
+    public function rank(): int { return $this->rank; }
+
+    public function workflowId(): ?string { return $this->workflowId; }
     public function archivedAt(): ?DateTimeImmutable { return $this->archivedAt; }
 
     /** @param array<string, mixed> $fieldValues */
@@ -157,7 +166,7 @@ final class IssueRecord
         ?string $workdirId,
         DateTimeImmutable $updatedAt,
         DateTimeImmutable $enteredAt,
-        int $position,
+        int $rank,
         bool $readyToMerge,
         ?DateTimeImmutable $archivedAt = null,
     ): void {
@@ -172,7 +181,7 @@ final class IssueRecord
         $this->workdirId = $workdirId;
         $this->updatedAt = $updatedAt;
         $this->enteredAt = $enteredAt;
-        $this->position = $position;
+        $this->rank = $rank;
         $this->archivedAt = $archivedAt;
     }
 }

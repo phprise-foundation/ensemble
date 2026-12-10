@@ -21,6 +21,7 @@ final class Workflow
         string $name,
         private readonly ?DateTimeImmutable $createdAt = null,
         ?DateTimeImmutable $updatedAt = null,
+        private int $priority = 0,
     ) {
         $this->name = new StringObject($this->validName($name));
         $this->updatedAt = $updatedAt;
@@ -39,6 +40,19 @@ final class Workflow
     public function key(): Slug
     {
         return $this->key;
+    }
+
+    public function priority(): int
+    {
+        return $this->priority;
+    }
+
+    public function changePriority(int $priority): void
+    {
+        if ($priority < 0) {
+            throw new ValidationException('priority', 'Workflow priority must not be negative.');
+        }
+        $this->priority = $priority;
     }
 
     public function name(): string

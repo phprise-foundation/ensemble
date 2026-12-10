@@ -242,11 +242,12 @@ function editBoard(board) {
 function addWorkflow() {
   openEditor(
     'workflow',
-    { id: '', name: '', workspaceId: workspaceId.value, templateId: '' },
+    { id: '', name: '', workspaceId: workspaceId.value, templateId: '', priority: 10 },
     'New workflow',
     [
       { key: 'id', label: 'ID', hint: 'letters, digits or dashes' },
       { key: 'name', label: 'Name' },
+      { key: 'priority', label: 'Priority (lower runs first)', type: 'number' },
       {
         key: 'templateId',
         label: 'Start from a template (optional)',
@@ -260,6 +261,7 @@ function addWorkflow() {
 function editWorkflow(workflow) {
   openEditor('workflow', { ...workflow, __existing: true }, 'Edit workflow', [
     { key: 'name', label: 'Name' },
+    { key: 'priority', label: 'Priority (lower runs first)', type: 'number' },
   ])
 }
 

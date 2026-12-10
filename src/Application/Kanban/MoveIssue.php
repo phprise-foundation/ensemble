@@ -80,40 +80,39 @@ final readonly class MoveIssue
                 null,
                 $at,
             ));
-            $this->reindex($workspaceId, $previous);
             if ($target->archivesOnEntry() && $this->delivery !== null) {
                 $this->delivery->archive($issue, $at);
             }
+
+            return $issue;
         }
-        $this->place($workspaceId, $target->id(), $issue, $position);
+        $this->reorderStatus($workspaceId, $target->id(), $issueType->workflowId(), $issue, $position);
 
         return $issue;
     }
 
-    private function place(WorkspaceId $workspaceId, StatusId $statusId, Issue $issue, ?int $index): void
-    {
-        $others = array_values(array_filter(
-            $this->issues->forStatuses($workspaceId, new StatusIds([$statusId])),
+    private function reorderStatus(
+        WorkspaceId $workspaceId,
+        StatusId $statusId,
+        WorkflowId $workflowId,
+        Issue $issue,
+        int $index,
+    ): void {
+        $current = $this->issues->forStatuses($workspaceId, new StatusIds([$statusId]));
+        $ranks = array_map(static fn(Issue $candidate): int => $candidate->rank(), $current);
+        sort($ranks);
+        $offset = $this->issues->maxRank($workspaceId, $workflowId) + count($current) + 1;
+        foreach ($current as $candidate) {
+            $candidate->changeRank($candidate->rank() + $offset);
+            $this->issues->update($candidate);
+        }
+        $ordered = array_values(array_filter(
+            $current,
             static fn(Issue $candidate): bool => $candidate->id()->value() !== $issue->id()->value(),
         ));
-        $target = $index === null ? count($others) : max(0, min($index, count($others)));
-        array_splice($others, $target, 0, [$issue]);
-        $this->reposition($others);
-    }
-
-    private function reindex(WorkspaceId $workspaceId, StatusId $statusId): void
-    {
-        $this->reposition($this->issues->forStatuses($workspaceId, new StatusIds([$statusId])));
-    }
-
-    /** @param list<Issue> $issues */
-    private function reposition(array $issues): void
-    {
-        foreach ($issues as $position => $candidate) {
-            if ($candidate->position() === $position) {
-                continue;
-            }
-            $candidate->reposition($position);
+        array_splice($ordered, max(0, min($index, count($ordered))), 0, [$issue]);
+        foreach ($ordered as $position => $candidate) {
+            $candidate->changeRank($ranks[$position]);
             $this->issues->update($candidate);
         }
     }

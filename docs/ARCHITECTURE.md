@@ -270,6 +270,17 @@ definitions, and append status history on every move. Comments are separate
 records; the issue detail returns both. `DoctrineIssueKeyGenerator` locks the
 workspace sequence row before issuing the next key.
 
+Workflows carry an explicit `priority` (lower runs first), editable in the
+workflow editors. Issues carry a per-workflow `rank`, unique in
+`(workflow_id, rank)`, which is only the tie-break **within the same status**:
+the display and the runner order by workflow priority, `status.position`
+descending, then `rank` ascending. Dragging across columns changes only the
+status; dragging inside a column reorders the rank. The ordering migration
+renames the old per-status `position` to `rank`, adds `workflow_id` and
+backfills both preserving the previous visual order; the runner query joins the
+workflow through the issue type so legacy rows still participate until the
+backfill runs.
+
 ## Teams, roles and profiles (P2a)
 
 `Domain/Team` owns the team layer. A `Team` belongs to a workspace and groups

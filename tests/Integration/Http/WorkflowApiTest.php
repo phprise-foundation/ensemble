@@ -213,6 +213,42 @@ final class WorkflowApiTest extends TestCase
         self::assertSame(409, $issueTypeDelete->getStatusCode());
     }
 
+    public function testSetsAndUpdatesTheWorkflowPriority(): void
+    {
+        $created = $this->app->json($this->app->handle($this->app->request(
+            'POST',
+            '/api/workspaces/' . $this->workspaceId . '/workflows',
+            ['name' => 'Priority', 'key' => 'priority', 'priority' => 7],
+            $this->adminToken,
+        )), 201);
+        self::assertSame(7, $created['workflow']['priority']);
+
+        $updated = $this->app->json($this->app->handle($this->app->request(
+            'PATCH',
+            '/api/workspaces/' . $this->workspaceId . '/workflows/' . $created['workflow']['id'],
+            ['priority' => 1],
+            $this->adminToken,
+        )));
+        self::assertSame(1, $updated['workflow']['priority']);
+    }
+
+    public function testTheSeedSetsTheWorkflowPriorities(): void
+    {
+        $data = $this->app->json($this->app->handle($this->app->request(
+            'GET',
+            '/api/workspaces/' . $this->workspaceId . '/workflows',
+            [],
+            $this->adminToken,
+        )));
+        $byKey = [];
+        foreach ($data['workflows'] as $workflow) {
+            $byKey[$workflow['key']] = $workflow['priority'];
+        }
+        self::assertSame(1, $byKey['subtask-workflow']);
+        self::assertSame(2, $byKey['story-workflow']);
+        self::assertSame(3, $byKey['epic-workflow']);
+    }
+
     public function testUpdatesWorkflowAndIssueType(): void
     {
         $workflow = $this->createWorkflow('Standard', 'standard');

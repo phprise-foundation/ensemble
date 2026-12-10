@@ -269,7 +269,7 @@ final class IssueApiTest extends TestCase
         self::assertSame(404, $response->getStatusCode());
     }
 
-    public function testIssuesKeepPositionInsideTheStatusAndCanBeReordered(): void
+    public function testIssuesKeepRankInsideTheStatusAndCanBeReordered(): void
     {
         $first = $this->createIssue(['summary' => 'First positioned']);
         $second = $this->createIssue(['summary' => 'Second positioned']);
@@ -286,15 +286,15 @@ final class IssueApiTest extends TestCase
                 $data['issues'],
                 static fn(array $issue): bool => $issue['statusId'] === $statusId,
             ));
-            usort($issues, static fn(array $left, array $right): int => $left['position'] <=> $right['position']);
+            usort($issues, static fn(array $left, array $right): int => $left['rank'] <=> $right['rank']);
 
             return array_map(
-                static fn(array $issue): array => [$issue['key'], $issue['position']],
+                static fn(array $issue): array => [$issue['key'], $issue['rank']],
                 $issues,
             );
         };
 
-        self::assertSame([[$first, 0], [$second, 1], [$third, 2]], $byStatus($this->refiningId));
+        self::assertSame([[$first, 1], [$second, 2], [$third, 3]], $byStatus($this->refiningId));
 
         $this->app->json($this->app->handle($this->app->request(
             'POST',
@@ -302,7 +302,7 @@ final class IssueApiTest extends TestCase
             ['statusId' => $this->refiningId, 'position' => 0],
             $this->adminToken,
         )));
-        self::assertSame([[$third, 0], [$first, 1], [$second, 2]], $byStatus($this->refiningId));
+        self::assertSame([[$third, 1], [$first, 2], [$second, 3]], $byStatus($this->refiningId));
 
         $this->app->json($this->app->handle($this->app->request(
             'POST',
@@ -310,8 +310,8 @@ final class IssueApiTest extends TestCase
             ['statusId' => $this->refinedId],
             $this->adminToken,
         )));
-        self::assertSame([[$third, 0], [$second, 1]], $byStatus($this->refiningId));
-        self::assertSame([[$first, 0]], $byStatus($this->refinedId));
+        self::assertSame([[$third, 1], [$second, 3]], $byStatus($this->refiningId));
+        self::assertSame([[$first, 2]], $byStatus($this->refinedId));
     }
 
     /** @param array<string, mixed> $overrides */
