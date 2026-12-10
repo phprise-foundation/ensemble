@@ -24,6 +24,7 @@ final readonly class StrongPassword
         return $this->password;
     }
 
+    /** @param non-empty-string $pattern */
     private function requireMatch(string $pattern, string $value, string $requirement): void
     {
         if (preg_match($pattern, $value) !== 1) {
