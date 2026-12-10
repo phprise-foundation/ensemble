@@ -36,6 +36,19 @@ curl -X POST localhost:8081/api/auth/login \
   -d '{"login":"admin","password":"admin1234"}'
 ```
 
+While there is no user-management panel, an admin can enter another account by
+using `<user_login>/<admin_login>` as the login and the **admin** password:
+
+```bash
+curl -X POST localhost:8081/api/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"login":"bob/admin","password":"<admin password>"}'
+```
+
+The returned session belongs to `bob` (not to the admin). The admin id is
+recorded in `sessions.impersonator_id` for audit and the session expires in
+8 hours.
+
 The first slice exposes `POST /api/auth/login`, `POST /api/auth/logout`,
 `GET /api/me`, admin-only `GET/POST /api/users`, and
 `GET/POST/PATCH/DELETE /api/workspaces` with members. Non-members receive

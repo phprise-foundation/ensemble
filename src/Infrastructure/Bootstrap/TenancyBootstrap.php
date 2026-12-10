@@ -59,6 +59,7 @@ use App\Application\Kanban\ValidateBoardFilters;
 use App\Application\Kanban\ValidateColumnStatuses;
 use App\Application\Kanban\ValidateFieldValues;
 use App\Application\Security\AuthenticateUser;
+use App\Application\Security\ImpersonateUser;
 use App\Application\Security\CreateSecret;
 use App\Application\Security\DeleteSecret;
 use App\Application\Security\ListSecrets;
@@ -257,7 +258,9 @@ final readonly class TenancyBootstrap
         $memberships = new DoctrineMembershipRepository($entityManager, new MembershipRecordMapper());
         $sessions = new DoctrineSessionRepository($entityManager, new SessionRecordMapper());
         $hasher = new ArgonPasswordHasher();
-        $authenticate = new AuthenticateUser($users, $sessions, $hasher, new RandomTokenGenerator());
+        $tokens = new RandomTokenGenerator();
+        $authenticate = new AuthenticateUser($users, $sessions, $hasher, $tokens);
+        $impersonate = new ImpersonateUser($users, $sessions, $hasher, $tokens);
         $guard = new WorkspaceGuard($workspaces, $memberships);
         $currentUser = new ReadCurrentUser($sessions, $users);
         $userPresenter = new UserPresenter();
@@ -335,6 +338,7 @@ final readonly class TenancyBootstrap
         return new TenancyRouter(
             new SessionController(
                 $authenticate,
+                $impersonate,
                 $currentUser,
                 new UpdateUser($users),
                 $sessions,
