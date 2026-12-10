@@ -1,5 +1,33 @@
 # STATE
 
+## Cota de segurança por modelo e catálogo na UI (2026-12-10)
+
+**Branch `feat/run-safety-quota` → release v0.59.0.**
+
+- `internal.run_budget_micros` entrou no `config/models.yaml` como **trava de
+  segurança** de custo real de provider por `agent + issue + status + dia`.
+  É explícita no YAML, mas **não** aparece em `/api/models` nem na UI. Valores:
+  Lite **$0.20**, Flash **$0.30**, Plus **$0.40**, Pro **$0.55**, Max **$0.60**.
+  Critério: ~3× o maior run bem-sucedido observado, 12–22× a mediana e 10–17
+  requests de janela cheia.
+- O `runs` passou a guardar o `status_id` em que o run começou; a cota soma o
+  `actual_cost_micros` do ledger por agente/issue/status desde a meia-noite.
+  Status diferente tem cota própria, então outras atividades do card continuam.
+- Orçamento do run = `min(cota restante, saldo disponível × budget_factor,
+  daily restante × budget_factor)`. A **reserva** no saldo continua no custo
+  esperado (~$0,05/factor), não na cota — Max reserva ~$0,33, não $4.
+- Estouro da cota **bloqueia** o card (`blocked`), assigna o unblocker e deixa
+  um comentário genérico para o próximo agente avaliar e tentar outra
+  abordagem. Card bloqueado é ignorado pelo sweep: **não há retentativa** e a
+  cota restante limita qualquer outra tentativa.
+- Estouro de **saldo/daily** não é cota: não bloqueia como cota e mantém o
+  comportamento antigo (skip/retry).
+- Página Models refeita em duas seções: **Price** (Input com subníveis
+  `Cache hit`/`Cache miss`, e Output; por 1M, 3 casas decimais) e
+  **Capabilities** (economy, janela, output cap, RPM, TPM). Layout em grid,
+  empilhando no mobile; a cota não aparece.
+- Bar: **273 PHPUnit / 1941 assertions**, Psalm 1, **405 frontend**.
+
 ## Tiers por modelo e warden v0.8.2 (2026-12-09)
 
 **Branch `feat/model-tiers-v081` → release v0.58.0.**

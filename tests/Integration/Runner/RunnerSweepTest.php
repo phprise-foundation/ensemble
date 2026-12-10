@@ -377,6 +377,91 @@ final class RunnerSweepTest extends TestCase
         self::assertCount(1, $this->executor->executions);
     }
 
+    public function testBlocksTheCardWhenTheSafetyQuotaForTheStatusIsSpent(): void
+    {
+        $this->failRunWithActualCost($this->inboxId, 300_000);
+        $this->attachPending();
+        $this->sweep();
+
+        self::assertSame([], $this->executor->executions);
+        $issue = $this->issues->find($this->workspaceId, $this->issue->key()) ?? self::fail('the issue vanished');
+        self::assertTrue($issue->blocked());
+        $comments = $this->comments->forIssue($this->workspaceId, $issue->id());
+        self::assertNotEmpty($comments);
+        self::assertStringContainsString('Run safety quota reached', $comments[0]->body());
+    }
+
+    public function testTheSafetyQuotaIsPerStatus(): void
+    {
+        $this->failRunWithActualCost($this->testingId, 300_000);
+        $this->attachPending();
+        $this->sweep();
+
+        self::assertCount(1, $this->executor->contexts);
+        self::assertSame(300_000, $this->executor->contexts[0]->remainingBudgetMicros());
+        $issue = $this->issues->find($this->workspaceId, $this->issue->key()) ?? self::fail('the issue vanished');
+        self::assertFalse($issue->blocked());
+    }
+
+    public function testTheRunBudgetIsTheRemainingQuota(): void
+    {
+        $this->failRunWithActualCost($this->inboxId, 100_000);
+        $this->attachPending();
+        $this->sweep();
+
+        self::assertCount(1, $this->executor->contexts);
+        self::assertSame(200_000, $this->executor->contexts[0]->remainingBudgetMicros());
+    }
+
+    public function testABudgetExitBlocksTheCardWithoutRetrying(): void
+    {
+        $this->executor->budgetReached = true;
+        $this->executor->usage = new UsageReport([
+            new ModelUsage('glm-5.3-flash', UsagePlan::Paid, 1, 0, 0, 0, 0, 0, 300_000),
+        ]);
+        $this->attachPending();
+        $this->sweep();
+
+        $runs = $this->runs->forIssue($this->workspaceId, $this->issue->id());
+        self::assertCount(1, $runs);
+        self::assertSame('failed', $runs[0]->state()->value);
+        $issue = $this->issues->find($this->workspaceId, $this->issue->key()) ?? self::fail('the issue vanished');
+        self::assertTrue($issue->blocked());
+
+        $this->sweep();
+        self::assertCount(1, $this->executor->executions);
+    }
+
+    public function testABalanceLimitedBudgetExitDoesNotBlockAsQuota(): void
+    {
+        $workspace = $this->workspaces->find($this->workspaceId) ?? self::fail('workspace vanished');
+        $workspace->changeCredit(10_000);
+        $this->workspaces->update($workspace);
+        $this->executor->budgetReached = true;
+        $this->executor->usage = new UsageReport([
+            new ModelUsage('glm-5.3-flash', UsagePlan::Paid, 1, 0, 0, 0, 0, 0, 3_000),
+        ]);
+        $this->attachPending();
+        $this->sweep();
+
+        self::assertCount(1, $this->executor->contexts);
+        self::assertSame(3_000, $this->executor->contexts[0]->remainingBudgetMicros());
+        $issue = $this->issues->find($this->workspaceId, $this->issue->key()) ?? self::fail('the issue vanished');
+        self::assertFalse($issue->blocked());
+    }
+
+    public function testASuccessfulRunDoesNotBlockWhenItConsumesTheQuota(): void
+    {
+        $this->executor->usage = new UsageReport([
+            new ModelUsage('glm-5.3-flash', UsagePlan::Paid, 1, 0, 0, 0, 0, 0, 300_000),
+        ]);
+        $this->attachPending();
+        $this->sweep();
+
+        $issue = $this->issues->find($this->workspaceId, $this->issue->key()) ?? self::fail('the issue vanished');
+        self::assertFalse($issue->blocked());
+    }
+
     public function testKeepsTheModelTokenRateWhenTheAgentHasNoLimit(): void
     {
         $this->recordUsage(0, 1, 4_000_000);
@@ -462,7 +547,7 @@ final class RunnerSweepTest extends TestCase
         $runs = $this->runs->forIssue($this->workspaceId, $this->issue->id());
         self::assertCount(1, $runs);
         self::assertSame(166_667, $runs[0]->budgetMicros());
-        self::assertSame(50_000, $this->executor->contexts[0]->remainingBudgetMicros());
+        self::assertSame(300_000, $this->executor->contexts[0]->remainingBudgetMicros());
     }
 
     public function testAnActiveReservationReducesTheAvailableBalance(): void
@@ -681,6 +766,34 @@ final class RunnerSweepTest extends TestCase
         self::assertSame('failed', $runs[0]->state()->value);
         self::assertSame('the run lost its lease', $runs[0]->reason());
         self::assertSame('succeeded', $runs[1]->state()->value);
+    }
+
+    private function failRunWithActualCost(StatusId $statusId, int $actualMicros): void
+    {
+        $run = new Run(
+            RunId::generate(),
+            $this->workspaceId,
+            $this->agent->id(),
+            $this->issue->id(),
+            RunState::Claimed,
+            null,
+            1,
+        );
+        $run->attachStatus($statusId);
+        $run->start('prior attempt', new DateTimeImmutable('-1 minute'), 1800);
+        $run->complete(Outcome::failed('prior failure'), new DateTimeImmutable('-1 minute'));
+        $this->runs->add($run);
+        (new DoctrineRunUsageRepository($this->entityManager, new RunUsageRecordMapper()))->record(new RunUsage(
+            RunUsageId::generate(),
+            $run->id(),
+            $this->workspaceId,
+            $this->agent->id(),
+            $this->issue->id(),
+            new ModelId('ens26.1-flash'),
+            new ModelUsage('glm-5.3-flash', UsagePlan::Paid, 1, 0, 0, 0, 0, 0, $actualMicros),
+            $actualMicros,
+            new DateTimeImmutable(),
+        ));
     }
 
     private function recordUsage(
@@ -1479,6 +1592,8 @@ final class RecordedExecutor implements AgentExecutor
 
     public ?UsageReport $usage = null;
 
+    public bool $budgetReached = false;
+
     /** @var list<string> */
     public array $comments = [];
 
@@ -1493,6 +1608,10 @@ final class RecordedExecutor implements AgentExecutor
 
         if ($this->failure !== null) {
             return Outcome::failed($this->failure);
+        }
+
+        if ($this->budgetReached) {
+            return Outcome::budgetReached('the run reached its cost budget', $this->usage);
         }
 
         if ($this->outcome !== null) {

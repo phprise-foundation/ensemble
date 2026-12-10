@@ -81,6 +81,7 @@ final readonly class YamlModelCatalog
             $this->optional($entry, 'fallback_model'),
             $this->optional($entry, 'subagent'),
             $this->optional($entry, 'fallback_subagent'),
+            $this->budgetMicros($entry, $id),
             $this->factor($entry, $id),
             $this->economy($entry, $id),
             $this->tokens($entry, 'context_window', $id),
@@ -170,6 +171,26 @@ final readonly class YamlModelCatalog
         }
 
         return (int) $entry[$key];
+    }
+
+    /** @param array<array-key, mixed> $entry */
+    private function budgetMicros(array $entry, string $id): int
+    {
+        if (! isset($entry['run_budget_micros']) || ! is_numeric($entry['run_budget_micros'])) {
+            throw new ValidationException(
+                'models',
+                sprintf('Model "%s" needs a numeric "run_budget_micros".', $id),
+            );
+        }
+        $micros = (int) $entry['run_budget_micros'];
+        if ($micros <= 0) {
+            throw new ValidationException(
+                'models',
+                sprintf('Model "%s" needs a positive "run_budget_micros".', $id),
+            );
+        }
+
+        return $micros;
     }
 
     /** @param array<array-key, mixed> $entry */

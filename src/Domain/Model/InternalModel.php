@@ -13,6 +13,7 @@ final readonly class InternalModel
         private string $fallback,
         private string $subagent,
         private string $fallbackSubagent,
+        private int $runBudgetMicros,
         private float $budgetFactor = 0.2,
         private string $economy = 'balanced',
         private int $contextWindow = 0,
@@ -20,6 +21,9 @@ final readonly class InternalModel
     ) {
         if (trim($model) === '') {
             throw new ValidationException('internal', 'The internal model reference is required.');
+        }
+        if ($runBudgetMicros <= 0) {
+            throw new ValidationException('internal', 'The internal run budget must be positive.');
         }
         if ($budgetFactor <= 0.0 || $budgetFactor > 1.0) {
             throw new ValidationException('internal', 'The internal budget factor must be between 0 and 1.');
@@ -53,6 +57,11 @@ final readonly class InternalModel
     public function fallbackSubagent(): string
     {
         return $this->fallbackSubagent;
+    }
+
+    public function runBudgetMicros(): int
+    {
+        return $this->runBudgetMicros;
     }
 
     public function budgetFactor(): float

@@ -511,6 +511,21 @@ run (the same reason is deduplicated). Below the budget, the remaining USD is
 sent to open-warden as `--budget`, so a single run cannot overshoot the daily
 limit.
 
+Each model also declares `internal.run_budget_micros`, a **provider-cost
+safety quota** for one agent + issue + status + day. It is intentionally not
+exposed by `/api/models` or the UI. The run budget is the minimum of the
+remaining quota, the available workspace credit converted by `budget_factor`,
+and the remaining agent daily budget. The run records the status it started in
+so the ledger can sum actual cost per agent/issue/status/day. The workspace
+reservation stays on the expected run cost (not the quota), so a large quota
+does not freeze the balance.
+
+When the quota is exhausted, the runner blocks the issue (`blocked` flag),
+assigns the unblocker and writes a generic comment; blocked issues are skipped
+by the sweep, so the run is not retried. A budget exit caused by the workspace
+balance or the agent daily budget is **not** a quota overflow and keeps the
+normal retry/skip behavior.
+
 ## Workspace defaults
 
 `config/workspace-defaults.yaml` describes the team, roles, profiles, agents,
