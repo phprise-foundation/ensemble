@@ -2,7 +2,7 @@
 
 ## Convites de workspace com crédito trial (2026-12-10)
 
-**Branch `feat/workspace-invites` (ainda não mesclada).**
+**Merged into `main` (#277) → release `v0.60.0`.**
 
 - Onboarding assistido enquanto não existe self-service: um admin gera um link
   de **uso único** que cria usuário + workspace (owner) e já autentica o
@@ -29,6 +29,12 @@
   `/app`); sem UI de geração ainda, o endpoint é chamado pelo admin.
 - Bar: **279 PHPUnit / 1996 assertions** (2 warnings antigos em
   `WorkspaceDefaultsApiTest`), Psalm 1, **408 frontend**.
+- Verificado em produção (2026-12-10): `ensemble.phprise.org` em **v0.60.0**,
+  `/api/health` ok e `/api/invites/<token>` responde `404` JSON
+  (`invitation not found`) para token inválido; a rota `invite` está no bundle.
+- Pendência operacional: definir
+  `ENSEMBLE_APP_URL=https://ensemble.phprise.org/app` no `.env` da VPS para o
+  link do convite não depender do proxy (`X-Forwarded-Proto` já é lido).
 
 ## Cota de segurança por modelo e catálogo na UI (2026-12-10)
 
