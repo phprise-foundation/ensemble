@@ -26,7 +26,11 @@ final class AppUrl
             return '/app';
         }
 
-        $scheme = $uri->getScheme() === '' ? 'https' : $uri->getScheme();
+        $forwarded = $request->getHeaderLine('X-Forwarded-Proto');
+        $scheme = $forwarded === '' ? $uri->getScheme() : explode(',', $forwarded)[0];
+        if ($scheme === '') {
+            $scheme = 'https';
+        }
 
         return $scheme . '://' . $host . '/app';
     }

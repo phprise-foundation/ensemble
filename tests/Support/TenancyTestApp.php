@@ -71,6 +71,16 @@ final class TenancyTestApp
         $this->bootstrap->clearEntityManager();
     }
 
+    public function expireInvitation(string $token): void
+    {
+        $this->entityManager->getConnection()->executeStatement(
+            'UPDATE invitations SET expires_at = :past WHERE token_hash = :hash',
+            ['past' => (new \DateTimeImmutable('-1 minute'))->format('Y-m-d H:i:s'), 'hash' => hash('sha256', $token)],
+        );
+        $this->entityManager->clear();
+        $this->bootstrap->clearEntityManager();
+    }
+
     public function login(string $login, string $password): string
     {
         $response = $this->handle($this->request('POST', '/api/auth/login', [

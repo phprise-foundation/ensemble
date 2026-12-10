@@ -728,6 +728,35 @@ summary:focus-visible,
   margin-top: 8px;
 }
 
+.session-ended .invite-box {
+  width: min(420px, 92vw);
+  align-items: stretch;
+  text-align: left;
+}
+
+.invite-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.invite-field .input {
+  width: 100%;
+}
+
+.invite-hint {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.invite-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 13px;
+}
+
 body.drawer-locked {
   overflow: hidden;
 }

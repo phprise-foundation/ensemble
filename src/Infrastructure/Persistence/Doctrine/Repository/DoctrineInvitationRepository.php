@@ -56,7 +56,7 @@ final readonly class DoctrineInvitationRepository implements InvitationRepositor
         return $record === null ? null : $this->mapper->toDomain($record);
     }
 
-    private function findRecord(InvitationTokenHash $tokenHash, ?int $lockMode = null): ?InvitationRecord
+    private function findRecord(InvitationTokenHash $tokenHash, ?LockMode $lockMode = null): ?InvitationRecord
     {
         $query = $this->entityManager
             ->createQueryBuilder()

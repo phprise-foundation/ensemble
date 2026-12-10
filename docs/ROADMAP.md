@@ -188,7 +188,9 @@ once v1 is live):
 - GitHub `Environment` manual approval on the release deploy + image
   annotations (`org.opencontainers.*` version provenance).
 - R2 artifacts for workdirs, multi-writer sessions and snapshots.
-- Onboarding/registration, rate limiting, i18n, metrics read model.
+- Onboarding/registration: single-use invite with workspace+owner and trial
+  credit (done); public self-service signup, rate limiting, i18n, metrics read
+  model pending.
 - GitLab/Bitbucket providers; import of the 161 local issues (P6).
 
 ## Active plan — agent autonomy (RFC-driven)
