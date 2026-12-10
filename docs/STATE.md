@@ -2,7 +2,7 @@
 
 ## Política de senha no convite (2026-12-10)
 
-**Branch `fix/invite-password-policy` → release `v0.60.1`.**
+**Merged into `main` (#279) → release `v0.60.1`.**
 
 - O aceite do convite passou a exigir senha forte: **8 a 128 caracteres**, com
   maiúscula, minúscula, número e caractere especial (espaço não conta como
@@ -16,6 +16,9 @@
   fraca com o convite ainda utilizável.
 - Bar: **282 PHPUnit / 2010 assertions** (2 warnings antigos em
   `WorkspaceDefaultsApiTest`), Psalm 1, **409 frontend**.
+- Verificado em produção (2026-12-10): `ensemble.phprise.org` em **v0.60.1**;
+  aceite com senha fraca responde `422 field=password`, senha forte com token
+  inexistente responde `404`, e o bundle contém a confirmação e o checklist.
 
 ## Convites de workspace com crédito trial (2026-12-10)
 
