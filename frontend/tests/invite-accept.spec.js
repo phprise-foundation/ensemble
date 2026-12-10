@@ -34,7 +34,8 @@ function mountPage() {
 async function fillForm(wrapper) {
   await wrapper.find('#invite-login').setValue('client')
   await wrapper.find('#invite-display-name').setValue('Client')
-  await wrapper.find('#invite-password').setValue('client12345')
+  await wrapper.find('#invite-password').setValue('Client12345!')
+  await wrapper.find('#invite-password-confirmation').setValue('Client12345!')
   await wrapper.find('#invite-workspace-name').setValue('Client Workspace')
   await wrapper.find('#invite-prefix').setValue('CLI')
 }
@@ -64,7 +65,7 @@ describe('InviteAcceptPage', () => {
 
     expect(sessionStore.acceptInvite).toHaveBeenCalledWith('invite-token', {
       login: 'client',
-      password: 'client12345',
+      password: 'Client12345!',
       displayName: 'Client',
       workspaceName: 'Client Workspace',
       prefix: 'CLI',
@@ -83,6 +84,29 @@ describe('InviteAcceptPage', () => {
     expect(wrapper.text()).toContain('Invitation unavailable')
     expect(wrapper.text()).toContain('already been used or has expired')
     expect(wrapper.find('form').exists()).toBe(false)
+  })
+
+  it('keeps submit disabled until the password is strong and confirmed', async () => {
+    client.request.mockResolvedValue({ invite: { creditMicros: 1_000_000 } })
+
+    const wrapper = mountPage()
+    await flushPromises()
+    await wrapper.find('#invite-login').setValue('client')
+    await wrapper.find('#invite-workspace-name').setValue('Client Workspace')
+    await wrapper.find('#invite-password').setValue('weakpass')
+    await wrapper.find('#invite-password-confirmation').setValue('weakpass')
+
+    expect(wrapper.text()).toContain('One uppercase letter')
+    expect(wrapper.find('button[type="submit"]').attributes('disabled')).toBeDefined()
+
+    await wrapper.find('#invite-password').setValue('Client12345!')
+    await wrapper.find('#invite-password-confirmation').setValue('Other12345!')
+
+    expect(wrapper.text()).toContain('Passwords do not match.')
+    expect(wrapper.find('button[type="submit"]').attributes('disabled')).toBeDefined()
+
+    await wrapper.find('#invite-password-confirmation').setValue('Client12345!')
+    expect(wrapper.find('button[type="submit"]').attributes('disabled')).toBeUndefined()
   })
 
   it('keeps the form and shows the field error when registration fails', async () => {
