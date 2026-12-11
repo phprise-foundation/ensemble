@@ -769,6 +769,23 @@ summary:focus-visible,
   font-size: 13px;
 }
 
+.api-reference-page {
+  height: 100%;
+  min-height: 0;
+  overflow: auto;
+}
+
+.api-reference-empty {
+  margin: 0;
+  padding: 24px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.api-reference-entry {
+  margin-top: 4px;
+}
+
 body.drawer-locked {
   overflow: hidden;
 }

@@ -249,6 +249,36 @@ return the same `401`; a malformed value (not exactly one slash) is `422`. The
 session records the admin in `sessions.impersonator_id` and expires in 8 hours;
 normal logins keep their 30-day session.
 
+## API route catalog and OpenAPI
+
+`RouteCatalog` is the single list of HTTP routes (method, path, handler, auth,
+summary, tag) for the tenancy API and the legacy board API. `bin/routes` reads it
+directly, with `--json`, `--method` and `--path` filters, so discovery never
+depends on a generated artifact. A contract test compares the catalog with the
+actions dispatched by `TenancyRouter` and reflects every handler, which makes a
+new route without a catalog entry fail the suite.
+
+`OpenApiSpec` turns the catalog into an OpenAPI 3.1 document (bearer and legacy
+board security schemes, path parameters and generic error responses).
+`bin/openapi` writes `var/api/openapi.yaml` and `.json` at build time; the files
+stay outside the web root. The runtime document is served only to admins at
+`GET /api/docs/openapi.json`, and the SPA exposes it at `/api-reference` with
+Scalar. Scalar is configured with `hiddenClients` for every stack and
+`defaultHttpClient: http/http1.1`, so only the REST/HTTP example is rendered.
+
+## Trial credit adjustments
+
+`Workspace` trial credit remains a single bonus with one `bonusExpiresAt`.
+`POST /api/workspaces/{workspace}/credits/trial` (admin only) adds to
+`bonusMicros` without touching the expiry; `.../trial/remove` subtracts from the
+remaining balance and rejects an over-removal with `409`. Paid workspaces and
+expired trials return `409`; normal removal never reduces below zero. The
+`credit_adjustments` ledger records the actor, kind (`trial_grant`, `trial_add`,
+`trial_remove`), amount, optional reason and the resulting bonus snapshot in the
+same transaction as the workspace update, which is locked with
+`PESSIMISTIC_WRITE`. The initial grant written by `ProvisionWorkspace` is
+recorded too.
+
 ## Kanban workflow model (P1)
 
 The product workflow lives in `Domain/Kanban`: `Workflow`, `IssueType`,

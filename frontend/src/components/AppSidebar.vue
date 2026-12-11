@@ -660,6 +660,10 @@ async function removeEntity(kind, id, label) {
               <span class="label">Integrations</span>
             </RouterLink>
           </div>
+          <RouterLink v-if="session.isAdmin" class="nav-entry api-reference-entry" to="/api-reference" title="API Reference">
+            <AppIcon name="issues" size="18" />
+            <span>API Reference</span>
+          </RouterLink>
         </div>
       </div>
     </nav>

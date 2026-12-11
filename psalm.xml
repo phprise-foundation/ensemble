@@ -32,6 +32,8 @@
                 <file name="src/Infrastructure/Persistence/Doctrine/Repository/DoctrineRunUsageRepository.php" />
                 <file name="src/Infrastructure/Runner/NullTextStyler.php" />
                 <file name="src/Infrastructure/Runner/SiliconFlowTextStyler.php" />
+                <file name="src/Interface/Http/Api/OpenApiSpec.php" />
+                <file name="src/Interface/Http/Api/RouteCatalog.php" />
             </errorLevel>
         </UnusedClass>
     </issueHandlers>

@@ -13,6 +13,7 @@ final class TenancyPaths
             || str_starts_with($path, '/api/users')
             || str_starts_with($path, '/api/workspaces')
             || $path === '/api/models'
-            || str_starts_with($path, '/api/invites');
+            || str_starts_with($path, '/api/invites')
+            || $path === '/api/docs/openapi.json';
     }
 }

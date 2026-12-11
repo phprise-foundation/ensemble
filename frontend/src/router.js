@@ -29,6 +29,7 @@ export const router = createRouter({
     { path: '/secrets', name: 'secrets', component: SecretsPage, meta: { title: 'Secrets', feature: null } },
     { path: '/models', name: 'models', component: ModelsPage, meta: { title: 'Models', feature: null } },
     { path: '/integrations', name: 'integrations', component: IntegrationsPage, meta: { title: 'Integrations', feature: null } },
+    { path: '/api-reference', name: 'api-reference', component: () => import('./views/ApiReferencePage.vue'), meta: { title: 'API Reference', feature: null, admin: true } },
     { path: '/invite/:token', name: 'invite', component: InviteAcceptPage, meta: { title: 'Accept invitation', public: true } },
     { path: '/:pathMatch(.*)*', redirect: '/boards' },
   ],
