@@ -41,6 +41,7 @@ use App\Application\Kanban\ReadBoard;
 use App\Application\Kanban\ReadColumn;
 use App\Application\Kanban\ReorderColumns;
 use App\Application\Kanban\MoveIssue;
+use App\Application\Kanban\WipGuard;
 use App\Application\Kanban\ReadFieldDefinition;
 use App\Application\Kanban\ReadIssue;
 use App\Application\Kanban\ReadStatus;
@@ -453,7 +454,7 @@ final readonly class TenancyBootstrap
                 new CreateIssue($issueRepository, $issueTypes, $statuses, $fields, $issueEvents, $issueKeys, $workdirs, $gitRepositories, $validateFieldValues, $guard),
                 new ReadIssue($issueRepository, $guard),
                 new UpdateIssue($issueRepository, $fields, $validateFieldValues, $issueEvents, $agents, $guard),
-                new MoveIssue($issueRepository, $issueTypes, $statuses, $transitions, $issueEvents, $guard, new ArchiveDeliveredTree($issueRepository, $statuses)),
+                new MoveIssue($issueRepository, $issueTypes, $statuses, $transitions, $issueEvents, $guard, new WipGuard($issueRepository, $statuses, $workflows), new ArchiveDeliveredTree($issueRepository, $statuses)),
                 new CommentIssue($issueRepository, $issueComments, $issueEvents, $guard),
                 new ListIssueComments($issueRepository, $issueComments, $guard),
                 new ListIssueEvents($issueRepository, $issueEvents, $guard),
@@ -469,7 +470,7 @@ final readonly class TenancyBootstrap
                     $workdirs,
                     $issueTypes,
                     $statuses,
-                    new MoveIssue($issueRepository, $issueTypes, $statuses, $transitions, $issueEvents, $guard, new ArchiveDeliveredTree($issueRepository, $statuses)),
+                    new MoveIssue($issueRepository, $issueTypes, $statuses, $transitions, $issueEvents, $guard, new WipGuard($issueRepository, $statuses, $workflows), new ArchiveDeliveredTree($issueRepository, $statuses)),
                     new CommentIssue($issueRepository, $issueComments, $issueEvents, $guard),
                     new GitHubPullRequests(
                         $gitRepositories,

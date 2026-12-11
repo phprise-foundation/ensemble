@@ -17,6 +17,7 @@ final class WorkflowPresenter
             'key' => $workflow->key()->value(),
             'name' => $workflow->name(),
             'priority' => $workflow->priority(),
+            'wipLimit' => $workflow->wipLimit(),
             'createdAt' => $workflow->createdAt()->format(DATE_ATOM),
             'updatedAt' => $workflow->updatedAt()->format(DATE_ATOM),
         ];

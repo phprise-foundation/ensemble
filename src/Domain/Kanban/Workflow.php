@@ -22,6 +22,7 @@ final class Workflow
         private readonly ?DateTimeImmutable $createdAt = null,
         ?DateTimeImmutable $updatedAt = null,
         private int $priority = 0,
+        private ?int $wipLimit = null,
     ) {
         $this->name = new StringObject($this->validName($name));
         $this->updatedAt = $updatedAt;
@@ -53,6 +54,19 @@ final class Workflow
             throw new ValidationException('priority', 'Workflow priority must not be negative.');
         }
         $this->priority = $priority;
+    }
+
+    public function wipLimit(): ?int
+    {
+        return $this->wipLimit;
+    }
+
+    public function changeWipLimit(?int $wipLimit): void
+    {
+        if ($wipLimit !== null && $wipLimit < 1) {
+            throw new ValidationException('wipLimit', 'The workflow WIP limit must be positive.');
+        }
+        $this->wipLimit = $wipLimit;
     }
 
     public function name(): string

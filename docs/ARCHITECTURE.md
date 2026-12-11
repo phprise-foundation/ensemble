@@ -292,6 +292,15 @@ backfills both preserving the previous visual order; the runner query joins the
 workflow through the issue type so legacy rows still participate until the
 backfill runs.
 
+Workflow WIP (`workflows.wip_limit`) counts issues in transitional statuses and
+only blocks an issue **entering** that set from initial/final; an issue already
+in a transitional status can keep advancing. Status WIP
+(`statuses.wip_limit`) is optional and counts the target status on entry. The
+board rejects a violating move with `409`; the runner leaves the card in place,
+stores `issues.pending_status_id` and retries only the transition (never the
+agent) until the limit frees. Tasks in another workflow (for example hotfix
+subtasks in the subtask workflow) are not counted.
+
 ## Teams, roles and profiles (P2a)
 
 `Domain/Team` owns the team layer. A `Team` belongs to a workspace and groups

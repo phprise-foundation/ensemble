@@ -38,6 +38,7 @@ final class IssueRecordMapper
             $record->rank(),
             $record->archivedAt(),
             $record->workflowId() === null ? null : new WorkflowId($record->workflowId()),
+            $record->pendingStatusId() === null ? null : new StatusId($record->pendingStatusId()),
         );
         $issue->restoreTimestamps($record->updatedAt(), $record->enteredAt());
         $issue->restoreBlocked($record->blocked());
@@ -71,6 +72,7 @@ final class IssueRecordMapper
             $issue->readyToMerge(),
             $issue->archivedAt(),
             $issue->workflowId()?->value(),
+            $issue->pendingStatusId()?->value(),
         );
     }
 
@@ -90,6 +92,7 @@ final class IssueRecordMapper
             $issue->rank(),
             $issue->readyToMerge(),
             $issue->archivedAt(),
+            $issue->pendingStatusId()?->value(),
         );
     }
 }

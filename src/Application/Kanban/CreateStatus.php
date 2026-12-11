@@ -45,6 +45,7 @@ final readonly class CreateStatus
         RoleIds $roleIds,
         bool $decomposes = false,
         bool $archivesOnEntry = false,
+        ?int $wipLimit = null,
     ): Status {
         $this->guard->assertManager($actor, $workspaceId);
         $this->workflows->find($workspaceId, $workflowId) ?? throw NotFoundException::workflow();
@@ -70,6 +71,7 @@ final readonly class CreateStatus
             roleIds: $roleIds,
             decomposes: $decomposes,
             archivesOnEntry: $archivesOnEntry,
+            wipLimit: $wipLimit,
         );
         $this->statuses->add($status);
 

@@ -38,10 +38,14 @@ final readonly class DoctrineEntityManagerFactory
         $entityManager = $this->build();
         $connection = $entityManager->getConnection();
         $hadPriority = $this->hasColumn($connection, 'workflows', 'priority');
+        $hadWip = $this->hasColumn($connection, 'workflows', 'wip_limit');
         (new IssueOrderingMigration($connection))->run();
         $this->schemaTool($entityManager)->updateSchema($this->metadata($entityManager));
         if (! $hadPriority) {
             (new WorkflowPriorityMigration($connection))->run();
+        }
+        if (! $hadWip) {
+            (new WorkflowWipMigration($connection))->run();
         }
 
         return $entityManager;

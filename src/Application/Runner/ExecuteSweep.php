@@ -17,6 +17,7 @@ use App\Domain\Contract\Runner\TextStyler;
 use App\Domain\Contract\Team\AgentRepository;
 use App\Domain\Contract\Team\RoleRepository;
 use App\Domain\Contract\Tenancy\WorkspaceRepository;
+use App\Application\Kanban\WipGuard;
 use App\Domain\Kanban\Issue;
 use App\Domain\Kanban\IssueId;
 use App\Domain\Kanban\Status;
@@ -82,6 +83,7 @@ final readonly class ExecuteSweep
         private ?IssueTypeRepository $issueTypes = null,
         private ?CreateChildIssue $childIssues = null,
         private ?ReclaimDependencies $reclaim = null,
+        private ?WipGuard $wip = null,
     ) {
     }
 
@@ -107,13 +109,25 @@ final readonly class ExecuteSweep
         if (! $this->hasBalance($workspaceId, $now)) {
             return;
         }
-        foreach ($this->issues->forWorkspaceByPriority($workspaceId) as $issue) {
-            if ($issue->archived() || $issue->blocked() || $issue->readyToMerge() || in_array($issue->id()->value(), $requestedIssues, true)) {
+        $issues = $this->issues->forWorkspaceByPriority($workspaceId);
+        foreach ($issues as $issue) {
+            if ($issue->pendingStatusId() !== null) {
+                $this->advance->retry($issue);
+            }
+        }
+        foreach ($issues as $issue) {
+            if ($issue->archived() || $issue->blocked() || $issue->readyToMerge() || $issue->pendingStatusId() !== null || in_array($issue->id()->value(), $requestedIssues, true)) {
                 continue;
             }
 
             $status = $this->statuses->find($workspaceId, $issue->statusId());
             if ($status === null || $status->roleIds()->isEmpty()) {
+                continue;
+            }
+            if ($status->type() !== StatusType::Transitional
+                && $this->wip !== null
+                && $this->wip->blocksEntry($workspaceId, $status->workflowId())
+            ) {
                 continue;
             }
 

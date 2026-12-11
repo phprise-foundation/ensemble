@@ -361,8 +361,13 @@ async function drop(columnId, beforeId) {
     }
     payload.position = index
   }
-  await boardStore.moveIssue(id, payload)
-  endDrag()
+  try {
+    await boardStore.moveIssue(id, payload)
+  } catch (problem) {
+    toast.error(problem.message)
+  } finally {
+    endDrag()
+  }
 }
 </script>
 

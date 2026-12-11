@@ -1523,6 +1523,7 @@ workflows:
     key: story-workflow
     name: 'Story Workflow'
     priority: 2
+    wip_limit: 1
     issue_types:
       -
         key: story

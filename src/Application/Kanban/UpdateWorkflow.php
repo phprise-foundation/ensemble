@@ -21,7 +21,7 @@ final readonly class UpdateWorkflow
     ) {
     }
 
-    public function execute(User $actor, WorkspaceId $workspaceId, WorkflowId $id, ?string $name, ?int $priority = null): Workflow
+    public function execute(User $actor, WorkspaceId $workspaceId, WorkflowId $id, ?string $name, ?int $priority = null, ?int $wipLimit = null, bool $wipLimitProvided = false): Workflow
     {
         $this->guard->assertManager($actor, $workspaceId);
         $workflow = $this->workflows->find($workspaceId, $id) ?? throw NotFoundException::workflow();
@@ -30,6 +30,9 @@ final readonly class UpdateWorkflow
         }
         if ($priority !== null) {
             $workflow->changePriority($priority);
+        }
+        if ($wipLimitProvided) {
+            $workflow->changeWipLimit($wipLimit);
         }
         $workflow->touch(new DateTimeImmutable());
         $this->workflows->update($workflow);

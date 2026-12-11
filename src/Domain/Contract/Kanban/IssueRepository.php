@@ -7,6 +7,7 @@ namespace App\Domain\Contract\Kanban;
 use App\Domain\Kanban\Issue;
 use App\Domain\Kanban\IssueId;
 use App\Domain\Kanban\IssueKey;
+use App\Domain\Kanban\StatusId;
 use App\Domain\Kanban\StatusIds;
 use App\Domain\Kanban\WorkflowId;
 use App\Domain\Tenancy\WorkspaceId;
@@ -28,6 +29,10 @@ interface IssueRepository
     public function forWorkspaceByPriority(WorkspaceId $workspaceId): array;
 
     public function maxRank(WorkspaceId $workspaceId, WorkflowId $workflowId): int;
+
+    public function countInStatus(WorkspaceId $workspaceId, StatusId $statusId): int;
+
+    public function countTransitional(WorkspaceId $workspaceId, WorkflowId $workflowId): int;
 
     /**
      * @param StatusIds $statusIds
