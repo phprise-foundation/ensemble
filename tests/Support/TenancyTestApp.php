@@ -91,6 +91,28 @@ final class TenancyTestApp
         return is_string($value) ? $value : null;
     }
 
+    public function expireTrialBonus(string $workspaceId): void
+    {
+        $this->entityManager->getConnection()->executeStatement(
+            'UPDATE workspaces SET bonus_expires_at = :past WHERE id = :id',
+            ['past' => (new \DateTimeImmutable('-1 minute'))->format('Y-m-d H:i:s'), 'id' => $workspaceId],
+        );
+        $this->entityManager->clear();
+        $this->bootstrap->clearEntityManager();
+    }
+
+    /** @return list<array<string, mixed>> */
+    public function creditAdjustments(string $workspaceId): array
+    {
+        return $this->entityManager->getConnection()->fetchAllAssociative(
+            'SELECT kind, amount_micros, reason, bonus_micros_after, bonus_consumed_micros_after
+             FROM credit_adjustments
+             WHERE workspace_id = :workspace
+             ORDER BY created_at, id',
+            ['workspace' => $workspaceId],
+        );
+    }
+
     public function login(string $login, string $password): string
     {
         $response = $this->handle($this->request('POST', '/api/auth/login', [

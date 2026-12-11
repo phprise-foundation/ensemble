@@ -1,5 +1,6 @@
 {
   "dependencies": [
+    "@scalar/api-reference",
     "lucide-vue-next",
     "vue",
     "vue-router"

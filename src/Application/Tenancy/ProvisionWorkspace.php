@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace App\Application\Tenancy;
 
+use App\Domain\Contract\Tenancy\CreditAdjustments;
 use App\Domain\Contract\Tenancy\MembershipRepository;
 use App\Domain\Contract\Tenancy\WorkspaceDefaults;
 use App\Domain\Contract\Tenancy\WorkspaceRepository;
 use App\Domain\Exception\LimitReachedException;
+use App\Domain\Tenancy\CreditAdjustment;
+use App\Domain\Tenancy\CreditAdjustmentId;
+use App\Domain\Tenancy\CreditAdjustmentKind;
 use App\Domain\Tenancy\Membership;
 use App\Domain\Tenancy\MembershipRole;
 use App\Domain\Tenancy\PlanLimits;
@@ -24,6 +28,7 @@ final readonly class ProvisionWorkspace
         private WorkspaceRepository $workspaces,
         private MembershipRepository $memberships,
         private WorkspaceDefaults $defaults,
+        private CreditAdjustments $adjustments,
     ) {
     }
 
@@ -46,10 +51,26 @@ final readonly class ProvisionWorkspace
 
         $workspace = new Workspace(WorkspaceId::generate(), $name, $prefix, creditMicros: 0, plan: $plan);
         if ($plan === WorkspacePlan::Trial) {
+            $now = new DateTimeImmutable();
+            $bonus = $trialBonusMicros ?? PlanLimits::TRIAL_BONUS_MICROS;
             $workspace->grantBonus(
-                $trialBonusMicros ?? PlanLimits::TRIAL_BONUS_MICROS,
-                new DateTimeImmutable('+' . PlanLimits::TRIAL_BONUS_DAYS . ' days'),
+                $bonus,
+                $now->modify('+' . PlanLimits::TRIAL_BONUS_DAYS . ' days'),
             );
+            if ($bonus > 0) {
+                $this->adjustments->add(new CreditAdjustment(
+                    CreditAdjustmentId::generate(),
+                    $workspace->id(),
+                    $owner->id(),
+                    CreditAdjustmentKind::TrialGrant,
+                    $bonus,
+                    'Initial trial bonus',
+                    $workspace->bonusMicros(),
+                    $workspace->bonusConsumedMicros(),
+                    $workspace->bonusExpiresAt(),
+                    $now,
+                ));
+            }
         }
         $this->workspaces->add($workspace);
         $this->memberships->add(new Membership($workspace->id(), $owner->id(), MembershipRole::Owner));

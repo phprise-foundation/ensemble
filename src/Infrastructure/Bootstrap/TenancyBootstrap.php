@@ -105,6 +105,7 @@ use App\Application\Team\UpdateRole;
 use App\Application\Team\UpdateTeam;
 use App\Application\Tenancy\AddWorkspaceMember;
 use App\Application\Tenancy\AcceptInvitation;
+use App\Application\Tenancy\AdjustTrialCredit;
 use App\Application\Tenancy\CreateInvitation;
 use App\Application\Tenancy\CreateWorkspace;
 use App\Application\Tenancy\DeleteUser;
@@ -139,6 +140,7 @@ use App\Infrastructure\Persistence\Doctrine\Mapper\IssueTypeRecordMapper;
 use App\Infrastructure\Persistence\Doctrine\Mapper\MembershipRecordMapper;
 use App\Infrastructure\Persistence\Doctrine\Mapper\SessionRecordMapper;
 use App\Infrastructure\Persistence\Doctrine\Mapper\InvitationRecordMapper;
+use App\Infrastructure\Persistence\Doctrine\Mapper\CreditAdjustmentRecordMapper;
 use App\Infrastructure\Persistence\Doctrine\Mapper\StatusRecordMapper;
 use App\Infrastructure\Persistence\Doctrine\Mapper\TransitionRecordMapper;
 use App\Infrastructure\Persistence\Doctrine\Mapper\UserRecordMapper;
@@ -157,6 +159,7 @@ use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineIssueCommentRepos
 use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineIssueEventRepository;
 use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineIssueRepository;
 use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineInvitationRepository;
+use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineCreditAdjustments;
 use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineIssueTypeRepository;
 use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineMembershipRepository;
 use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineSessionRepository;
@@ -214,6 +217,9 @@ use App\Interface\Http\Tenancy\WorkdirController;
 use App\Interface\Http\Tenancy\AppUrl;
 use App\Interface\Http\Tenancy\InvitationController;
 use App\Interface\Http\Tenancy\InvitationPresenter;
+use App\Interface\Http\Tenancy\TrialCreditController;
+use App\Interface\Http\Tenancy\TrialCreditPresenter;
+use App\Interface\Http\Tenancy\OpenApiController;
 use App\Interface\Http\Tenancy\UserController;
 use App\Interface\Http\Tenancy\UserPresenter;
 use App\Interface\Http\Tenancy\WorkspaceController;
@@ -320,7 +326,8 @@ final readonly class TenancyBootstrap
         );
         $unitOfWork = new DoctrineUnitOfWork($entityManager);
         $invitations = new DoctrineInvitationRepository($entityManager, new InvitationRecordMapper());
-        $provisionWorkspace = new ProvisionWorkspace($workspaces, $memberships, $workspaceDefaults);
+        $creditAdjustments = new DoctrineCreditAdjustments($entityManager, new CreditAdjustmentRecordMapper());
+        $provisionWorkspace = new ProvisionWorkspace($workspaces, $memberships, $workspaceDefaults, $creditAdjustments);
         $runUsage = new DoctrineRunUsageRepository($entityManager, new RunUsageRecordMapper());
         $teamPresenter = new TeamPresenter();
         $rolePresenter = new RolePresenter();
@@ -671,6 +678,13 @@ final readonly class TenancyBootstrap
                 $workspacePresenter,
                 $this->responder,
             ),
+            new TrialCreditController(
+                $currentUser,
+                new AdjustTrialCredit($guard, $workspaces, $creditAdjustments, $unitOfWork),
+                new TrialCreditPresenter($workspacePresenter),
+                $this->responder,
+            ),
+            new OpenApiController($currentUser, $guard, $this->responder),
         );
     }
 }

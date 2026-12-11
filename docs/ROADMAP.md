@@ -410,6 +410,8 @@ triggers** (not agents). Design and decisions are **formalised** in
 - **Modais → páginas dedicadas** em todo o CRUD (não só Agents).
 - **Crédito pré-pago/top-up:** recarga por cartão, valores mínimo/máximo,
   histórico de recargas e gestão de saldo; só quando houver meio de pagamento.
+- **API reference:** catálogo de rotas + OpenAPI + `/api-reference` admin com
+  Scalar (feito); publicação pública da documentação fica para depois.
 - **Painel de uso detalhado por agente/modelo** (a v0.38 mostra totais).
 - **Copiloto:** reposicionar/reimplementar quando a funcionalidade voltar.
 - **Projeções multimídia** a partir dos atributos físicos dos profiles (artes,
