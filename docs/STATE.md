@@ -1,5 +1,19 @@
 # STATE
 
+## Menu: grupos de workspace x plataforma (2026-12-11)
+
+**Branch `fix/sidebar-platform-section` → release `v0.64.1`.**
+
+- **Sources** agora contém apenas os repositórios do workspace.
+- **Secrets** saiu de Sources e virou entrada de primeiro nível do workspace
+  (continua por workspace, como antes).
+- **Models**, **Integrations** e **API Reference** (admin) saíram do workspace e
+  ficam no grupo **Platform**, com um divisor visual; são informações gerais.
+- Teste `sidebar-sections.spec.js` garante que Secrets está dentro do workspace
+  e que Models/Integrations/API Reference não estão em nenhum `.submenu`; a
+  entrada de API Reference continua admin-only.
+- Bar: **413 frontend**; backend inalterado (**311 PHPUnit / 3075 assertions**).
+
 ## Créditos trial, catálogo de rotas e API Ref admin (2026-12-11)
 
 **Merged into `main` (#287) → release `v0.64.0`.**
