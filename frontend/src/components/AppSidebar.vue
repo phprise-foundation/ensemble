@@ -647,25 +647,27 @@ async function removeEntity(kind, id, label) {
                 <button class="icon-btn" title="Delete source" aria-label="Delete source" @click.stop="removeEntity('source', source.id, source.name)"><AppIcon name="delete" size="14" /></button>
               </span>
             </div>
-            <RouterLink class="nav-entry" to="/models" title="Models">
-              <AppIcon name="layers" size="14" />
-              <span class="label">Models</span>
-            </RouterLink>
-            <RouterLink class="nav-entry secrets-entry" to="/secrets" title="Secrets">
-              <AppIcon name="roles" size="14" />
-              <span class="label">Secrets</span>
-            </RouterLink>
-            <RouterLink class="nav-entry" to="/integrations" title="Integrations">
-              <AppIcon name="layers" size="14" />
-              <span class="label">Integrations</span>
-            </RouterLink>
           </div>
-          <RouterLink v-if="session.isAdmin" class="nav-entry api-reference-entry" to="/api-reference" title="API Reference">
-            <AppIcon name="issues" size="18" />
-            <span>API Reference</span>
+          <RouterLink class="nav-entry" to="/secrets" title="Secrets">
+            <AppIcon name="roles" size="18" />
+            <span>Secrets</span>
           </RouterLink>
         </div>
       </div>
+
+      <div class="nav-section-label">Platform</div>
+      <RouterLink class="nav-entry" to="/models" title="Models">
+        <AppIcon name="layers" size="18" />
+        <span>Models</span>
+      </RouterLink>
+      <RouterLink class="nav-entry" to="/integrations" title="Integrations">
+        <AppIcon name="layers" size="18" />
+        <span>Integrations</span>
+      </RouterLink>
+      <RouterLink v-if="session.isAdmin" class="nav-entry" to="/api-reference" title="API Reference">
+        <AppIcon name="issues" size="18" />
+        <span>API Reference</span>
+      </RouterLink>
     </nav>
 
     <p v-if="!collapsed" class="sidebar-version" :title="`Ensemble ${appVersion}`">{{ appVersion }}</p>
