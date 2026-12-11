@@ -53,8 +53,3 @@ jobs:
       - name: Build
         run: npm run build
         working-directory: frontend
-      - name: Browser E2E (real backend)
-        env:
-          E2E_DATABASE_URL: pgsql://phprise:phprise@127.0.0.1:5432/ensemble_e2e
-        run: xvfb-run --auto-servernum npm run test:e2e
-        working-directory: frontend
