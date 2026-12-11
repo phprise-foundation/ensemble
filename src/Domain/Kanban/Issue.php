@@ -43,6 +43,7 @@ final class Issue
         int $rank = 0,
         ?DateTimeImmutable $archivedAt = null,
         private readonly ?WorkflowId $workflowId = null,
+        private ?StatusId $pendingStatusId = null,
     ) {
         $this->summary = new StringObject($this->validSummary($summary));
         $this->description = new StringObject($this->validDescription($description));
@@ -93,6 +94,21 @@ final class Issue
     public function workflowId(): ?WorkflowId
     {
         return $this->workflowId;
+    }
+
+    public function pendingStatusId(): ?StatusId
+    {
+        return $this->pendingStatusId;
+    }
+
+    public function pendTransition(StatusId $statusId): void
+    {
+        $this->pendingStatusId = $statusId;
+    }
+
+    public function clearPendingTransition(): void
+    {
+        $this->pendingStatusId = null;
     }
 
     public function archivedAt(): ?DateTimeImmutable

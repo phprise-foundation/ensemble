@@ -37,6 +37,30 @@ final class IssueApiTest extends TestCase
         $this->createTransition($this->refinedId, $this->doneId);
     }
 
+    public function testBlocksAMoveThatExceedsTheStatusWip(): void
+    {
+        $this->app->json($this->app->handle($this->app->request(
+            'PATCH',
+            '/api/workspaces/' . $this->workspaceId . '/statuses/' . $this->refinedId,
+            ['wipLimit' => 1],
+            $this->adminToken,
+        )));
+        $first = $this->createIssue(['summary' => 'First WIP']);
+        $second = $this->createIssue(['summary' => 'Second WIP']);
+        $move = function (string $key): \Psr\Http\Message\ResponseInterface {
+            return $this->app->handle($this->app->request(
+                'POST',
+                '/api/workspaces/' . $this->workspaceId . '/issues/' . $key . '/move',
+                ['statusId' => $this->refinedId],
+                $this->adminToken,
+            ));
+        };
+        self::assertSame(200, $move($first)->getStatusCode());
+        $blocked = $move($second);
+        self::assertSame(409, $blocked->getStatusCode());
+        self::assertStringContainsString('WIP limit', $this->app->json($blocked, 409)['error']);
+    }
+
     public function testSearchesBacklogAndArchivesIssues(): void
     {
         $first = $this->createIssue(['summary' => 'Unique needle in the haystack']);

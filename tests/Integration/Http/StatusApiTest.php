@@ -62,6 +62,35 @@ final class StatusApiTest extends TestCase
         self::assertSame('accepted', $updated['transition']['outcome']);
     }
 
+    public function testSetsAndClearsTheStatusWipLimit(): void
+    {
+        $task = $this->createIssueType('Task', 'task');
+        $this->createStatus($task, 'Refining', 'initial');
+        $created = $this->app->json($this->app->handle($this->app->request(
+            'POST',
+            $this->statusPath(),
+            ['issueTypeId' => $task, 'name' => 'WIP', 'type' => 'transitional', 'wipLimit' => 2],
+            $this->adminToken,
+        )), 201);
+        self::assertSame(2, $created['status']['wipLimit']);
+
+        $updated = $this->app->json($this->app->handle($this->app->request(
+            'PATCH',
+            '/api/workspaces/' . $this->workspaceId . '/statuses/' . $created['status']['id'],
+            ['wipLimit' => 1],
+            $this->adminToken,
+        )));
+        self::assertSame(1, $updated['status']['wipLimit']);
+
+        $cleared = $this->app->json($this->app->handle($this->app->request(
+            'PATCH',
+            '/api/workspaces/' . $this->workspaceId . '/statuses/' . $created['status']['id'],
+            ['wipLimit' => null],
+            $this->adminToken,
+        )));
+        self::assertNull($cleared['status']['wipLimit']);
+    }
+
     public function testFirstStatusMustBeInitial(): void
     {
         $task = $this->createIssueType('Task', 'task');

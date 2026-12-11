@@ -35,6 +35,9 @@ final class WorkflowRecord
     #[ORM\Column(type: 'integer', options: ['default' => 0])]
     private int $priority;
 
+    #[ORM\Column(name: 'wip_limit', type: 'integer', nullable: true)]
+    private ?int $wipLimit;
+
     public function __construct(
         string $id,
         string $workspaceId,
@@ -43,6 +46,7 @@ final class WorkflowRecord
         DateTimeImmutable $createdAt,
         DateTimeImmutable $updatedAt,
         int $priority = 0,
+        ?int $wipLimit = null,
     ) {
         $this->id = $id;
         $this->workspaceId = $workspaceId;
@@ -51,6 +55,7 @@ final class WorkflowRecord
         $this->createdAt = $createdAt;
         $this->updatedAt = $updatedAt;
         $this->priority = $priority;
+        $this->wipLimit = $wipLimit;
     }
 
     public function id(): string
@@ -88,10 +93,16 @@ final class WorkflowRecord
         return $this->priority;
     }
 
-    public function sync(string $name, DateTimeImmutable $updatedAt, int $priority): void
+    public function wipLimit(): ?int
+    {
+        return $this->wipLimit;
+    }
+
+    public function sync(string $name, DateTimeImmutable $updatedAt, int $priority, ?int $wipLimit): void
     {
         $this->name = $name;
         $this->updatedAt = $updatedAt;
         $this->priority = $priority;
+        $this->wipLimit = $wipLimit;
     }
 }

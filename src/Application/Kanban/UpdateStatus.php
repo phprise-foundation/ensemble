@@ -39,6 +39,8 @@ final readonly class UpdateStatus
         ?RoleIds $roleIds,
         ?bool $decomposes = null,
         ?bool $archivesOnEntry = null,
+        ?int $wipLimit = null,
+        bool $wipLimitProvided = false,
     ): Status {
         $this->guard->assertManager($actor, $workspaceId);
         $status = $this->statuses->find($workspaceId, $id) ?? throw NotFoundException::status();
@@ -61,6 +63,9 @@ final readonly class UpdateStatus
         }
         $this->guardFlags($status, $decomposes, $archivesOnEntry);
         $status->changeFlags($decomposes, $archivesOnEntry);
+        if ($wipLimitProvided) {
+            $status->changeWipLimit($wipLimit);
+        }
         $status->touch(new DateTimeImmutable());
         $this->statuses->update($status);
 

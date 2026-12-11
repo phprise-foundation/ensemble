@@ -1,5 +1,41 @@
 # STATE
 
+## WIP por workflow/status e transição pendente (2026-12-11)
+
+**Branch `feat/wip-transition-gate` → release v0.63.0.**
+
+- `workflows.wip_limit` limita issues em status **transitional** do workflow. Ele
+  só bloqueia a **entrada** de uma issue que está fora do conjunto transitional
+  (initial/final); uma issue que já está em transitional continua avançando.
+  Subtasks de outro workflow não entram na contagem.
+- `statuses.wip_limit` é opcional, definido pelo usuário, sem default; conta
+  issues naquele status e bloqueia a entrada quando cheio.
+- Seed: **Story Workflow wip_limit 1**; Epic e Subtask sem limite. Uma migração
+  única aplica o mesmo valor aos Story Workflows existentes (pelo nível 1 do
+  issue type).
+- O board recusa o movimento manual que viola o WIP com `409` e a mensagem; o
+  card permanece no status atual.
+- O runner não inicia um novo run quando o workflow já está no limite
+  (`admission check`) e, se uma transição automática for barrada, grava
+  `issues.pending_status_id` e **retenta apenas a transição**, sem executar
+  agente. Quando o WIP libera, o card transiciona; um movimento manual limpa o
+  pendente.
+- API/UI: `wipLimit` no workflow e no status (editores); a cota não afeta a
+  exibição de preços/modelos.
+- Bar: **297 PHPUnit / 2095 assertions**, Psalm 1, **409 frontend**.
+
+## CI: E2E fora do pull request (2026-12-11)
+
+**Merged (#285), sem release de imagem.**
+
+- O passo **Browser E2E (real backend)** saiu do CI de PR: ele falhava em todo
+  PR por problemas antigos de fixture de issue type/status, enquanto backend,
+  unit e build estavam verdes.
+- O E2E virou um workflow **manual** (`.github/workflows/e2e.yml`,
+  `workflow_dispatch`) com o mesmo setup, para investigação sob demanda.
+- O job `frontend` continua rodando phpunit, psalm, vitest, contratos node e
+  build; o release Docker continua construindo o frontend.
+
 ## Impersonação de usuário pelo admin (2026-12-10)
 
 **Merged into `main` (#283) → release `v0.62.0`.**

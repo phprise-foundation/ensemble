@@ -233,6 +233,7 @@ final class YamlWorkspaceDefaults implements WorkspaceDefaults
                 new Slug($key),
                 $this->text($item, 'name', 'workflows.name'),
                 priority: $this->optionalInt($item, 'priority') ?? 10,
+                wipLimit: $this->optionalInt($item, 'wip_limit'),
             );
             $this->workflows->add($workflow);
 
@@ -291,6 +292,7 @@ final class YamlWorkspaceDefaults implements WorkspaceDefaults
                 roleIds: $this->roleIds($this->listOfStrings($item['roles'] ?? [], 'workflows.statuses.roles'), $roles),
                 decomposes: (bool) ($item['decomposes'] ?? false),
                 archivesOnEntry: (bool) ($item['archives_on_entry'] ?? false),
+                wipLimit: $this->optionalInt($item, 'wip_limit'),
             );
             $this->statuses->add($status);
             $map[$key] = $status;

@@ -37,6 +37,7 @@ final readonly class MoveIssue
         private TransitionRepository $transitions,
         private IssueEventRepository $events,
         private WorkspaceGuard $guard,
+        private WipGuard $wip,
         private ?ArchiveDeliveredTree $delivery = null,
     ) {
     }
@@ -65,8 +66,10 @@ final readonly class MoveIssue
                 throw new ValidationException('statusId', 'Every child issue must be final before delivery.');
             }
             $this->guardTransition($issue, $target->workflowId(), $target);
+            $this->wip->assertCanEnter($issue, $target);
             $at = new DateTimeImmutable();
             $issue->clearReadyToMerge();
+            $issue->clearPendingTransition();
             $issue->moveTo($target->id(), $at);
             $this->issues->update($issue);
             $this->events->add(new IssueEvent(

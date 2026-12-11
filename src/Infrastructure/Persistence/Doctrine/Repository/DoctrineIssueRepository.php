@@ -10,6 +10,7 @@ use App\Domain\Kanban\IssueId;
 use App\Domain\Kanban\IssueKey;
 use App\Domain\Kanban\StatusId;
 use App\Domain\Kanban\StatusIds;
+use App\Domain\Kanban\StatusType;
 use App\Domain\Kanban\WorkflowId;
 use App\Domain\Tenancy\WorkspaceId;
 use App\Infrastructure\Persistence\Doctrine\Entity\IssueRecord;
@@ -176,6 +177,42 @@ final readonly class DoctrineIssueRepository implements IssueRepository
             ->andWhere('i.workflowId = :workflowId')
             ->setParameter('workspaceId', $workspaceId->value())
             ->setParameter('workflowId', $workflowId->value())
+            ->getQuery()
+            ->getSingleScalarResult();
+    }
+
+    #[Override]
+    public function countInStatus(WorkspaceId $workspaceId, StatusId $statusId): int
+    {
+        return (int) $this->entityManager
+            ->createQueryBuilder()
+            ->select('COUNT(i.id)')
+            ->from(IssueRecord::class, 'i')
+            ->where('i.workspaceId = :workspaceId')
+            ->andWhere('i.statusId = :statusId')
+            ->andWhere('i.archivedAt IS NULL')
+            ->setParameter('workspaceId', $workspaceId->value())
+            ->setParameter('statusId', $statusId->value())
+            ->getQuery()
+            ->getSingleScalarResult();
+    }
+
+    #[Override]
+    public function countTransitional(WorkspaceId $workspaceId, WorkflowId $workflowId): int
+    {
+        return (int) $this->entityManager
+            ->createQueryBuilder()
+            ->select('COUNT(i.id)')
+            ->from(IssueRecord::class, 'i')
+            ->join(IssueTypeRecord::class, 't', Join::WITH, 't.id = i.issueTypeId')
+            ->join(StatusRecord::class, 's', Join::WITH, 's.id = i.statusId')
+            ->where('i.workspaceId = :workspaceId')
+            ->andWhere('t.workflowId = :workflowId')
+            ->andWhere('s.type = :transitional')
+            ->andWhere('i.archivedAt IS NULL')
+            ->setParameter('workspaceId', $workspaceId->value())
+            ->setParameter('workflowId', $workflowId->value())
+            ->setParameter('transitional', StatusType::Transitional->value)
             ->getQuery()
             ->getSingleScalarResult();
     }

@@ -33,6 +33,9 @@ final class IssueRecord
     #[ORM\Column(name: 'workflow_id', type: 'string', length: 32, nullable: true)]
     private ?string $workflowId;
 
+    #[ORM\Column(name: 'pending_status_id', type: 'string', length: 32, nullable: true)]
+    private ?string $pendingStatusId;
+
     #[ORM\Column(name: 'status_id', type: 'string', length: 32)]
     private string $statusId;
 
@@ -105,6 +108,7 @@ final class IssueRecord
         bool $readyToMerge = false,
         ?DateTimeImmutable $archivedAt = null,
         ?string $workflowId = null,
+        ?string $pendingStatusId = null,
     ) {
         $this->id = $id;
         $this->workspaceId = $workspaceId;
@@ -127,6 +131,7 @@ final class IssueRecord
         $this->rank = $rank;
         $this->archivedAt = $archivedAt;
         $this->workflowId = $workflowId;
+        $this->pendingStatusId = $pendingStatusId;
     }
 
     public function id(): string { return $this->id; }
@@ -152,6 +157,8 @@ final class IssueRecord
     public function rank(): int { return $this->rank; }
 
     public function workflowId(): ?string { return $this->workflowId; }
+
+    public function pendingStatusId(): ?string { return $this->pendingStatusId; }
     public function archivedAt(): ?DateTimeImmutable { return $this->archivedAt; }
 
     /** @param array<string, mixed> $fieldValues */
@@ -169,6 +176,7 @@ final class IssueRecord
         int $rank,
         bool $readyToMerge,
         ?DateTimeImmutable $archivedAt = null,
+        ?string $pendingStatusId = null,
     ): void {
         $this->statusId = $statusId;
         $this->summary = $summary;
@@ -183,5 +191,6 @@ final class IssueRecord
         $this->enteredAt = $enteredAt;
         $this->rank = $rank;
         $this->archivedAt = $archivedAt;
+        $this->pendingStatusId = $pendingStatusId;
     }
 }

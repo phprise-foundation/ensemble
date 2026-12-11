@@ -71,6 +71,7 @@ final readonly class StatusController
             $this->roleIdsFrom($body) ?? new RoleIds(),
             JsonBody::boolean($body, 'decomposes') ?? false,
             JsonBody::boolean($body, 'archivesOnEntry') ?? false,
+            JsonBody::integer($body, 'wipLimit'),
         );
 
         return $this->responder->respond(['status' => $this->presenter->present($status)], 201);
@@ -110,6 +111,8 @@ final readonly class StatusController
                 $this->roleIdsFrom($body),
                 JsonBody::boolean($body, 'decomposes'),
                 JsonBody::boolean($body, 'archivesOnEntry'),
+                JsonBody::integer($body, 'wipLimit'),
+                array_key_exists('wipLimit', $body),
             )),
         ]);
     }

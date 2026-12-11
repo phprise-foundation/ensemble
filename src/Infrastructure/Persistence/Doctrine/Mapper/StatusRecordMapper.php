@@ -32,6 +32,7 @@ final class StatusRecordMapper
             $roleIds,
             $record->decomposes(),
             $record->archivesOnEntry(),
+            $record->wipLimit(),
         );
     }
 
@@ -50,6 +51,7 @@ final class StatusRecordMapper
             $status->updatedAt(),
             $status->decomposes(),
             $status->archivesOnEntry(),
+            $status->wipLimit(),
         );
     }
 
@@ -63,6 +65,7 @@ final class StatusRecordMapper
             $status->updatedAt(),
             $status->decomposes(),
             $status->archivesOnEntry(),
+            $status->wipLimit(),
         );
     }
 }

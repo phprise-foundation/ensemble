@@ -11,6 +11,7 @@ use App\Domain\Exception\InvitationUnavailableException;
 use App\Domain\Exception\LimitReachedException;
 use App\Domain\Exception\NotFoundException;
 use App\Domain\Exception\ValidationException;
+use App\Domain\Exception\WipLimitException;
 use App\Interface\Http\JsonResponder;
 use InvalidArgumentException;
 use Psr\Http\Message\ResponseInterface;
@@ -30,6 +31,7 @@ final readonly class TenancyErrorResponder
             $error instanceof AccessDeniedException => $this->responder->error($error->getMessage(), 403),
             $error instanceof NotFoundException => $this->responder->error($error->getMessage(), 404),
             $error instanceof ConflictException => $this->responder->error($error->getMessage(), 409),
+            $error instanceof WipLimitException => $this->responder->error($error->getMessage(), 409),
             $error instanceof InvitationUnavailableException => $this->responder->respond(
                 ['error' => $error->getMessage(), 'unavailable' => true],
                 410,

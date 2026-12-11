@@ -52,6 +52,8 @@ use App\Domain\Contract\Kanban\StorageUsage;
 use App\Domain\Runner\AgentOutcome;
 use App\Domain\Runner\WorkdirVcs;
 use App\Application\Kanban\ArchiveDeliveredTree;
+use App\Application\Kanban\WipGuard;
+use App\Domain\Exception\WipLimitException;
 use App\Application\Kanban\ArchiveWorkdirs;
 use App\Domain\Runner\ResolutionStrategy;
 use App\Domain\Kanban\Transition;
@@ -152,6 +154,7 @@ final class RunnerSweepTest extends TestCase
     private IssueTypeId $issueTypeId;
     private Issue $issue;
     private Agent $agent;
+    private DoctrineWorkflowRepository $workflows;
 
     protected function setUp(): void
     {
@@ -170,6 +173,7 @@ final class RunnerSweepTest extends TestCase
         $this->workspaceId = new WorkspaceId(bin2hex(random_bytes(16)));
 
         $workflowRepository = new DoctrineWorkflowRepository($this->entityManager, new WorkflowRecordMapper());
+        $this->workflows = $workflowRepository;
         $issueTypes = new DoctrineIssueTypeRepository($this->entityManager, new IssueTypeRecordMapper());
         $teams = new DoctrineTeamRepository($this->entityManager, new TeamRecordMapper());
         $this->statuses = new DoctrineStatusRepository($this->entityManager, new StatusRecordMapper());
@@ -276,6 +280,73 @@ final class RunnerSweepTest extends TestCase
         $this->agent = new Agent(AgentId::generate(), $this->workspaceId, $team->id(), 'Kaio', 'A pragmatic builder.');
         $this->agent->assignRoles(new RoleIds([$role->id()]));
         $this->agents->add($this->agent);
+    }
+
+    public function testWorkflowWipBlocksASecondIssueFromEnteringATransitionalStatus(): void
+    {
+        $this->limitWorkflowWip(1);
+        $this->moveIssueTo($this->testingId);
+        $second = $this->issueInInbox('KAN-2');
+        $target = $this->statuses->find($this->workspaceId, $this->testingId) ?? self::fail('status vanished');
+
+        $this->expectException(WipLimitException::class);
+        $this->wip()->assertCanEnter($second, $target);
+    }
+
+    public function testAnIssueAlreadyInATransitionalStatusIgnoresTheWorkflowWip(): void
+    {
+        $this->limitWorkflowWip(1);
+        $this->moveIssueTo($this->testingId);
+        $target = $this->statuses->find($this->workspaceId, $this->refinedId) ?? self::fail('status vanished');
+
+        $this->wip()->assertCanEnter($this->issue, $target);
+        self::assertTrue(true);
+    }
+
+    public function testAStatusWipLimitBlocksEntry(): void
+    {
+        $testing = $this->statuses->find($this->workspaceId, $this->testingId) ?? self::fail('status vanished');
+        $testing->changeWipLimit(1);
+        $this->statuses->update($testing);
+        $this->moveIssueTo($this->testingId);
+        $second = $this->issueInInbox('KAN-4');
+
+        $this->expectException(WipLimitException::class);
+        $this->wip()->assertCanEnter($second, $testing);
+    }
+
+    public function testTheRunnerRetriesABlockedTransitionWithoutRunningAnAgent(): void
+    {
+        $this->limitWorkflowWip(1);
+        $this->moveIssueTo($this->testingId);
+        $second = $this->issueInInbox('KAN-3');
+        $this->seedTransition($this->inboxId, $this->testingId, TransitionActor::Agent);
+        $advance = $this->advance();
+        $advance->afterRun($this->agent, $second, AgentOutcome::none());
+
+        $blocked = $this->issues->find($this->workspaceId, $second->key()) ?? self::fail('issue vanished');
+        self::assertSame($this->testingId->value(), $blocked->pendingStatusId()?->value());
+        self::assertSame($this->inboxId->value(), $blocked->statusId()->value());
+
+        $this->issue->moveTo($this->doneId, new DateTimeImmutable());
+        $this->issues->update($this->issue);
+        $advance->retry($blocked);
+
+        $moved = $this->issues->find($this->workspaceId, $second->key()) ?? self::fail('issue vanished');
+        self::assertSame($this->testingId->value(), $moved->statusId()->value());
+        self::assertNull($moved->pendingStatusId());
+        self::assertSame([], $this->executor->executions);
+    }
+
+    public function testTheSweepDoesNotStartANewIssueWhileTheWorkflowWipIsFull(): void
+    {
+        $this->limitWorkflowWip(1);
+        $this->moveIssueTo($this->testingId);
+        $this->issueInInbox('KAN-5');
+        $this->attachPending();
+        $this->sweep();
+
+        self::assertSame([], $this->executor->executions);
     }
 
     public function testSweepsTheStatusClosestToTheEndFirst(): void
@@ -856,6 +927,7 @@ final class RunnerSweepTest extends TestCase
 
     private function sweep(): void
     {
+        $wip = new WipGuard($this->issues, $this->statuses, $this->workflows);
         (new ExecuteSweep(
             $this->workspaces,
             $this->agents,
@@ -873,6 +945,7 @@ final class RunnerSweepTest extends TestCase
                 $this->statuses,
                 new DoctrineTransitionRepository($this->entityManager, new TransitionRecordMapper()),
                 new DoctrineIssueEventRepository($this->entityManager, new IssueEventRecordMapper()),
+                $wip,
             ),
             $this->pullRequests,
             $this->roleRepository,
@@ -888,6 +961,10 @@ final class RunnerSweepTest extends TestCase
             new DoctrineRunUsageRepository($this->entityManager, new RunUsageRecordMapper()),
             new ResolveProfile($this->profiles),
             $this->styler,
+            null,
+            null,
+            null,
+            $wip,
         ))->execute();
     }
 
@@ -922,6 +999,50 @@ final class RunnerSweepTest extends TestCase
             'Runner',
             admin: true,
         );
+    }
+
+    private function wip(): WipGuard
+    {
+        return new WipGuard($this->issues, $this->statuses, $this->workflows);
+    }
+
+    private function advance(): AdvanceIssue
+    {
+        return new AdvanceIssue(
+            $this->issues,
+            $this->statuses,
+            new DoctrineTransitionRepository($this->entityManager, new TransitionRecordMapper()),
+            new DoctrineIssueEventRepository($this->entityManager, new IssueEventRecordMapper()),
+            $this->wip(),
+        );
+    }
+
+    private function limitWorkflowWip(int $limit): void
+    {
+        $workflow = $this->workflows->find($this->workspaceId, $this->workflowId) ?? self::fail('workflow vanished');
+        $workflow->changeWipLimit($limit);
+        $this->workflows->update($workflow);
+    }
+
+    private function issueInInbox(string $key): Issue
+    {
+        $issue = new Issue(
+            IssueId::generate(),
+            new IssueKey($key),
+            $this->workspaceId,
+            $this->issueTypeId,
+            $this->inboxId,
+            'Issue ' . $key,
+            'A second issue.',
+            'admin',
+            null,
+            new FieldValues(),
+            workdirId: $this->workdirId,
+            rank: 10,
+        );
+        $this->issues->add($issue);
+
+        return $issue;
     }
 
     private function seedTransition(StatusId $from, StatusId $to, TransitionActor $actor): void
@@ -1370,6 +1491,7 @@ final class RunnerSweepTest extends TestCase
             $this->statuses,
             new DoctrineTransitionRepository($this->entityManager, new TransitionRecordMapper()),
             new DoctrineIssueEventRepository($this->entityManager, new IssueEventRecordMapper()),
+            new WipGuard($this->issues, $this->statuses, $this->workflows),
         );
 
         $advance->afterRun($this->agent, $this->issue, AgentOutcome::none());
