@@ -2,7 +2,7 @@
 
 ## Créditos trial, catálogo de rotas e API Ref admin (2026-12-11)
 
-**Branch `feat/trial-credits-and-api-routes` → release `v0.64.0`.**
+**Merged into `main` (#287) → release `v0.64.0`.**
 
 - Crédito trial agora tem ajuste admin: `POST
   /api/workspaces/{workspace}/credits/trial` (adiciona) e `.../trial/remove`
@@ -24,6 +24,11 @@
   para todas as stacks; os exemplos ficam somente em REST/HTTP.
 - Bar: **311 PHPUnit / 3075 assertions** (2 warnings antigos em
   `WorkspaceDefaultsApiTest`), Psalm 1, **411 frontend**.
+- Verificado em produção (2026-12-11): `ensemble.phprise.org` em **v0.64.0**;
+  `/api/docs/openapi.json` responde `401` sem sessão, não existe spec público
+  (`/api/openapi.yaml`, `/api/openapi.json` e `/openapi.yaml` → `404`) e o bundle
+  contém a rota `api-reference` + chunk Scalar. O teste autenticado de crédito e
+  da UI fica com o humano (credenciais de admin).
 
 ## WIP por workflow/status e transição pendente (2026-12-11)
 
