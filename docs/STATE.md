@@ -2,7 +2,7 @@
 
 ## Menu: grupos de workspace x plataforma (2026-12-11)
 
-**Branch `fix/sidebar-platform-section` → release `v0.64.1`.**
+**Merged into `main` (#289) → release `v0.64.1`.**
 
 - **Sources** agora contém apenas os repositórios do workspace.
 - **Secrets** saiu de Sources e virou entrada de primeiro nível do workspace
@@ -13,6 +13,8 @@
   e que Models/Integrations/API Reference não estão em nenhum `.submenu`; a
   entrada de API Reference continua admin-only.
 - Bar: **413 frontend**; backend inalterado (**311 PHPUnit / 3075 assertions**).
+- Verificado em produção (2026-12-11): `ensemble.phprise.org` em **v0.64.1**;
+  bundle contém `Platform`, `API Reference`, `Secrets` e `Sources`.
 
 ## Créditos trial, catálogo de rotas e API Ref admin (2026-12-11)
 
