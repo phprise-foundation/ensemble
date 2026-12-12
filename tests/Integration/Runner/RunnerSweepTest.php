@@ -52,6 +52,7 @@ use App\Domain\Contract\Kanban\StorageUsage;
 use App\Domain\Runner\AgentOutcome;
 use App\Domain\Runner\WorkdirVcs;
 use App\Application\Kanban\ArchiveDeliveredTree;
+use App\Application\Kanban\MoveIssue;
 use App\Application\Kanban\WipGuard;
 use App\Domain\Exception\WipLimitException;
 use App\Application\Kanban\ArchiveWorkdirs;
@@ -156,6 +157,7 @@ final class RunnerSweepTest extends TestCase
     private Issue $issue;
     private Agent $agent;
     private DoctrineWorkflowRepository $workflows;
+    private DoctrineIssueTypeRepository $issueTypes;
 
     protected function setUp(): void
     {
@@ -176,6 +178,7 @@ final class RunnerSweepTest extends TestCase
         $workflowRepository = new DoctrineWorkflowRepository($this->entityManager, new WorkflowRecordMapper());
         $this->workflows = $workflowRepository;
         $issueTypes = new DoctrineIssueTypeRepository($this->entityManager, new IssueTypeRecordMapper());
+        $this->issueTypes = $issueTypes;
         $teams = new DoctrineTeamRepository($this->entityManager, new TeamRecordMapper());
         $this->statuses = new DoctrineStatusRepository($this->entityManager, new StatusRecordMapper());
         $this->workdirs = new DoctrineWorkdirRepository($this->entityManager, new WorkdirRecordMapper());
@@ -348,6 +351,28 @@ final class RunnerSweepTest extends TestCase
         $this->sweep();
 
         self::assertSame([], $this->executor->executions);
+    }
+
+    public function testCompletesAnIssueWithoutAWorkflowUserTransition(): void
+    {
+        $move = new MoveIssue(
+            $this->issues,
+            $this->issueTypes,
+            $this->statuses,
+            new DoctrineTransitionRepository($this->entityManager, new TransitionRecordMapper()),
+            new DoctrineIssueEventRepository($this->entityManager, new IssueEventRecordMapper()),
+            new WorkspaceGuard(
+                $this->workspaces,
+                new DoctrineMembershipRepository($this->entityManager, new MembershipRecordMapper()),
+            ),
+            $this->wip(),
+            new ArchiveDeliveredTree($this->issues, $this->statuses),
+        );
+
+        $done = $move->complete($this->admin(), $this->workspaceId, $this->issue->key(), $this->doneId);
+
+        self::assertSame($this->doneId->value(), $done->statusId()->value());
+        self::assertFalse($done->readyToMerge());
     }
 
     public function testSweepsTheStatusClosestToTheEndFirst(): void

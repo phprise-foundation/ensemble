@@ -78,7 +78,6 @@ final readonly class MergePullRequest
         $implementerName = $implementer?->name() ?? 'agent';
 
         $target = $this->doneStatus($workspaceId, $issue);
-        $this->moveIssue->assertCanMove($issue, $target);
 
         $branch = $workdir->branch()?->value() ?? '';
         $mergeTitle = $this->mergeCommitTitle($issue, $implementerName, $branch, $number);
@@ -92,7 +91,7 @@ final readonly class MergePullRequest
             throw new ConflictException($this->mergeFailure($merge, $url));
         }
 
-        $moved = $this->moveIssue->execute($actor, $workspaceId, $key, $target->id());
+        $moved = $this->moveIssue->complete($actor, $workspaceId, $key, $target->id());
         $branchDeleted = false;
         $branchNote = '';
         if ($branch !== '') {

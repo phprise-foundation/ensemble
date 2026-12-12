@@ -56,40 +56,63 @@ final readonly class MoveIssue
         if ($target->workflowId()->value() !== $issueType->workflowId()->value()) {
             throw new ValidationException('statusId', 'Status does not belong to the issue type workflow.');
         }
-        $previous = $issue->statusId();
         $sameStatus = $target->id()->value() === $issue->statusId()->value();
         if ($sameStatus && $position === null) {
             return $issue;
         }
         if (!$sameStatus) {
-            if ($target->archivesOnEntry() && $this->delivery !== null && ! $this->delivery->canDeliver($issue)) {
-                throw new ValidationException('statusId', 'Every child issue must be final before delivery.');
-            }
-            $this->guardTransition($issue, $target->workflowId(), $target);
-            $this->wip->assertCanEnter($issue, $target);
-            $at = new DateTimeImmutable();
-            $issue->clearReadyToMerge();
-            $issue->clearPendingTransition();
-            $issue->moveTo($target->id(), $at);
-            $this->issues->update($issue);
-            $this->events->add(new IssueEvent(
-                IssueEventId::generate(),
-                $workspaceId,
-                $issue->id(),
-                IssueEventType::Status,
-                $previous,
-                $target->id(),
-                $actor->login()->value(),
-                null,
-                $at,
-            ));
-            if ($target->archivesOnEntry() && $this->delivery !== null) {
-                $this->delivery->archive($issue, $at);
-            }
-
-            return $issue;
+            return $this->applyStatus($issue, $target, $actor, true);
         }
         $this->reorderStatus($workspaceId, $target->id(), $issueType->workflowId(), $issue, $position);
+
+        return $issue;
+    }
+
+    public function complete(User $actor, WorkspaceId $workspaceId, IssueKey $key, StatusId $targetId): Issue
+    {
+        $this->guard->assertManager($actor, $workspaceId);
+        $issue = $this->issues->find($workspaceId, $key) ?? throw NotFoundException::issue();
+        $target = $this->statuses->find($workspaceId, $targetId) ?? throw NotFoundException::status();
+        $issueType = $this->issueTypes->find($workspaceId, $issue->issueTypeId()) ?? throw NotFoundException::issueType();
+        if ($target->workflowId()->value() !== $issueType->workflowId()->value()) {
+            throw new ValidationException('statusId', 'Status does not belong to the issue type workflow.');
+        }
+        if ($target->id()->value() === $issue->statusId()->value()) {
+            return $issue;
+        }
+
+        return $this->applyStatus($issue, $target, $actor, false);
+    }
+
+    private function applyStatus(Issue $issue, Status $target, User $actor, bool $enforceTransition): Issue
+    {
+        if ($target->archivesOnEntry() && $this->delivery !== null && ! $this->delivery->canDeliver($issue)) {
+            throw new ValidationException('statusId', 'Every child issue must be final before delivery.');
+        }
+        if ($enforceTransition) {
+            $this->guardTransition($issue, $target->workflowId(), $target);
+            $this->wip->assertCanEnter($issue, $target);
+        }
+        $previous = $issue->statusId();
+        $at = new DateTimeImmutable();
+        $issue->clearReadyToMerge();
+        $issue->clearPendingTransition();
+        $issue->moveTo($target->id(), $at);
+        $this->issues->update($issue);
+        $this->events->add(new IssueEvent(
+            IssueEventId::generate(),
+            $issue->workspaceId(),
+            $issue->id(),
+            IssueEventType::Status,
+            $previous,
+            $target->id(),
+            $actor->login()->value(),
+            null,
+            $at,
+        ));
+        if ($target->archivesOnEntry() && $this->delivery !== null) {
+            $this->delivery->archive($issue, $at);
+        }
 
         return $issue;
     }
@@ -118,11 +141,6 @@ final readonly class MoveIssue
             $candidate->changeRank($ranks[$position]);
             $this->issues->update($candidate);
         }
-    }
-
-    public function assertCanMove(Issue $issue, Status $target): void
-    {
-        $this->guardTransition($issue, $target->workflowId(), $target);
     }
 
     private function guardTransition(Issue $issue, WorkflowId $workflowId, Status $target): void
