@@ -546,6 +546,9 @@ final readonly class ExecuteSweep
         }
         $workdir = $this->workdirFor($issue) ?? throw new RuntimeException('The bound workdir vanished.');
         $role = $this->promptRole($agent, $roles);
+        $capabilities = $agent->roleIds()->contains($role->id())
+            ? RoleCapabilities::fromRoles([$role])
+            : RoleCapabilities::fromRoles($roles);
         $childTypes = $this->childTypeKeys($workspaceId, $issue);
         $prompt = $this->prompts->compose($workspaceId, $agent, $issue, $status, $role, $capabilities, $childTypes);
         $profile = $this->profiles->execute($workspaceId, $agent->profileId());
