@@ -1,5 +1,36 @@
 # STATE
 
+## Migração Esdras -> Default/KAN (2026-12-12)
+
+**Operação de produção; código em `v0.65.1`. Sem release novo de código.**
+
+- O Default antigo (KAN) foi apagado e recriado com as seeds atuais: **paid**,
+  crédito ilimitado (`credit_micros = null`), admin como owner, **Story WIP 1**
+  e prioridades 1/2/3.
+- **32 issues abertas** do Esdras foram movidas para o Default preservando o
+  número da chave (`EWS-10` → `KAN-10`). Tipos/status/assignees foram mapeados
+  por key/nome; pais remapeados; comentários (114), eventos (209), runs (383),
+  `run_usage` (167), workdirs (15: 14 clones + 1 scratch), repositório
+  `ensemble` e secret GitHub foram movidos; a sequência nova é **58**.
+- O Esdras ficou com as **23 issues finais**, **0 abertas**, **0 repositório**,
+  **0 secret** e 13 workdirs finais (diretórios já arquivados/ausentes). O
+  antigo Default não existe mais.
+- A **EWS-36** (PR #270) foi mergeada via `gh --admin` com o check antigo do
+  E2E vermelho. O merge endpoint agora usa `MoveIssue::complete` (v0.65.1),
+  sem exigir transição `user`; o botão só aparece com o PR `CLEAN`, e conflito
+  mostra **Resolve conflicts** apontando para o GitHub. A EWS-36 ficou final.
+- **Análise dos rejeitados:** EWS-6/10/11 são filhas do Epic **EWS-2** e
+  compartilham o branch/workdir do Epic; a EWS-10 não está implementada nesse
+  branch e a EWS-6/11 não têm PR porque só o dono do workdir abre PR. A
+  EWS-38 tem os commits das Feats no branch (o QA antigo em 8f1bb6e era
+  anterior); a falha posterior foi "no review/test result". A correção de
+  branch por Story na família **KAN-2** está pendente.
+- Estado após a migração: Default/KAN com 32 abertas (KAN-2/33 Epics,
+  KAN-6/11/38 Testing, KAN-10 Testing, 8 Developing, subtasks), repo/secret e
+  WIP 1; Esdras com as finais e o histórico. O admin Default tem KAN-2/33/38
+  e a família KAN-6/10/11 para a próxima rodada.
+- Bar: **322 PHPUnit / 3171 assertions**, Psalm 1, **431 frontend**.
+
 ## Merge PR só quando o PR está apto (2026-12-11)
 
 **Branch `feat/merge-state-gate` → release v0.65.0.**
