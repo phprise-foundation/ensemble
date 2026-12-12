@@ -27,6 +27,14 @@ final class PullRequestStateTest extends TestCase
         self::assertSame('The pull request has conflicts with the base branch.', $state->reason());
     }
 
+    public function testMergedPullRequestIsNotReady(): void
+    {
+        $state = new PullRequestState('https://github.com/acme/app/pull/4', 'merged', false, 'UNKNOWN');
+
+        self::assertFalse($state->ready());
+        self::assertSame('The pull request is already merged.', $state->reason());
+    }
+
     public function testUnknownPullRequestIsNotReady(): void
     {
         $state = PullRequestState::unknown('https://github.com/acme/app/pull/3', 'GitHub unavailable.');

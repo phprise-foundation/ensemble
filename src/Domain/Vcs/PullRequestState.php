@@ -60,6 +60,12 @@ final readonly class PullRequestState
         if ($this->conflicts()) {
             return 'The pull request has conflicts with the base branch.';
         }
+        if ($this->state === 'merged') {
+            return 'The pull request is already merged.';
+        }
+        if ($this->state === 'closed') {
+            return 'The pull request is closed.';
+        }
 
         return match ($this->mergeStateStatus) {
             'BLOCKED' => 'The pull request is blocked by required checks or reviews.',

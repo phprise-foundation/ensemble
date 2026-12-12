@@ -24,7 +24,7 @@
 - **EWS-36** (PR #270) foi mergeada via `gh --admin` porque o check antigo do
   E2E estava vermelho; o card é finalizado à parte. A branch/workdir entram no
   arquivo de workdirs concluídos.
-- Bar: **302 PHPUnit / 2125 assertions**, Psalm 1, **409 frontend**.
+- Bar: **320 PHPUnit / 3167 assertions**, Psalm 1, **431 frontend**.
 ## Menu: grupos de workspace x plataforma (2026-12-11)
 
 **Merged into `main` (#289) → release `v0.64.1`.**
