@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
+import { nextTick } from 'vue'
 
 const select = vi.hoisted(() => vi.fn())
 
@@ -20,6 +21,10 @@ vi.mock('../src/store/board.js', () => ({
 
 import BoardColumn from '../src/components/BoardColumn.vue'
 import IssueCard from '../src/components/IssueCard.vue'
+import IssueHistory from '../src/components/IssueHistory.vue'
+import AssigneePicker from '../src/components/AssigneePicker.vue'
+import ToastHost from '../src/components/ToastHost.vue'
+import { toast } from '../src/store/toast.js'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const css = readFileSync(join(here, '..', 'src', 'styles', 'main.scss'), 'utf8')
@@ -98,6 +103,18 @@ describe('focus-visible baseline', () => {
     expect(css).toMatch(/\.crud-card:focus[^{]*\{[^}]*outline:\s*2px solid var\(--accent\)/)
     expect(css).toMatch(/\.crud-header:focus[^{]*\{[^}]*outline:\s*2px solid var\(--accent\)/)
   })
+
+  it('keeps an outline on the console input instead of a border-color-only cue', () => {
+    const start = css.indexOf('.console-input-field {')
+    const block = css.slice(start, css.indexOf('.console-input-send {', start))
+
+    expect(block).toContain('border-color: var(--accent)')
+    expect(block).not.toContain('outline: none')
+  })
+
+  it('marks the board column header when focus lands on it programmatically', () => {
+    expect(css).toMatch(/\.column-header:focus\s*\{[^}]*outline:\s*2px solid var\(--accent\)/)
+  })
 })
 
 describe('BoardColumn header focus', () => {
@@ -109,5 +126,49 @@ describe('BoardColumn header focus', () => {
 
     expect(header.attributes('tabindex')).toBe('-1')
     expect(header.attributes('data-column-header')).toBeDefined()
+  })
+})
+
+describe('interactive component audit', () => {
+  it('keeps IssueHistory entries non-interactive', () => {
+    const wrapper = mount(IssueHistory, {
+      props: { events: [{ type: 'created', actor: 'user', at: '2026-01-01T00:00:00.000Z' }] },
+    })
+    const entry = wrapper.find('.history-entry')
+
+    expect(entry.exists()).toBe(true)
+    expect(entry.attributes('tabindex')).toBeUndefined()
+    expect(entry.attributes('role')).toBeUndefined()
+    wrapper.unmount()
+  })
+
+  it('renders the assignee trigger and options as native buttons', async () => {
+    const wrapper = mount(AssigneePicker, {
+      props: { assignee: null, agents: [{ id: 'a1', name: 'Ana' }] },
+    })
+
+    expect(wrapper.find('.assignee-trigger').element.tagName).toBe('BUTTON')
+
+    await wrapper.find('.assignee-trigger').trigger('click')
+    await nextTick()
+
+    const options = wrapper.findAll('[role="option"]')
+    expect(options.length).toBeGreaterThan(0)
+    for (const option of options) {
+      expect(option.element.tagName).toBe('BUTTON')
+    }
+    wrapper.unmount()
+  })
+
+  it('renders toast actions as native buttons', () => {
+    toast.toasts.splice(0)
+    toast.error('boom')
+
+    const wrapper = mount(ToastHost, { global: { stubs: { teleport: true } } })
+
+    expect(wrapper.find('.toast-action').element.tagName).toBe('BUTTON')
+    expect(wrapper.find('.toast-close').element.tagName).toBe('BUTTON')
+    wrapper.unmount()
+    toast.toasts.splice(0)
   })
 })

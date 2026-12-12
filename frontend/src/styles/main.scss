@@ -644,6 +644,11 @@ summary:focus-visible,
   outline-offset: -2px;
 }
 
+.column-header:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 /* Button */
 .button {
   display: inline-flex;
@@ -2227,7 +2232,6 @@ body.drawer-locked {
 
   &:focus-visible {
     border-color: var(--accent);
-    outline: none;
   }
 }
 
