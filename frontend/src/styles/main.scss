@@ -1371,6 +1371,44 @@ body.drawer-locked {
   margin-top: 8px;
 }
 
+.hierarchy-breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  margin-bottom: 10px;
+  font-size: 12px;
+}
+
+.hierarchy-node {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.hierarchy-node[aria-current='page'] .hierarchy-summary {
+  font-weight: 600;
+}
+
+.hierarchy-separator {
+  color: var(--muted);
+}
+
+.hierarchy-child-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+}
+
+.hierarchy-child-list li {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
 .panel-ready {
   display: flex;
   align-items: center;
