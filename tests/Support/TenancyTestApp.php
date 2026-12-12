@@ -29,6 +29,10 @@ final class TenancyTestApp
 {
     private TenancyRouter $router;
 
+    private \App\Infrastructure\Bootstrap\TenancyBootstrap $bootstrap;
+
+    private \Doctrine\ORM\EntityManagerInterface $entityManager;
+
     public function __construct(
         string $adminLogin = 'admin',
         string $adminPassword = 'admin1234',
@@ -37,6 +41,7 @@ final class TenancyTestApp
     ) {
         $factory = DoctrineEntityManagerFactory::fromEnvironment(true);
         $entityManager = $factory->recreateSchema();
+        $this->entityManager = $entityManager;
         $users = new DoctrineUserRepository($entityManager, new UserRecordMapper());
         $workspaces = new DoctrineWorkspaceRepository($entityManager, new WorkspaceRecordMapper());
         $memberships = new DoctrineMembershipRepository($entityManager, new MembershipRecordMapper());
@@ -47,12 +52,65 @@ final class TenancyTestApp
             $workspaceName,
             new WorkspacePrefix($workspacePrefix),
         );
-        $this->router = (new TenancyBootstrap($factory, new JsonResponder()))->router();
+        $this->bootstrap = new TenancyBootstrap($factory, new JsonResponder());
+        $this->router = $this->bootstrap->router();
     }
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         return $this->router->handle($request);
+    }
+
+    public function markPaid(string $login): void
+    {
+        $this->entityManager->getConnection()->executeStatement(
+            'UPDATE users SET paid_at = now() WHERE login = :login',
+            ['login' => $login],
+        );
+        $this->entityManager->clear();
+        $this->bootstrap->clearEntityManager();
+    }
+
+    public function expireInvitation(string $token): void
+    {
+        $this->entityManager->getConnection()->executeStatement(
+            'UPDATE invitations SET expires_at = :past WHERE token_hash = :hash',
+            ['past' => (new \DateTimeImmutable('-1 minute'))->format('Y-m-d H:i:s'), 'hash' => hash('sha256', $token)],
+        );
+        $this->entityManager->clear();
+        $this->bootstrap->clearEntityManager();
+    }
+
+    public function impersonatedBy(string $token): ?string
+    {
+        $value = $this->entityManager->getConnection()->fetchOne(
+            'SELECT impersonator_id FROM sessions WHERE token_hash = :hash',
+            ['hash' => hash('sha256', $token)],
+        );
+
+        return is_string($value) ? $value : null;
+    }
+
+    public function expireTrialBonus(string $workspaceId): void
+    {
+        $this->entityManager->getConnection()->executeStatement(
+            'UPDATE workspaces SET bonus_expires_at = :past WHERE id = :id',
+            ['past' => (new \DateTimeImmutable('-1 minute'))->format('Y-m-d H:i:s'), 'id' => $workspaceId],
+        );
+        $this->entityManager->clear();
+        $this->bootstrap->clearEntityManager();
+    }
+
+    /** @return list<array<string, mixed>> */
+    public function creditAdjustments(string $workspaceId): array
+    {
+        return $this->entityManager->getConnection()->fetchAllAssociative(
+            'SELECT kind, amount_micros, reason, bonus_micros_after, bonus_consumed_micros_after
+             FROM credit_adjustments
+             WHERE workspace_id = :workspace
+             ORDER BY created_at, id',
+            ['workspace' => $workspaceId],
+        );
     }
 
     public function login(string $login, string $password): string

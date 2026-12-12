@@ -15,6 +15,9 @@ const schema = {
   titleBadge: (row) => row,
   columns: [
     { key: 'type', label: 'Type' },
+    { key: 'decomposes', label: 'Decomposes', format: (row) => (row.decomposes ? 'yes' : 'no') },
+    { key: 'archivesOnEntry', label: 'Archives', format: (row) => (row.archivesOnEntry ? 'yes' : 'no') },
+    { key: 'wipLimit', label: 'WIP', format: (row) => row.wipLimit ?? '—' },
     {
       key: 'roleIds',
       label: 'Roles',
@@ -35,13 +38,31 @@ const schema = {
     },
     { key: 'color', label: 'Color', type: 'color' },
     {
+      key: 'decomposes',
+      label: 'Decomposes into children',
+      type: 'checkbox',
+      hint: 'The agent at this stage must create child issues of the next level',
+    },
+    {
+      key: 'archivesOnEntry',
+      label: 'Archive on entry',
+      type: 'checkbox',
+      hint: 'Final status only: archives the issue and its tree when it enters',
+    },
+    {
+      key: 'wipLimit',
+      label: 'WIP limit (blank = none)',
+      type: 'number',
+      hint: 'Maximum issues in this status; applies when a card enters it',
+    },
+    {
       key: 'roleIds',
       label: 'Roles that can pull from this status',
       type: 'multiselect',
       options: () => boardStore.state.roles.map((role) => ({ value: role.id, label: role.name })),
     },
   ],
-  defaults: () => ({ name: '', type: 'transitional', color: '#4c9aff', roleIds: [] }),
+  defaults: () => ({ name: '', type: 'transitional', color: '#4c9aff', roleIds: [], decomposes: false, archivesOnEntry: false, wipLimit: null }),
 }
 </script>
 

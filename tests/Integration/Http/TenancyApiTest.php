@@ -219,6 +219,82 @@ final class TenancyApiTest extends TestCase
         self::assertSame(401, $response->getStatusCode());
     }
 
+    public function testDeletesAWorkspaceAndRequiresManager(): void
+    {
+        $workspaceId = $this->createWorkspace('Temporary', 'TMP');
+        $this->createUser('bob', 'bob12345', 'Bob');
+        $this->addMember($workspaceId, 'bob', 'member');
+        $bob = $this->app->login('bob', 'bob12345');
+
+        $forbidden = $this->app->handle($this->app->request(
+            'DELETE',
+            '/api/workspaces/' . $workspaceId,
+            [],
+            $bob,
+        ));
+        self::assertSame(403, $forbidden->getStatusCode());
+
+        $this->app->json($this->app->handle($this->app->request(
+            'DELETE',
+            '/api/workspaces/' . $workspaceId,
+            [],
+            $this->adminToken,
+        )), 200);
+
+        $data = $this->app->json($this->app->handle($this->app->request(
+            'GET',
+            '/api/workspaces',
+            [],
+            $this->adminToken,
+        )));
+        self::assertNotContains($workspaceId, array_column($data['workspaces'], 'id'));
+    }
+
+    public function testDeletesAUserButNotItselfAndOnlyAsAdmin(): void
+    {
+        $bob = $this->createUser('bob', 'bob12345', 'Bob');
+        $this->createUser('carol', 'carol12345', 'Carol');
+        $carol = $this->app->login('carol', 'carol12345');
+
+        $forbidden = $this->app->handle($this->app->request(
+            'DELETE',
+            '/api/users/' . $bob,
+            [],
+            $carol,
+        ));
+        self::assertSame(403, $forbidden->getStatusCode());
+
+        $this->app->json($this->app->handle($this->app->request(
+            'DELETE',
+            '/api/users/' . $bob,
+            [],
+            $this->adminToken,
+        )), 200);
+
+        $data = $this->app->json($this->app->handle($this->app->request(
+            'GET',
+            '/api/users',
+            [],
+            $this->adminToken,
+        )));
+        self::assertNotContains($bob, array_column($data['users'], 'id'));
+
+        $self = $this->app->handle($this->app->request(
+            'GET',
+            '/api/me',
+            [],
+            $this->adminToken,
+        ));
+        $me = $this->app->json($self)['user']['id'];
+        $rejected = $this->app->handle($this->app->request(
+            'DELETE',
+            '/api/users/' . $me,
+            [],
+            $this->adminToken,
+        ));
+        self::assertSame(422, $rejected->getStatusCode());
+    }
+
     private function createUser(string $login, string $password, string $displayName): string
     {
         $data = $this->app->json($this->app->handle($this->app->request(

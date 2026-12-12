@@ -21,6 +21,9 @@ interface RunRepository
     /** @return list<Run> Claimed runs created by an explicit request (no lease), oldest first. */
     public function requested(): array;
 
+    /** An active run of this agent in the workspace, or null. */
+    public function activeForAgent(WorkspaceId $workspaceId, AgentId $agentId): ?Run;
+
     /** The most recent run of this agent on this issue, or null. */
     public function latestFor(AgentId $agentId, IssueId $issueId): ?Run;
 

@@ -71,6 +71,9 @@ final readonly class TenancyRouter
         private TenancyErrorResponder $errors,
         private JsonResponder $responder,
         private UsageController $usage,
+        private InvitationController $invitations,
+        private TrialCreditController $trialCredits,
+        private OpenApiController $docs,
     ) {
     }
 
@@ -92,13 +95,19 @@ final readonly class TenancyRouter
         return match (true) {
             $method === 'POST' && $path === '/api/auth/login' => $this->sessions->login($request),
             $method === 'POST' && $path === '/api/auth/logout' => $this->sessions->logout($request),
+            $method === 'POST' && $this->isInvitesRoot($segments) => $this->invitations->create($request),
+            $method === 'GET' && $this->isInvite($segments) => $this->invitations->preview($segments[2] ?? ''),
+            $method === 'POST' && $this->isInviteAccept($segments) => $this->invitations->accept($request, $segments[2] ?? ''),
             $method === 'GET' && $path === '/api/me' => $this->sessions->me($request),
             $method === 'PATCH' && $path === '/api/me' => $this->sessions->patch($request),
+            $method === 'GET' && $path === '/api/docs/openapi.json' => $this->docs->show($request),
             $method === 'GET' && $this->isModels($segments) => $this->models->list($request),
             $method === 'GET' && $this->isUsersRoot($segments) => $this->users->list($request),
             $method === 'POST' && $this->isUsersRoot($segments) => $this->users->create($request),
+            $method === 'DELETE' && $this->isUser($segments) => $this->users->delete($request, new UserId($segments[2] ?? '')),
             $method === 'GET' && $this->isWorkspacesRoot($segments) => $this->workspaces->list($request),
             $method === 'POST' && $this->isWorkspacesRoot($segments) => $this->workspaces->create($request),
+            $method === 'DELETE' && $this->isWorkspace($segments) => $this->workspaces->delete($request, $this->workspaceId($segments)),
             $method === 'GET' && $this->isWorkspace($segments) => $this->workspaces->show($request, $this->workspaceId($segments)),
             $method === 'PATCH' && $this->isWorkspace($segments) => $this->workspaces->update($request, $this->workspaceId($segments)),
             $method === 'GET' && $this->isMembers($segments) => $this->workspaces->members($request, $this->workspaceId($segments)),
@@ -109,6 +118,8 @@ final readonly class TenancyRouter
                 new UserId($segments[4] ?? ''),
             ),
             $method === 'POST' && $this->isWorkdirsClean($segments) => $this->workdirs->clean($request, $this->workspaceId($segments)),
+            $method === 'POST' && $this->isTrialCredit($segments) => $this->trialCredits->add($request, $this->workspaceId($segments)),
+            $method === 'POST' && $this->isTrialCreditRemoval($segments) => $this->trialCredits->remove($request, $this->workspaceId($segments)),
             $method === 'GET' && $this->isWorkflows($segments) => $this->workflows->list($request, $this->workspaceId($segments)),
             $method === 'POST' && $this->isWorkflows($segments) => $this->workflows->create($request, $this->workspaceId($segments)),
             $method === 'GET' && $this->isWorkflow($segments) => $this->workflows->show($request, $this->workspaceId($segments), $this->workflowId($segments)),
@@ -155,6 +166,7 @@ final readonly class TenancyRouter
             $method === 'GET' && $this->isIssueEvents($segments) => $this->issues->events($request, $this->workspaceId($segments), $this->issueKey($segments)),
             $method === 'POST' && $this->isIssueRepository($segments) => $this->issues->attach($request, $this->workspaceId($segments), $this->issueKey($segments)),
             $method === 'POST' && $this->isIssueMerge($segments) => $this->issues->merge($request, $this->workspaceId($segments), $this->issueKey($segments)),
+            $method === 'GET' && $this->isIssueMergeState($segments) => $this->issues->mergeState($request, $this->workspaceId($segments), $this->issueKey($segments)),
             $method === 'POST' && $this->isIssueArchive($segments) => $this->issues->archive($request, $this->workspaceId($segments), $this->issueKey($segments)),
             $method === 'POST' && $this->isIssueRestore($segments) => $this->issues->restore($request, $this->workspaceId($segments), $this->issueKey($segments)),
             $method === 'POST' && $this->isIssueMergeResolve($segments) => $this->runHistory->resolveMerge($request, $this->workspaceId($segments), $this->issueKey($segments)),
@@ -200,6 +212,27 @@ final readonly class TenancyRouter
     }
 
     /** @param list<string> $segments */
+    private function isInvitesRoot(array $segments): bool
+    {
+        return $segments === ['api', 'invites'];
+    }
+
+    /** @param list<string> $segments */
+    private function isInvite(array $segments): bool
+    {
+        return count($segments) === 3 && $segments[0] === 'api' && $segments[1] === 'invites';
+    }
+
+    /** @param list<string> $segments */
+    private function isInviteAccept(array $segments): bool
+    {
+        return count($segments) === 4
+            && $segments[0] === 'api'
+            && $segments[1] === 'invites'
+            && $segments[3] === 'accept';
+    }
+
+    /** @param list<string> $segments */
     private function isUsersRoot(array $segments): bool
     {
         return $segments === ['api', 'users'];
@@ -209,6 +242,12 @@ final readonly class TenancyRouter
     private function isWorkspacesRoot(array $segments): bool
     {
         return $segments === ['api', 'workspaces'];
+    }
+
+    /** @param list<string> $segments */
+    private function isUser(array $segments): bool
+    {
+        return count($segments) === 3 && $segments[0] === 'api' && $segments[1] === 'users';
     }
 
     /** @param list<string> $segments */
@@ -234,6 +273,27 @@ final readonly class TenancyRouter
             && $segments[1] === 'workspaces'
             && $segments[3] === 'workdirs'
             && $segments[4] === 'clean';
+    }
+
+    /** @param list<string> $segments */
+    private function isTrialCredit(array $segments): bool
+    {
+        return count($segments) === 5
+            && $segments[0] === 'api'
+            && $segments[1] === 'workspaces'
+            && $segments[3] === 'credits'
+            && $segments[4] === 'trial';
+    }
+
+    /** @param list<string> $segments */
+    private function isTrialCreditRemoval(array $segments): bool
+    {
+        return count($segments) === 6
+            && $segments[0] === 'api'
+            && $segments[1] === 'workspaces'
+            && $segments[3] === 'credits'
+            && $segments[4] === 'trial'
+            && $segments[5] === 'remove';
     }
 
     /** @param list<string> $segments */
@@ -494,6 +554,15 @@ final readonly class TenancyRouter
     }
 
     /** @param list<string> $segments */
+    private function isIssueMergeState(array $segments): bool
+    {
+        return count($segments) === 6
+            && $segments[0] === 'api'
+            && $segments[1] === 'workspaces'
+            && $segments[3] === 'issues'
+            && $segments[5] === 'merge-state';
+    }
+
     private function isIssueMerge(array $segments): bool
     {
         return count($segments) === 6

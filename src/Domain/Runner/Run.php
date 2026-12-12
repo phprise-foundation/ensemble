@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Runner;
 
 use App\Domain\Kanban\IssueId;
+use App\Domain\Kanban\StatusId;
 use App\Domain\Team\AgentId;
 use App\Domain\Tenancy\WorkspaceId;
 use DateTimeImmutable;
@@ -33,6 +34,8 @@ final class Run
         private ?string $message = null,
         private ?DateTimeImmutable $finishedAt = null,
         private ?string $pullRequestUrl = null,
+        private ?int $budgetMicros = null,
+        private ?StatusId $statusId = null,
     ) {
         if ($state === RunState::Running && ($startedAt === null || $leaseExpiresAt === null)) {
             throw new RuntimeException('A running run requires its start time and lease.');
@@ -62,6 +65,16 @@ final class Run
     public function issueId(): IssueId
     {
         return $this->issueId;
+    }
+
+    public function statusId(): ?StatusId
+    {
+        return $this->statusId;
+    }
+
+    public function attachStatus(StatusId $statusId): void
+    {
+        $this->statusId = $statusId;
     }
 
     public function state(): RunState
@@ -119,6 +132,19 @@ final class Run
         $this->pullRequestUrl = $url;
     }
 
+    public function budgetMicros(): ?int
+    {
+        return $this->budgetMicros;
+    }
+
+    public function reserve(?int $budgetMicros): void
+    {
+        if ($budgetMicros !== null && $budgetMicros < 0) {
+            throw new RuntimeException('A run budget must not be negative.');
+        }
+        $this->budgetMicros = $budgetMicros;
+    }
+
     public function lease(DateTimeImmutable $now, int $seconds): void
     {
         $this->leaseExpiresAt = $now->modify('+' . $seconds . ' seconds');
@@ -162,26 +188,16 @@ final class Run
         $this->leaseExpiresAt = null;
     }
 
-    public function reclaim(DateTimeImmutable $now, int $seconds, int $maxAttempts): void
+    public function reclaim(DateTimeImmutable $now): void
     {
-        if ($this->attempt >= $maxAttempts) {
-            $this->state = RunState::Failed;
-            $this->reason = 'the run lost its lease too many times';
-            $this->finishedAt = $now;
-            $this->leaseExpiresAt = null;
-
-            return;
-        }
-
         if (! $this->isLeaseExpired($now)) {
             return;
         }
 
-        $this->attempt++;
-        $this->state = RunState::Claimed;
-        $this->startedAt = null;
-        $this->prompt = null;
-        $this->lease($now, $seconds);
+        $this->state = RunState::Failed;
+        $this->reason = 'the run lost its lease';
+        $this->finishedAt = $now;
+        $this->leaseExpiresAt = null;
     }
 
     public function isLeaseExpired(DateTimeImmutable $now): bool

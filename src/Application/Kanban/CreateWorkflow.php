@@ -23,7 +23,7 @@ final readonly class CreateWorkflow
     ) {
     }
 
-    public function execute(User $actor, WorkspaceId $workspaceId, Slug $key, string $name): Workflow
+    public function execute(User $actor, WorkspaceId $workspaceId, Slug $key, string $name, int $priority = 0, ?int $wipLimit = null): Workflow
     {
         $this->guard->assertManager($actor, $workspaceId);
         if (count($this->workflows->forWorkspace($workspaceId)) >= PlanLimits::WORKFLOWS_PER_WORKSPACE) {
@@ -33,7 +33,7 @@ final readonly class CreateWorkflow
             throw ConflictException::duplicateKey();
         }
 
-        $workflow = new Workflow(WorkflowId::generate(), $workspaceId, $key, $name);
+        $workflow = new Workflow(WorkflowId::generate(), $workspaceId, $key, $name, priority: $priority, wipLimit: $wipLimit);
         $this->workflows->add($workflow);
 
         return $workflow;

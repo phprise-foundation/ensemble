@@ -4,6 +4,8 @@ COPY composer.json composer.lock ./
 RUN composer install --no-dev --no-scripts --no-interaction --prefer-dist --optimize-autoloader
 
 FROM node:24 AS frontend
+ARG ENSEMBLE_VERSION=dev
+ENV VITE_ENSEMBLE_VERSION=$ENSEMBLE_VERSION
 WORKDIR /frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
@@ -11,8 +13,9 @@ COPY frontend/ ./
 RUN npm run build
 
 FROM golang:1.27 AS warden
-ARG OPEN_WARDEN_VERSION=v0.7.2
+ARG OPEN_WARDEN_VERSION=v0.8.3
 RUN CGO_ENABLED=0 go install -trimpath \
+    -ldflags="-s -w -X main.version=${OPEN_WARDEN_VERSION}" \
     github.com/esdras-schonevald/open-warden/cmd/open-warden@${OPEN_WARDEN_VERSION}
 
 FROM debian:bookworm-slim AS engine
@@ -24,6 +27,8 @@ RUN apt-get update \
         --version "${OPENCODE_VERSION}" --no-modify-path
 
 FROM php:8.4-apache
+ARG ENSEMBLE_VERSION=dev
+ENV ENSEMBLE_VERSION=${ENSEMBLE_VERSION}
 RUN apt-get update \
     && apt-get install -y --no-install-recommends git libpq-dev libcurl4-openssl-dev \
     && rm -rf /var/lib/apt/lists/* \
@@ -43,6 +48,7 @@ COPY public/ public/
 COPY --from=frontend /public/app/ public/app/
 COPY bin/ bin/
 RUN chmod -R a+x bin/ \
+    && ENSEMBLE_VERSION="${ENSEMBLE_VERSION}" php bin/openapi \
     && mkdir -p var /var/lib/ensemble/workdirs \
     && chown -R www-data:www-data var /var/lib/ensemble
 COPY --from=warden /go/bin/open-warden /usr/local/bin/open-warden
@@ -51,6 +57,16 @@ COPY --from=engine /root/.opencode/bin/opencode /usr/local/bin/opencode
 ENV APP_ENV=production
 ENV ENSEMBLE_WORKDIR_ROOT=/var/lib/ensemble/workdirs
 ENV ENSEMBLE_RUNNER_HEARTBEAT=/var/www/html/var/runner-heartbeat
+RUN mkdir -p /var/cache/ensemble/composer /var/cache/ensemble/npm /var/cache/ensemble/pip /var/cache/ensemble/go /var/cache/ensemble/cargo /var/cache/ensemble/gradle \
+    && printf '{"config":{"preferred-install":"dist"}}' > /var/cache/ensemble/composer/config.json \
+    && chown -R www-data:www-data /var/cache/ensemble
+ENV COMPOSER_HOME=/var/cache/ensemble/composer \
+    COMPOSER_CACHE_DIR=/var/cache/ensemble/composer/cache \
+    npm_config_cache=/var/cache/ensemble/npm \
+    PIP_CACHE_DIR=/var/cache/ensemble/pip \
+    GOMODCACHE=/var/cache/ensemble/go \
+    CARGO_HOME=/var/cache/ensemble/cargo \
+    GRADLE_USER_HOME=/var/cache/ensemble/gradle
 VOLUME ["/var/www/html/var", "/var/lib/ensemble/workdirs"]
 EXPOSE 80
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Infrastructure\Runner;
 
+use App\Domain\Contract\Kanban\StorageUsage;
 use App\Domain\Model\InternalModel;
 use App\Domain\Model\ModelCatalog;
 use App\Domain\Runner\AgentExecutor;
@@ -11,6 +12,8 @@ use App\Domain\Runner\AgentRunContext;
 use App\Domain\Runner\Outcome;
 use App\Domain\Runner\UsageReport;
 use App\Domain\Team\Agent;
+use App\Domain\Tenancy\PlanLimits;
+use App\Domain\Tenancy\WorkspaceId;
 use Override;
 
 final readonly class OpenWardenExecutor implements AgentExecutor
@@ -27,9 +30,20 @@ final readonly class OpenWardenExecutor implements AgentExecutor
         'OPENWARDEN_CONFIG_DIR',
     ];
 
+    private const CACHE_KEYS = [
+        'COMPOSER_HOME',
+        'COMPOSER_CACHE_DIR',
+        'npm_config_cache',
+        'PIP_CACHE_DIR',
+        'GOMODCACHE',
+        'CARGO_HOME',
+        'GRADLE_USER_HOME',
+    ];
+
     public function __construct(
         private ModelCatalog $catalog,
         private int $timeoutSeconds = self::DEFAULT_TIMEOUT_SECONDS,
+        private ?StorageUsage $storage = null,
     ) {
     }
 
@@ -41,19 +55,38 @@ final readonly class OpenWardenExecutor implements AgentExecutor
         AgentRunContext $context,
     ): Outcome
     {
+        $budget = $context->remainingBudgetMicros();
+        if ($budget !== null && $budget <= 0) {
+            return Outcome::failed('the run has no budget available');
+        }
         $internal = $this->catalog->resolve($agent->model())->internal();
-        $result = $this->run($internal, $workdirPath, $prompt, $context);
+        $result = $this->run($internal, $workdirPath, $prompt, $context, $agent->workspaceId());
+        if ($result['storage_hit']) {
+            return Outcome::failed(
+                'the run exceeded the 4 GiB transient storage limit; the current product does not support this dependency footprint',
+                $result['usage'],
+            );
+        }
         if ($result['exit'] === 0) {
             return Outcome::succeeded($this->trim($result['output']), $result['usage']);
+        }
+        if ($result['exit'] === 3) {
+            return Outcome::budgetReached('the run reached its cost budget', $result['usage']);
         }
 
         return Outcome::failed('open-warden failed: ' . $this->trim($result['output']), $result['usage']);
     }
 
     /**
-     * @return array{exit: int, output: string, usage: ?UsageReport}
+     * @return array{exit: int, output: string, usage: ?UsageReport, storage_hit: bool}
      */
-    private function run(InternalModel $internal, string $workdirPath, string $prompt, AgentRunContext $context): array
+    private function run(
+        InternalModel $internal,
+        string $workdirPath,
+        string $prompt,
+        AgentRunContext $context,
+        WorkspaceId $workspaceId,
+    ): array
     {
         $promptFile = $this->writePrompt($workdirPath, $prompt);
         $reportFile = (string) tempnam(sys_get_temp_dir(), 'ensemble-report-');
@@ -69,18 +102,28 @@ final readonly class OpenWardenExecutor implements AgentExecutor
         if ($pipe === false) {
             unlink($promptFile);
 
-            return ['exit' => 127, 'output' => 'proc_open failed', 'usage' => null];
+            return ['exit' => 127, 'output' => 'proc_open failed', 'usage' => null, 'storage_hit' => false];
         }
 
         $stdout = stream_get_contents($pipes[1]);
         $stderr = stream_get_contents($pipes[2]);
         $output = ($stdout === false ? '' : $stdout) . ($stderr === false ? '' : $stderr);
         $deadline = time() + $this->timeoutSeconds;
+        $lastStorageCheck = time();
+        $storageHit = false;
         while (proc_get_status($pipe)['running'] ?? false) {
             if (time() > $deadline) {
                 proc_terminate($pipe);
                 $output .= "\nexecution timed out";
                 break;
+            }
+            if ($this->storage !== null && time() - $lastStorageCheck >= 30) {
+                $lastStorageCheck = time();
+                if ($this->storage->usedBytes($workspaceId) > PlanLimits::STORAGE_BYTES_DURING_RUN) {
+                    proc_terminate($pipe);
+                    $storageHit = true;
+                    break;
+                }
             }
             usleep(1_000_000);
         }
@@ -91,7 +134,7 @@ final readonly class OpenWardenExecutor implements AgentExecutor
         $usage = (new UsageReportParser())->parse($reportFile);
         @unlink($reportFile);
 
-        return ['exit' => $exit, 'output' => $output, 'usage' => $usage];
+        return ['exit' => $exit, 'output' => $output, 'usage' => $usage, 'storage_hit' => $storageHit];
     }
 
     /**
@@ -110,7 +153,7 @@ final readonly class OpenWardenExecutor implements AgentExecutor
             '--model',
             $internal->model(),
             '--economy',
-            'balanced',
+            $internal->economy(),
             '--workdir',
             $workdirPath,
             '--prompt-file',
@@ -118,6 +161,14 @@ final readonly class OpenWardenExecutor implements AgentExecutor
             '--report-file',
             $reportFile,
         ];
+        if ($internal->contextWindow() > 0) {
+            $command[] = '--context-window';
+            $command[] = (string) $internal->contextWindow();
+        }
+        if ($internal->maxOutputTokens() > 0) {
+            $command[] = '--max-output';
+            $command[] = (string) $internal->maxOutputTokens();
+        }
         if ($remainingBudgetMicros !== null && $remainingBudgetMicros > 0) {
             $command[] = '--budget';
             $command[] = number_format($remainingBudgetMicros / 1_000_000, 6, '.', '');
@@ -159,8 +210,10 @@ final readonly class OpenWardenExecutor implements AgentExecutor
             'ENS_COMMENT_FILE' => $context->commentPath(),
             'ENS_DESCRIPTION_FILE' => $context->descriptionPath(),
             'ENS_PROFILE_FILE' => $context->profilePath(),
+            'ENS_CHILDREN_FILE' => $context->childrenPath(),
+            'ENS_CHILD_TYPES' => implode(',', $context->childTypes()),
         ];
-        foreach (self::CREDENTIAL_KEYS as $key) {
+        foreach (array_merge(self::CREDENTIAL_KEYS, self::CACHE_KEYS) as $key) {
             $value = getenv($key);
             if ($value !== false && $value !== '') {
                 $environment[$key] = $value;

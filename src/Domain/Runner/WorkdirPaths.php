@@ -16,7 +16,11 @@ interface WorkdirPaths
 
     public function remove(WorkspaceId $workspaceId, WorkdirId $workdirId): void;
 
+    public function removeWithin(WorkspaceId $workspaceId, WorkdirId $workdirId, string $relative): void;
+
     public function size(WorkspaceId $workspaceId, WorkdirId $workdirId): int;
 
     public function exists(WorkspaceId $workspaceId, WorkdirId $workdirId): bool;
+
+    public function removeWorkspace(WorkspaceId $workspaceId): void;
 }

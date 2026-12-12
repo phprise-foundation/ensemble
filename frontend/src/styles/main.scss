@@ -363,6 +363,17 @@ summary:focus-visible,
   color: var(--muted);
 }
 
+.sidebar-version {
+  margin: auto 0 10px;
+  padding: 0 12px;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  opacity: 0.65;
+  text-align: center;
+  user-select: all;
+}
+
 .nav-entry > .label {
   flex: 0 0 auto;
   overflow: hidden;
@@ -683,6 +694,23 @@ summary:focus-visible,
   margin: 0 0 6px;
 }
 
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  padding: 24px;
+}
+
+.empty-state-message {
+  margin: 0;
+  max-width: 640px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
 .badge {
   display: inline-flex;
   align-items: center;
@@ -725,6 +753,72 @@ summary:focus-visible,
 
 .session-ended .session-ended-box .button {
   margin-top: 8px;
+}
+
+.session-ended .invite-box {
+  width: min(420px, 92vw);
+  align-items: stretch;
+  text-align: left;
+}
+
+.invite-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.invite-field .input {
+  width: 100%;
+}
+
+.invite-hint {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.invite-rules {
+  margin: -2px 0 2px;
+  padding-left: 18px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.invite-rule-ok {
+  color: var(--success);
+}
+
+.invite-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 13px;
+}
+
+.api-reference-page {
+  height: 100%;
+  min-height: 0;
+  overflow: auto;
+}
+
+.api-reference-empty {
+  margin: 0;
+  padding: 24px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.nav-section-label {
+  margin: 10px 6px 3px;
+  padding-top: 9px;
+  border-top: 1px solid var(--border);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  opacity: 0.8;
 }
 
 body.drawer-locked {
@@ -897,6 +991,7 @@ body.drawer-locked {
 .card {
   background: var(--surface-2);
   border: 1px solid var(--border);
+  border-left: 4px solid var(--status-color, var(--border));
   border-radius: var(--radius-sm);
   padding: 9px 10px;
   cursor: pointer;
@@ -3132,4 +3227,16 @@ textarea[aria-invalid='true'] {
 
 .empty-workspace h2 {
   margin: 0 0 8px;
+}
+
+
+.status-readonly {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.new-comments {
+  margin-bottom: 10px;
 }

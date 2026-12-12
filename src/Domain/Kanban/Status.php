@@ -17,6 +17,8 @@ final class Status
     private string $color;
     private Position $position;
     private RoleIds $roleIds;
+    private bool $decomposes;
+    private bool $archivesOnEntry;
     private ?DateTimeImmutable $updatedAt;
 
     public function __construct(
@@ -31,12 +33,17 @@ final class Status
         private readonly ?DateTimeImmutable $createdAt = null,
         ?DateTimeImmutable $updatedAt = null,
         ?RoleIds $roleIds = null,
+        bool $decomposes = false,
+        bool $archivesOnEntry = false,
+        private ?int $wipLimit = null,
     ) {
         $this->name = new StringObject($this->validName($name));
         $this->type = $type;
         $this->color = $this->validColor($color);
         $this->position = $position;
         $this->roleIds = $roleIds ?? new RoleIds();
+        $this->decomposes = $decomposes;
+        $this->archivesOnEntry = $archivesOnEntry;
         $this->updatedAt = $updatedAt;
     }
 
@@ -68,6 +75,39 @@ final class Status
     public function type(): StatusType
     {
         return $this->type;
+    }
+
+    public function decomposes(): bool
+    {
+        return $this->decomposes;
+    }
+
+    public function archivesOnEntry(): bool
+    {
+        return $this->archivesOnEntry;
+    }
+
+    public function wipLimit(): ?int
+    {
+        return $this->wipLimit;
+    }
+
+    public function changeWipLimit(?int $wipLimit): void
+    {
+        if ($wipLimit !== null && $wipLimit < 1) {
+            throw new ValidationException('wipLimit', 'The status WIP limit must be positive.');
+        }
+        $this->wipLimit = $wipLimit;
+    }
+
+    public function changeFlags(?bool $decomposes, ?bool $archivesOnEntry): void
+    {
+        if ($decomposes !== null) {
+            $this->decomposes = $decomposes;
+        }
+        if ($archivesOnEntry !== null) {
+            $this->archivesOnEntry = $archivesOnEntry;
+        }
     }
 
     public function color(): string

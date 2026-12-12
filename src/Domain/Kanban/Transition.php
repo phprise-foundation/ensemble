@@ -21,7 +21,7 @@ final class Transition
         private readonly WorkspaceId $workspaceId,
         private readonly WorkflowId $workflowId,
         StatusId|TransitionEndpoint $fromStatusId,
-        private readonly StatusId $toStatusId,
+        private StatusId $toStatusId,
         TransitionActor $actor,
         ?Slug $outcome = null,
         private readonly ?DateTimeImmutable $createdAt = null,
@@ -85,6 +85,21 @@ final class Transition
     public function updatedAt(): DateTimeImmutable
     {
         return $this->updatedAt ?? $this->createdAt();
+    }
+
+    public function changeFrom(TransitionEndpoint $from): void
+    {
+        $this->fromStatusId = $from;
+    }
+
+    public function changeTo(StatusId $to): void
+    {
+        $this->toStatusId = $to;
+    }
+
+    public function rename(?string $name): void
+    {
+        $this->name = $name === null || trim($name) === '' ? null : trim($name);
     }
 
     public function changeActor(TransitionActor $actor): void

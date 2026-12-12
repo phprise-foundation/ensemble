@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Interface\Http\Tenancy;
 
 use App\Application\Security\AuthenticateUser;
+use App\Application\Security\ImpersonateUser;
 use App\Application\Security\ReadCurrentUser;
 use App\Application\Tenancy\ListWorkspaces;
 use App\Application\Tenancy\UpdateUser;
@@ -21,6 +22,7 @@ final readonly class SessionController
 {
     public function __construct(
         private AuthenticateUser $authenticate,
+        private ImpersonateUser $impersonate,
         private ReadCurrentUser $currentUser,
         private UpdateUser $updateProfile,
         private SessionRepository $sessions,
@@ -34,10 +36,11 @@ final readonly class SessionController
     public function login(ServerRequestInterface $request): ResponseInterface
     {
         $body = JsonBody::from($request);
-        $session = $this->authenticate->execute(
-            new Login(JsonBody::string($body, 'login') ?? ''),
-            new PlainPassword(JsonBody::string($body, 'password') ?? ''),
-        );
+        $login = JsonBody::string($body, 'login') ?? '';
+        $password = new PlainPassword(JsonBody::string($body, 'password') ?? '');
+        $session = str_contains($login, '/')
+            ? $this->impersonate->execute($login, $password)
+            : $this->authenticate->execute(new Login($login), $password);
 
         return $this->responder->respond([
             'token' => $session->token(),

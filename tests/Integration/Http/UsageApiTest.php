@@ -21,9 +21,16 @@ final class UsageApiTest extends TestCase
         }
     }
 
-    public function testNewWorkspacesStartWithOneDollarAndNoUsage(): void
+    public function testNewWorkspacesStartWithATrialBonusAndNoUsage(): void
     {
-        $token = $this->app->login('admin', 'admin1234');
+        $admin = $this->app->login('admin', 'admin1234');
+        $this->app->json($this->app->handle($this->app->request(
+            'POST',
+            '/api/users',
+            ['login' => 'trial', 'password' => 'trial12345', 'displayName' => 'Trial'],
+            $admin,
+        )), 201);
+        $token = $this->app->login('trial', 'trial12345');
         $created = $this->app->json($this->app->handle($this->app->request(
             'POST',
             '/api/workspaces',
@@ -39,9 +46,13 @@ final class UsageApiTest extends TestCase
             $token,
         )));
 
-        self::assertSame(1_000_000, $usage['creditMicros']);
+        self::assertSame(0, $usage['creditMicros']);
+        self::assertSame(5_000_000, $usage['bonusMicros']);
+        self::assertSame(5_000_000, $usage['bonusRemainingMicros']);
         self::assertSame(0, $usage['chargedMicros']);
-        self::assertSame(1_000_000, $usage['remainingMicros']);
+        self::assertSame(5_000_000, $usage['remainingMicros']);
+        self::assertSame(0, $usage['paidRemainingMicros']);
+        self::assertNotNull($usage['bonusExpiresAt']);
         self::assertSame(0, $usage['today']['chargedMicros']);
         self::assertSame(0, $usage['month']['chargedMicros']);
     }

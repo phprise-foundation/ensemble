@@ -19,6 +19,10 @@ final class WorkspaceRecordMapper
             new WorkspacePrefix($record->prefix()),
             $record->createdAt(),
             $record->creditMicros(),
+            $record->bonusMicros(),
+            $record->bonusConsumedMicros(),
+            $record->bonusExpiresAt(),
+            \App\Domain\Tenancy\WorkspacePlan::from($record->plan()),
         );
     }
 
@@ -30,6 +34,10 @@ final class WorkspaceRecordMapper
             $workspace->prefix()->value(),
             $workspace->createdAt(),
             $workspace->creditMicros(),
+            $workspace->bonusMicros(),
+            $workspace->bonusConsumedMicros(),
+            $workspace->bonusExpiresAt(),
+            $workspace->plan()->value,
         );
     }
 
@@ -38,5 +46,11 @@ final class WorkspaceRecordMapper
         $record->rename($workspace->name());
         $record->changePrefix($workspace->prefix()->value());
         $record->changeCredit($workspace->creditMicros());
+        $record->changeBonus(
+            $workspace->bonusMicros(),
+            $workspace->bonusConsumedMicros(),
+            $workspace->bonusExpiresAt(),
+        );
+        $record->changePlan($workspace->plan()->value);
     }
 }

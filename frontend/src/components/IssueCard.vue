@@ -42,6 +42,7 @@ function select(event) {
   <article
     class="card"
     :class="{ dragging, 'drop-target': dropTarget, overdue }"
+    :style="{ '--status-color': status?.color }"
     role="button"
     tabindex="0"
     :aria-label="issue.summary"

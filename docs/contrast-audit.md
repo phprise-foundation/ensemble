@@ -127,6 +127,10 @@ Files: `App.vue`, `AppSidebar.vue`, `ProfileMenu.vue`, `AppCopilot.vue`.
 | Copilot placeholder ("Coming soon") | `--muted` | `--surface` | 6.13 | 5.86 |
 | Profile trigger name and menu items | `--text` | `--surface` | 14.10 | 10.33 |
 | Status badge name (`.status-badge-name`, all screens) | `--text` | `--surface-2` | 12.57 | 9.29 |
+| Status dot (`.status-badge-dot`, canceled `#e5484d`) | `#e5484d` | `--surface-2` | 3.49 | 3.52 |
+
+The status dot is a non-text element, so its target is >= 3:1. The canceled red is
+distinct from the Done green `#36b37e`.
 
 ## Board screen
 

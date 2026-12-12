@@ -10,6 +10,21 @@ use App\Application\Runner\PromptComposer;
 use App\Application\Runner\ReadAgentOutcome;
 use App\Application\Runner\ReportStage;
 use App\Application\Runner\ResolveProfile;
+use App\Application\Kanban\ArchiveDeliveredTree;
+use App\Application\Kanban\ArchiveWorkdirs;
+use App\Application\Kanban\CreateChildIssue;
+use App\Application\Kanban\ReclaimDependencies;
+use App\Application\Kanban\CreateIssue;
+use App\Application\Kanban\ValidateFieldValues;
+use App\Application\Kanban\WipGuard;
+use App\Application\Tenancy\WorkspaceGuard;
+use App\Infrastructure\Persistence\Doctrine\DoctrineIssueKeyGenerator;
+use App\Infrastructure\Persistence\Doctrine\Mapper\FieldDefinitionRecordMapper;
+use App\Infrastructure\Persistence\Doctrine\Mapper\IssueTypeRecordMapper;
+use App\Infrastructure\Persistence\Doctrine\Mapper\MembershipRecordMapper;
+use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineFieldDefinitionRepository;
+use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineIssueTypeRepository;
+use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineMembershipRepository;
 use App\Infrastructure\Persistence\Doctrine\DoctrineEntityManagerFactory;
 use App\Infrastructure\Persistence\Doctrine\Mapper\AgentRecordMapper;
 use App\Infrastructure\Persistence\Doctrine\Mapper\GitRepositoryRecordMapper;
@@ -24,6 +39,7 @@ use App\Infrastructure\Persistence\Doctrine\Mapper\TransitionRecordMapper;
 use App\Infrastructure\Persistence\Doctrine\Mapper\WorkdirRecordMapper;
 use App\Infrastructure\Persistence\Doctrine\Mapper\WorkspaceRecordMapper;
 use App\Infrastructure\Persistence\Doctrine\Mapper\WorkspaceSecretRecordMapper;
+use App\Infrastructure\Persistence\Doctrine\Mapper\WorkflowRecordMapper;
 use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineAgentRepository;
 use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineGitRepositories;
 use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineIssueCommentRepository;
@@ -39,6 +55,7 @@ use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineTransitionReposit
 use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineWorkdirRepository;
 use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineWorkspaceRepository;
 use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineWorkspaceSecretRepository;
+use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineWorkflowRepository;
 use App\Infrastructure\Model\YamlModelCatalog;
 use App\Infrastructure\Runner\GitClient;
 use App\Infrastructure\Runner\GitWorkdirVcs;
@@ -55,6 +72,7 @@ $entityManager = DoctrineEntityManagerFactory::fromEnvironment()->create();
 $workdirs = new DoctrineWorkdirRepository($entityManager, new WorkdirRecordMapper());
 $issues = new DoctrineIssueRepository($entityManager, new IssueRecordMapper());
 $statuses = new DoctrineStatusRepository($entityManager, new StatusRecordMapper());
+$workflows = new DoctrineWorkflowRepository($entityManager, new WorkflowRecordMapper());
 $runs = new DoctrineRunRepository($entityManager, new RunRecordMapper());
 $usageLedger = new DoctrineRunUsageRepository($entityManager, new RunUsageRecordMapper());
 $agents = new DoctrineAgentRepository($entityManager, new AgentRecordMapper());
@@ -89,9 +107,29 @@ $resolveProfile = new ResolveProfile(new DoctrineProfileRepository($entityManage
 (new BackfillIssueWorkdirs($issues, $workdirs))->execute();
 
 $workdirPaths = new VarWorkdirPaths((string) (getenv('ENSEMBLE_WORKDIR_ROOT') ?: (getenv('HOME') . '/.local/share/ensemble/workdirs')));
+$workspaces = new DoctrineWorkspaceRepository($entityManager, new WorkspaceRecordMapper());
+$issueTypes = new DoctrineIssueTypeRepository($entityManager, new IssueTypeRecordMapper());
+$fields = new DoctrineFieldDefinitionRepository($entityManager, new FieldDefinitionRecordMapper());
+$guard = new WorkspaceGuard($workspaces, new DoctrineMembershipRepository($entityManager, new MembershipRecordMapper()));
+$createIssue = new CreateIssue(
+    $issues,
+    $issueTypes,
+    $statuses,
+    $fields,
+    $events,
+    new DoctrineIssueKeyGenerator($entityManager),
+    $workdirs,
+    $gitRepositories,
+    new ValidateFieldValues(),
+    $guard,
+);
+$createChildIssue = new CreateChildIssue($issueTypes, $workspaces, $fields, $createIssue);
+$storage = new WorkspaceStorage($workdirs, $workdirPaths);
+$reclaim = new ReclaimDependencies($workdirs, $issues, $runs, $workdirPaths);
+$wip = new WipGuard($issues, $statuses, $workflows);
 
-(new ExecuteSweep(
-    new DoctrineWorkspaceRepository($entityManager, new WorkspaceRecordMapper()),
+$sweep = new ExecuteSweep(
+    $workspaces,
     $agents,
     $statuses,
     $issues,
@@ -99,14 +137,16 @@ $workdirPaths = new VarWorkdirPaths((string) (getenv('ENSEMBLE_WORKDIR_ROOT') ?:
     $vcs,
     $runs,
     $workdirPaths,
-    new WorkspaceStorage($workdirs, $workdirPaths),
-    new OpenWardenExecutor($catalog),
+    $storage,
+    new OpenWardenExecutor($catalog, storage: $storage),
     new PromptComposer(),
     new AdvanceIssue(
         $issues,
         $statuses,
         new DoctrineTransitionRepository($entityManager, new TransitionRecordMapper()),
         $events,
+        $wip,
+        new ArchiveDeliveredTree($issues, $statuses),
     ),
     $pullRequests,
     $roles,
@@ -116,6 +156,16 @@ $workdirPaths = new VarWorkdirPaths((string) (getenv('ENSEMBLE_WORKDIR_ROOT') ?:
     $usageLedger,
     $resolveProfile,
     new SiliconFlowTextStyler($catalog, (string) (getenv('ENSEMBLE_STYLER_MODEL') ?: 'ens26.1-lite')),
-))->execute();
+    $issueTypes,
+    $createChildIssue,
+    $reclaim,
+    $wip,
+);
+$sweep->execute();
+
+$archive = new ArchiveWorkdirs($workdirs, $issues, $runs, $statuses, $vcs, $workdirPaths);
+foreach ($workspaces->all() as $workspace) {
+    $archive->executeCompleted($workspace->id(), new DateTimeImmutable());
+}
 
 echo "sweep ok\n";

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Infrastructure\Persistence\Doctrine\Mapper;
 
 use App\Domain\Kanban\IssueId;
+use App\Domain\Kanban\StatusId;
 use App\Domain\Runner\Run;
 use App\Domain\Runner\RunId;
 use App\Domain\Runner\RunState;
@@ -31,6 +32,8 @@ final class RunRecordMapper
             $record->message(),
             $record->finishedAt(),
             $record->pullRequestUrl(),
+            $record->budgetMicros(),
+            $record->statusId() === null ? null : new StatusId($record->statusId()),
         );
     }
 
@@ -51,6 +54,8 @@ final class RunRecordMapper
             $run->finishedAt(),
             $run->createdAt(),
             $run->pullRequestUrl(),
+            $run->budgetMicros(),
+            $run->statusId()?->value(),
         );
     }
 
@@ -66,6 +71,8 @@ final class RunRecordMapper
             $run->startedAt(),
             $run->finishedAt(),
             $run->pullRequestUrl(),
+            $run->budgetMicros(),
+            $run->statusId()?->value(),
         );
     }
 }

@@ -97,4 +97,9 @@ final class NotFoundException extends RuntimeException
     {
         return new self('agent not found');
     }
+
+    public static function invitation(): self
+    {
+        return new self('invitation not found');
+    }
 }

@@ -62,6 +62,35 @@ final class StatusApiTest extends TestCase
         self::assertSame('accepted', $updated['transition']['outcome']);
     }
 
+    public function testSetsAndClearsTheStatusWipLimit(): void
+    {
+        $task = $this->createIssueType('Task', 'task');
+        $this->createStatus($task, 'Refining', 'initial');
+        $created = $this->app->json($this->app->handle($this->app->request(
+            'POST',
+            $this->statusPath(),
+            ['issueTypeId' => $task, 'name' => 'WIP', 'type' => 'transitional', 'wipLimit' => 2],
+            $this->adminToken,
+        )), 201);
+        self::assertSame(2, $created['status']['wipLimit']);
+
+        $updated = $this->app->json($this->app->handle($this->app->request(
+            'PATCH',
+            '/api/workspaces/' . $this->workspaceId . '/statuses/' . $created['status']['id'],
+            ['wipLimit' => 1],
+            $this->adminToken,
+        )));
+        self::assertSame(1, $updated['status']['wipLimit']);
+
+        $cleared = $this->app->json($this->app->handle($this->app->request(
+            'PATCH',
+            '/api/workspaces/' . $this->workspaceId . '/statuses/' . $created['status']['id'],
+            ['wipLimit' => null],
+            $this->adminToken,
+        )));
+        self::assertNull($cleared['status']['wipLimit']);
+    }
+
     public function testFirstStatusMustBeInitial(): void
     {
         $task = $this->createIssueType('Task', 'task');
@@ -108,6 +137,39 @@ final class StatusApiTest extends TestCase
 
         self::assertCount(2, $data['statuses']);
         self::assertEqualsCanonicalizing([$initial, $refined], array_column($data['statuses'], 'id'));
+    }
+
+    public function testUpdatesTransitionNameFromAndTo(): void
+    {
+        $task = $this->createIssueType('Task', 'task');
+        $initial = $this->createStatus($task, 'Inbox', 'initial');
+        $middle = $this->createStatus($task, 'Middle', 'transitional');
+        $final = $this->createStatus($task, 'Done', 'final');
+        $transition = $this->createTransition($initial, $middle, 'both', null);
+
+        $data = $this->app->json($this->app->handle($this->app->request(
+            'PATCH',
+            '/api/workspaces/' . $this->workspaceId . '/transitions/' . $transition,
+            [
+                'name' => 'advance',
+                'fromStatusId' => $initial,
+                'toStatusId' => $final,
+                'actor' => 'user',
+            ],
+            $this->adminToken,
+        )), 200);
+
+        self::assertSame('advance', $data['transition']['name']);
+        self::assertSame($final, $data['transition']['toStatusId']);
+        self::assertSame('user', $data['transition']['actor']);
+
+        $invalid = $this->app->handle($this->app->request(
+            'PATCH',
+            '/api/workspaces/' . $this->workspaceId . '/transitions/' . $transition,
+            ['toStatusId' => $middle, 'fromStatusId' => $middle],
+            $this->adminToken,
+        ));
+        self::assertSame(422, $invalid->getStatusCode());
     }
 
     public function testRejectsDuplicateTransition(): void
@@ -213,6 +275,77 @@ final class StatusApiTest extends TestCase
         )), 201);
 
         return $data['issueType']['id'];
+    }
+
+    public function testStatusFlagsAreStoredAndValidated(): void
+    {
+        $task = $this->createIssueType('Task', 'task');
+        $this->createStatus($task, 'Inbox', 'initial');
+
+        $decomposes = $this->app->json($this->app->handle($this->app->request(
+            'POST',
+            $this->statusPath(),
+            ['name' => 'Decompose', 'type' => 'transitional', 'decomposes' => true],
+            $this->adminToken,
+        )), 201);
+        self::assertTrue($decomposes['status']['decomposes']);
+
+        $invalidDecompose = $this->app->handle($this->app->request(
+            'POST',
+            $this->statusPath(),
+            ['name' => 'Final decompose', 'type' => 'final', 'decomposes' => true],
+            $this->adminToken,
+        ));
+        self::assertSame(422, $invalidDecompose->getStatusCode());
+        self::assertSame('decomposes', $this->app->json($invalidDecompose, 422)['field']);
+
+        $invalidArchive = $this->app->handle($this->app->request(
+            'POST',
+            $this->statusPath(),
+            ['name' => 'Archive transitional', 'type' => 'transitional', 'archivesOnEntry' => true],
+            $this->adminToken,
+        ));
+        self::assertSame(422, $invalidArchive->getStatusCode());
+        self::assertSame('archivesOnEntry', $this->app->json($invalidArchive, 422)['field']);
+
+        $delivered = $this->app->json($this->app->handle($this->app->request(
+            'POST',
+            $this->statusPath(),
+            ['name' => 'Delivered', 'type' => 'final', 'archivesOnEntry' => true],
+            $this->adminToken,
+        )), 201);
+        self::assertTrue($delivered['status']['archivesOnEntry']);
+    }
+
+    public function testCanceledStatusDefaultsToRedAndPreservesExplicitColor(): void
+    {
+        $task = $this->createIssueType('Task', 'task');
+        $this->createStatus($task, 'Inbox', 'initial');
+
+        $canceled = $this->app->json($this->app->handle($this->app->request(
+            'POST',
+            $this->statusPath(),
+            ['name' => 'Canceled', 'type' => 'final'],
+            $this->adminToken,
+        )), 201);
+        self::assertSame('#e5484d', $canceled['status']['color']);
+        $id = $canceled['status']['id'];
+
+        $renamed = $this->app->json($this->app->handle($this->app->request(
+            'PATCH',
+            '/api/workspaces/' . $this->workspaceId . '/statuses/' . $id,
+            ['name' => 'Abandoned'],
+            $this->adminToken,
+        )));
+        self::assertSame('#e5484d', $renamed['status']['color']);
+
+        $custom = $this->app->json($this->app->handle($this->app->request(
+            'POST',
+            $this->statusPath(),
+            ['key' => 'canceled-custom', 'name' => 'Canceled custom', 'type' => 'final', 'color' => '#123456'],
+            $this->adminToken,
+        )), 201);
+        self::assertSame('#123456', $custom['status']['color']);
     }
 
     private function createStatus(string $issueTypeId, string $name, string $type): string

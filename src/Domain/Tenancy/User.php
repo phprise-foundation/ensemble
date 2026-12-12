@@ -25,6 +25,7 @@ final class User
         string $avatarColor = '#333333',
         bool $admin = false,
         private readonly ?DateTimeImmutable $createdAt = null,
+        private ?DateTimeImmutable $paidAt = null,
     ) {
         $this->passwordHash = $passwordHash;
         $this->displayName = $this->validDisplayName($displayName);
@@ -71,6 +72,16 @@ final class User
     public function createdAt(): DateTimeImmutable
     {
         return $this->createdAt ?? new DateTimeImmutable();
+    }
+
+    public function paidAt(): ?DateTimeImmutable
+    {
+        return $this->paidAt;
+    }
+
+    public function markPaid(DateTimeImmutable $at): void
+    {
+        $this->paidAt = $at;
     }
 
     public function rename(string $displayName): void

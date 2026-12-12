@@ -12,6 +12,7 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Index(name: 'idx_runs_workspace', columns: ['workspace_id'])]
 #[ORM\Index(name: 'idx_runs_issue', columns: ['issue_id'])]
 #[ORM\Index(name: 'idx_runs_lease', columns: ['lease_expires_at'])]
+#[ORM\Index(name: 'idx_runs_quota', columns: ['agent_id', 'issue_id', 'status_id'])]
 final class RunRecord
 {
     #[ORM\Id]
@@ -54,6 +55,12 @@ final class RunRecord
     #[ORM\Column(name: 'pull_request_url', type: 'string', length: 255, nullable: true)]
     private ?string $pullRequestUrl;
 
+    #[ORM\Column(name: 'budget_micros', type: 'integer', nullable: true)]
+    private ?int $budgetMicros;
+
+    #[ORM\Column(name: 'status_id', type: 'string', length: 32, nullable: true)]
+    private ?string $statusId;
+
     #[ORM\Column(name: 'created_at', type: 'datetime_immutable')]
     private DateTimeImmutable $createdAt;
 
@@ -72,6 +79,8 @@ final class RunRecord
         ?DateTimeImmutable $finishedAt,
         DateTimeImmutable $createdAt,
         ?string $pullRequestUrl = null,
+        ?int $budgetMicros = null,
+        ?string $statusId = null,
     ) {
         $this->id = $id;
         $this->workspaceId = $workspaceId;
@@ -87,6 +96,8 @@ final class RunRecord
         $this->finishedAt = $finishedAt;
         $this->createdAt = $createdAt;
         $this->pullRequestUrl = $pullRequestUrl;
+        $this->budgetMicros = $budgetMicros;
+        $this->statusId = $statusId;
     }
 
     public function id(): string
@@ -164,6 +175,8 @@ final class RunRecord
         ?DateTimeImmutable $startedAt,
         ?DateTimeImmutable $finishedAt,
         ?string $pullRequestUrl,
+        ?int $budgetMicros,
+        ?string $statusId = null,
     ): void {
         $this->state = $state;
         $this->reason = $reason;
@@ -174,10 +187,22 @@ final class RunRecord
         $this->startedAt = $startedAt;
         $this->finishedAt = $finishedAt;
         $this->pullRequestUrl = $pullRequestUrl;
+        $this->budgetMicros = $budgetMicros;
+        $this->statusId = $statusId;
     }
 
     public function pullRequestUrl(): ?string
     {
         return $this->pullRequestUrl;
+    }
+
+    public function budgetMicros(): ?int
+    {
+        return $this->budgetMicros;
+    }
+
+    public function statusId(): ?string
+    {
+        return $this->statusId;
     }
 }

@@ -13,6 +13,7 @@ use App\Domain\Tenancy\WorkspaceId;
 
 final readonly class PromptComposer
 {
+    /** @param list<string> $childTypes */
     public function compose(
         WorkspaceId $_workspaceId,
         Agent $agent,
@@ -20,6 +21,7 @@ final readonly class PromptComposer
         Status $status,
         Role $role,
         RoleCapabilities $capabilities,
+        array $childTypes = [],
     ): string {
         return rtrim(implode("\n", array_filter([
             '# ' . $issue->key()->value() . ' — ' . $issue->summary(),
@@ -27,12 +29,14 @@ final readonly class PromptComposer
             $agent->whoAmI(),
             $this->whoBlock($agent),
             'Always write user-facing comments, notes and messages in ' . $agent->language() . '.',
+            'Install dependencies with dist/offline modes (for example composer install --prefer-dist and npm ci) and do not leave vendor, node_modules or build artifacts behind; the runner reclaims them after the run.',
             'For questions about your appearance or personal details, run `ens profile physical` (or `communication`, `personality`, `interests`). Do not load your profile for technical work; user-facing comments and descriptions are stylized by the platform.',
-            $this->stageBlock($status, $role, $capabilities),
+            $this->stageBlock($status, $role, $capabilities, $childTypes),
         ])));
     }
 
-    private function stageBlock(Status $status, Role $role, RoleCapabilities $capabilities): string
+    /** @param list<string> $childTypes */
+    private function stageBlock(Status $status, Role $role, RoleCapabilities $capabilities, array $childTypes): string
     {
         $lines = [
             '## Your stage',
@@ -62,6 +66,9 @@ final readonly class PromptComposer
             $lines[] = 'Definition of done: the issue/specification you own is updated or clarified.';
         }
 
+        if ($status->decomposes() && $childTypes !== []) {
+            $lines[] = 'This stage must decompose the issue into child issues of the next level. Create at least one child with `ens issue create --type <' . implode('|', $childTypes) . '> --summary "..." --description "..."`; add `--field key=value` for required fields. The runner creates them when the run succeeds.';
+        }
         $lines[] = 'To leave a note or refinement on the issue, run `ens comment --body "..."`. Do not use the board API or act as an administrator.';
         if ($capabilities->interactive()) {
             $lines[] = 'To update the issue description, run `ens description --body "..."`; the history records you.';

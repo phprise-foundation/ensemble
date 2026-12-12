@@ -53,8 +53,11 @@ final class TransitionRecordMapper
     public function sync(TransitionRecord $record, Transition $transition): void
     {
         $record->sync(
+            $transition->fromStatusId()->value(),
+            $transition->toStatusId()->value(),
             $transition->actor()->value,
             $transition->outcome()?->value(),
+            $transition->name(),
             $transition->updatedAt(),
         );
     }

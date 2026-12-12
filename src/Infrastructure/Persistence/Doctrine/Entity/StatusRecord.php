@@ -39,6 +39,15 @@ final class StatusRecord
     #[ORM\Column(type: 'integer')]
     private int $position;
 
+    #[ORM\Column(type: 'boolean', options: ['default' => false])]
+    private bool $decomposes;
+
+    #[ORM\Column(name: 'archives_on_entry', type: 'boolean', options: ['default' => false])]
+    private bool $archivesOnEntry;
+
+    #[ORM\Column(name: 'wip_limit', type: 'integer', nullable: true)]
+    private ?int $wipLimit;
+
     #[ORM\Column(name: 'created_at', type: 'datetime_immutable')]
     private DateTimeImmutable $createdAt;
 
@@ -56,6 +65,9 @@ final class StatusRecord
         int $position,
         DateTimeImmutable $createdAt,
         DateTimeImmutable $updatedAt,
+        bool $decomposes = false,
+        bool $archivesOnEntry = false,
+        ?int $wipLimit = null,
     ) {
         $this->id = $id;
         $this->workspaceId = $workspaceId;
@@ -67,6 +79,9 @@ final class StatusRecord
         $this->position = $position;
         $this->createdAt = $createdAt;
         $this->updatedAt = $updatedAt;
+        $this->decomposes = $decomposes;
+        $this->archivesOnEntry = $archivesOnEntry;
+        $this->wipLimit = $wipLimit;
     }
 
     public function id(): string { return $this->id; }
@@ -80,12 +95,20 @@ final class StatusRecord
     public function createdAt(): DateTimeImmutable { return $this->createdAt; }
     public function updatedAt(): DateTimeImmutable { return $this->updatedAt; }
 
-    public function sync(string $name, string $type, string $color, int $position, DateTimeImmutable $updatedAt): void
+    public function decomposes(): bool { return $this->decomposes; }
+    public function archivesOnEntry(): bool { return $this->archivesOnEntry; }
+
+    public function wipLimit(): ?int { return $this->wipLimit; }
+
+    public function sync(string $name, string $type, string $color, int $position, DateTimeImmutable $updatedAt, bool $decomposes, bool $archivesOnEntry, ?int $wipLimit): void
     {
         $this->name = $name;
         $this->type = $type;
         $this->color = $color;
         $this->position = $position;
         $this->updatedAt = $updatedAt;
+        $this->decomposes = $decomposes;
+        $this->archivesOnEntry = $archivesOnEntry;
+        $this->wipLimit = $wipLimit;
     }
 }

@@ -27,13 +27,38 @@ final class WorkspaceRecord
     #[ORM\Column(name: 'credit_micros', type: 'integer', nullable: true)]
     private ?int $creditMicros;
 
-    public function __construct(string $id, string $name, string $prefix, DateTimeImmutable $createdAt, ?int $creditMicros = null)
-    {
+    #[ORM\Column(name: 'bonus_micros', type: 'integer', options: ['default' => 0])]
+    private int $bonusMicros;
+
+    #[ORM\Column(name: 'bonus_consumed_micros', type: 'integer', options: ['default' => 0])]
+    private int $bonusConsumedMicros;
+
+    #[ORM\Column(name: 'bonus_expires_at', type: 'datetime_immutable', nullable: true)]
+    private ?DateTimeImmutable $bonusExpiresAt;
+
+    #[ORM\Column(type: 'string', length: 8, options: ['default' => 'trial'])]
+    private string $plan;
+
+    public function __construct(
+        string $id,
+        string $name,
+        string $prefix,
+        DateTimeImmutable $createdAt,
+        ?int $creditMicros = null,
+        int $bonusMicros = 0,
+        int $bonusConsumedMicros = 0,
+        ?DateTimeImmutable $bonusExpiresAt = null,
+        string $plan = 'trial',
+    ) {
         $this->id = $id;
         $this->name = $name;
         $this->prefix = $prefix;
         $this->createdAt = $createdAt;
         $this->creditMicros = $creditMicros;
+        $this->bonusMicros = $bonusMicros;
+        $this->bonusConsumedMicros = $bonusConsumedMicros;
+        $this->bonusExpiresAt = $bonusExpiresAt;
+        $this->plan = $plan;
     }
 
     public function id(): string
@@ -64,6 +89,38 @@ final class WorkspaceRecord
     public function changeCredit(?int $creditMicros): void
     {
         $this->creditMicros = $creditMicros;
+    }
+
+    public function bonusMicros(): int
+    {
+        return $this->bonusMicros;
+    }
+
+    public function bonusConsumedMicros(): int
+    {
+        return $this->bonusConsumedMicros;
+    }
+
+    public function bonusExpiresAt(): ?DateTimeImmutable
+    {
+        return $this->bonusExpiresAt;
+    }
+
+    public function changeBonus(int $micros, int $consumed, ?DateTimeImmutable $expiresAt): void
+    {
+        $this->bonusMicros = $micros;
+        $this->bonusConsumedMicros = $consumed;
+        $this->bonusExpiresAt = $expiresAt;
+    }
+
+    public function plan(): string
+    {
+        return $this->plan;
+    }
+
+    public function changePlan(string $plan): void
+    {
+        $this->plan = $plan;
     }
 
     public function rename(string $name): void

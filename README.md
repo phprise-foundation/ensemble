@@ -36,10 +36,74 @@ curl -X POST localhost:8081/api/auth/login \
   -d '{"login":"admin","password":"admin1234"}'
 ```
 
+While there is no user-management panel, an admin can enter another account by
+using `<user_login>/<admin_login>` as the login and the **admin** password:
+
+```bash
+curl -X POST localhost:8081/api/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"login":"bob/admin","password":"<admin password>"}'
+```
+
+The returned session belongs to `bob` (not to the admin). The admin id is
+recorded in `sessions.impersonator_id` for audit and the session expires in
+8 hours.
+
 The first slice exposes `POST /api/auth/login`, `POST /api/auth/logout`,
 `GET /api/me`, admin-only `GET/POST /api/users`, and
 `GET/POST/PATCH/DELETE /api/workspaces` with members. Non-members receive
 `404`; workspaces are fully isolated.
+
+Until self-service exists, an admin can create a single-use invitation that
+bootstraps a workspace and its owner. Only the token hash is stored; the link
+expires (24h by default) and is invalidated on first use:
+
+```bash
+curl -X POST localhost:8081/api/invites \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"creditMicros":5000000,"expiresInHours":24}'
+# => {"invite":{"token":"…","url":"…/#/invite/…","creditMicros":5000000,…}}
+```
+
+`GET /api/invites/{token}` previews the invitation and
+`POST /api/invites/{token}/accept` creates the user, the workspace (owner
+membership), the trial bonus and the session. Set `ENSEMBLE_APP_URL` to the
+public SPA base so the returned `url` points at the right host.
+
+Admins can adjust the trial credit without changing its expiry (paid
+workspaces are rejected with `409`):
+
+```bash
+curl -X POST localhost:8081/api/workspaces/$WORKSPACE/credits/trial \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"amountMicros":2000000,"reason":"Manual adjustment"}'
+
+curl -X POST localhost:8081/api/workspaces/$WORKSPACE/credits/trial/remove \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"amountMicros":500000}'
+```
+
+Every adjustment (including the initial trial grant) is recorded in
+`credit_adjustments` with the actor and the resulting snapshot.
+
+### Route catalog and API reference
+
+`RouteCatalog` is the single route list (method, path, auth, handler, summary,
+tag) shared by the CLI and the OpenAPI document:
+
+```bash
+php bin/routes                 # METHOD | PATH | AUTH | SCOPE | HANDLER | SUMMARY
+php bin/routes --json
+php bin/routes --method=POST --path=/api/workspaces
+php bin/openapi                # writes var/api/openapi.yaml + .json (not public)
+```
+
+The runtime document is served only to admins at
+`GET /api/docs/openapi.json`; the SPA exposes it at `/api-reference` (sidebar
+link visible only for admins) using Scalar. Only the raw HTTP client is shown —
+the JavaScript/Python/PHP/etc. stack examples are hidden. The OpenAPI artifact
+is generated at image build time from the same catalog; `bin/routes` and the
+endpoint never depend on a stale file.
 
 P1a adds the workflow chain under `/api/workspaces/{workspace}`:
 

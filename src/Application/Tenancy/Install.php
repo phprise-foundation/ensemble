@@ -16,6 +16,7 @@ use App\Domain\Tenancy\User;
 use App\Domain\Tenancy\UserId;
 use App\Domain\Tenancy\Workspace;
 use App\Domain\Tenancy\WorkspaceId;
+use App\Domain\Tenancy\WorkspacePlan;
 use App\Domain\Tenancy\WorkspacePrefix;
 use RuntimeException;
 
@@ -52,7 +53,7 @@ final readonly class Install
         }
 
         $owner = $this->users->findByLogin($login) ?? ($this->users->all()[0] ?? throw new RuntimeException('No user available to own the workspace.'));
-        $workspace = new Workspace(WorkspaceId::generate(), $workspaceName, $prefix, creditMicros: null);
+        $workspace = new Workspace(WorkspaceId::generate(), $workspaceName, $prefix, creditMicros: null, plan: WorkspacePlan::Paid);
         $this->workspaces->add($workspace);
         $this->memberships->add(new Membership($workspace->id(), $owner->id(), MembershipRole::Owner));
 

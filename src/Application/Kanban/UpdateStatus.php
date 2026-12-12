@@ -37,6 +37,10 @@ final readonly class UpdateStatus
         ?string $color,
         ?Position $position,
         ?RoleIds $roleIds,
+        ?bool $decomposes = null,
+        ?bool $archivesOnEntry = null,
+        ?int $wipLimit = null,
+        bool $wipLimitProvided = false,
     ): Status {
         $this->guard->assertManager($actor, $workspaceId);
         $status = $this->statuses->find($workspaceId, $id) ?? throw NotFoundException::status();
@@ -57,10 +61,27 @@ final readonly class UpdateStatus
             $this->guardRoles($workspaceId, $roleIds);
             $status->assignRoles($roleIds);
         }
+        $this->guardFlags($status, $decomposes, $archivesOnEntry);
+        $status->changeFlags($decomposes, $archivesOnEntry);
+        if ($wipLimitProvided) {
+            $status->changeWipLimit($wipLimit);
+        }
         $status->touch(new DateTimeImmutable());
         $this->statuses->update($status);
 
         return $status;
+    }
+
+    private function guardFlags(Status $status, ?bool $decomposes, ?bool $archivesOnEntry): void
+    {
+        $effectiveDecomposes = $decomposes ?? $status->decomposes();
+        $effectiveArchives = $archivesOnEntry ?? $status->archivesOnEntry();
+        if ($effectiveDecomposes && $status->type() === StatusType::Final) {
+            throw new ValidationException('decomposes', 'A final status cannot decompose into children.');
+        }
+        if ($effectiveArchives && $status->type() !== StatusType::Final) {
+            throw new ValidationException('archivesOnEntry', 'Only a final status can archive on entry.');
+        }
     }
 
     private function guardRoles(WorkspaceId $workspaceId, RoleIds $roleIds): void

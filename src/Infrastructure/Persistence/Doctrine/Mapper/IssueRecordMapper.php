@@ -11,6 +11,7 @@ use App\Domain\Kanban\IssueKey;
 use App\Domain\Kanban\IssueTypeId;
 use App\Domain\Kanban\StatusId;
 use App\Domain\Kanban\WorkdirId;
+use App\Domain\Kanban\WorkflowId;
 use App\Domain\Tenancy\WorkspaceId;
 use App\Infrastructure\Persistence\Doctrine\Entity\IssueRecord;
 
@@ -34,7 +35,10 @@ final class IssueRecordMapper
             $record->createdAt(),
             $workdirId === null ? null : new WorkdirId($workdirId),
             $parentKey === null ? null : new IssueKey($parentKey),
-            $record->position(),
+            $record->rank(),
+            $record->archivedAt(),
+            $record->workflowId() === null ? null : new WorkflowId($record->workflowId()),
+            $record->pendingStatusId() === null ? null : new StatusId($record->pendingStatusId()),
         );
         $issue->restoreTimestamps($record->updatedAt(), $record->enteredAt());
         $issue->restoreBlocked($record->blocked());
@@ -64,9 +68,11 @@ final class IssueRecordMapper
             $issue->createdAt(),
             $issue->updatedAt(),
             $issue->enteredAt(),
-            $issue->position(),
+            $issue->rank(),
             $issue->readyToMerge(),
             $issue->archivedAt(),
+            $issue->workflowId()?->value(),
+            $issue->pendingStatusId()?->value(),
         );
     }
 
@@ -83,9 +89,10 @@ final class IssueRecordMapper
             $issue->workdirId()?->value(),
             $issue->updatedAt(),
             $issue->enteredAt(),
-            $issue->position(),
+            $issue->rank(),
             $issue->readyToMerge(),
             $issue->archivedAt(),
+            $issue->pendingStatusId()?->value(),
         );
     }
 }

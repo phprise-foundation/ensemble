@@ -24,6 +24,7 @@ use App\Domain\Team\TeamId;
 use App\Domain\Tenancy\User;
 use App\Domain\Tenancy\WorkspaceId;
 use App\Domain\Exception\LimitReachedException;
+use App\Domain\Model\ModelCatalog;
 use App\Domain\Tenancy\PlanLimits;
 
 final readonly class CreateAgent
@@ -34,6 +35,7 @@ final readonly class CreateAgent
         private RoleRepository $roles,
         private ProfileRepository $profiles,
         private WorkspaceGuard $guard,
+        private ModelCatalog $catalog,
     ) {
     }
 
@@ -66,6 +68,7 @@ final readonly class CreateAgent
         }
         $this->guardRoles($workspaceId, $roleIds);
         $this->guardProfile($workspaceId, $profileId);
+        $this->guardLimits($model, $requestsPerMinute, $tokensPerMinute);
 
         $agent = new Agent(
             AgentId::generate(),
@@ -92,6 +95,16 @@ final readonly class CreateAgent
         $this->agents->add($agent);
 
         return $agent;
+    }
+
+    private function guardLimits(string $model, int $requestsPerMinute, int $tokensPerMinute): void
+    {
+        $limits = $this->catalog->resolve($model)->limits();
+        $exceeds = ($requestsPerMinute > 0 && $requestsPerMinute > $limits->requestsPerMinute())
+            || ($tokensPerMinute > 0 && $tokensPerMinute > $limits->tokensPerMinute());
+        if ($exceeds) {
+            throw new ValidationException('limits', 'The agent rate limits must not exceed the model limits.');
+        }
     }
 
     private function guardRoles(WorkspaceId $workspaceId, RoleIds $roleIds): void

@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { boardStore } from '../store/board.js'
 import AppIcon from './AppIcon.vue'
 import Avatar from './Avatar.vue'
@@ -8,6 +8,8 @@ import FieldLimit from './FieldLimit.vue'
 import FieldValueInput from './FieldValueInput.vue'
 import MarkdownText from './MarkdownText.vue'
 import MarkdownTextarea from './MarkdownTextarea.vue'
+import IssueBreadcrumb from './IssueBreadcrumb.vue'
+import IssueChildren from './IssueChildren.vue'
 import IssueHistory from './IssueHistory.vue'
 import StatusBadge from './StatusBadge.vue'
 import { focusElement, useFocusFallback } from '../composables/useFocusFallback.js'
@@ -44,6 +46,9 @@ useFocusFallback({
   headerSelector: '.tabs',
   sectionSelector: '.issue-panel',
 })
+const commentsBody = ref(null)
+const pendingComments = ref([])
+let commentsTimer = null
 
 const TABS = [
   { id: 'comments', ref: commentsTab },
@@ -88,6 +93,8 @@ const commentRows = computed(() =>
 )
 
 const status = computed(() => (issue.value ? statusOf(issue.value.statusId) : null))
+const statusName = (id) => boardStore.status(id)?.name || id
+const statusColor = (id) => boardStore.status(id)?.color || 'var(--border)'
 const agent = computed(() => (issue.value ? boardStore.agent(issue.value.assigneeId) : null))
 const role = computed(() => (agent.value ? agent.value.roleIds.map((id) => boardStore.role(id)?.name).filter(Boolean).join(', ') : ''))
 const targets = computed(() => (issue.value ? boardStore.userTargets(issue.value.statusId, issue.value.issueTypeId) : []))
@@ -114,8 +121,9 @@ const runs = computed(() =>
 const repositoryDraft = ref('')
 const attaching = ref(false)
 const resolving = ref('')
-const syncingConflict = ref('')
-const mergeConflict = ref(false)
+const mergeState = ref(null)
+const mergeChecking = ref(false)
+const mergeError = ref('')
 const requesting = ref(false)
 const merging = ref(false)
 const archiving = ref(false)
@@ -186,9 +194,9 @@ watch(
     mentionSearch.value = ''
     repositoryDraft.value = ''
     resolving.value = ''
-    syncingConflict.value = ''
-    mergeConflict.value = false
-    nextTick(() => focusElement(panel.value))
+    mergeState.value = null
+    mergeError.value = ''
+    nextTick(() => panel.value?.focus())
   },
   { immediate: true },
 )
@@ -265,30 +273,31 @@ async function mergePullRequest() {
   merging.value = true
   try {
     const result = await boardStore.mergeIssue(issue.value.id)
-    mergeConflict.value = false
     toast.success(result?.merge?.branchDeleted ? 'Pull request merged and branch deleted.' : 'Pull request merged.')
+    await loadMergeState()
   } catch (failure) {
-    const message = failure?.message ?? 'Could not merge the pull request.'
-    mergeConflict.value = /405|conflict|not mergeable/i.test(message)
-    toast.error(message)
+    toast.error(failure?.message ?? 'Could not merge the pull request.')
+    await loadMergeState()
   } finally {
     merging.value = false
   }
 }
 
-async function resolveMergeConflict(strategy) {
-  if (!issue.value || syncingConflict.value) {
+async function loadMergeState() {
+  mergeState.value = null
+  mergeError.value = ''
+  if (!issue.value?.readyToMerge || !issue.value?.canMerge) {
+    mergeChecking.value = false
     return
   }
-  syncingConflict.value = strategy
+  mergeChecking.value = true
   try {
-    await boardStore.syncWorkBranch(issue.value.id, strategy)
-    mergeConflict.value = false
-    toast.success('Work branch updated. Try merging again.')
+    const payload = await boardStore.mergeState(issue.value.id)
+    mergeState.value = payload?.merge ?? null
   } catch (failure) {
-    toast.error(failure?.message ?? 'Could not update the work branch.')
+    mergeError.value = failure?.message ?? 'Could not check the pull request.'
   } finally {
-    syncingConflict.value = ''
+    mergeChecking.value = false
   }
 }
 
@@ -441,9 +450,53 @@ function onTabKeydown(event) {
   }
 }
 
-function transitionTarget(transition) {
-  return statusOf(transition.toStatusId ?? transition.to)
+async function pollComments() {
+  if (!issue.value || comment.value.trim() !== '' || activeTab.value !== 'comments') {
+    return
+  }
+  try {
+    const added = await boardStore.fetchNewComments(issue.value.id)
+    if (added.length === 0) {
+      return
+    }
+    const body = commentsBody.value
+    if (!body || body.scrollTop <= 8) {
+      boardStore.addComments(issue.value.id, added)
+      await nextTick()
+      if (body) body.scrollTop = 0
+      return
+    }
+    pendingComments.value = [...added, ...pendingComments.value]
+  } catch {
+    // keep the last comments on transient failures
+  }
 }
+
+function showPendingComments() {
+  if (!issue.value || pendingComments.value.length === 0) {
+    return
+  }
+  boardStore.addComments(issue.value.id, pendingComments.value)
+  pendingComments.value = []
+  void nextTick(() => {
+    if (commentsBody.value) commentsBody.value.scrollTop = 0
+  })
+}
+
+watch(() => issue.value?.id, () => {
+  pendingComments.value = []
+})
+watch(
+  () => [issue.value?.id, issue.value?.readyToMerge, issue.value?.canMerge],
+  loadMergeState,
+  { immediate: true },
+)
+
+onMounted(() => {
+  commentsTimer = setInterval(pollComments, 5000)
+})
+
+onUnmounted(() => clearInterval(commentsTimer))
 
 async function applyTransition(transition) {
   const statusId = transition.toStatusId ?? transition.to
@@ -602,6 +655,8 @@ async function submitComment() {
       </button>
     </header>
 
+    <IssueBreadcrumb :ancestors="issue.ancestors ?? []" />
+
     <div v-if="issue.archived" class="panel-archived">
       <AppIcon name="warning" size="16" />
       <div>
@@ -642,51 +697,35 @@ async function submitComment() {
       <AppIcon name="check" size="16" />
       <div>
         <strong>Ready to merge</strong>
-        <p class="muted small">QA passed on the branch. Merge the PR to move the issue to Done.</p>
+        <p v-if="!issue.canMerge" class="muted small">
+          QA passed, but this issue shares the work branch of its Story. Merge the pull request from the Story that owns the branch.
+        </p>
+        <template v-else>
+          <p v-if="mergeChecking" class="muted small">Checking the pull request…</p>
+          <p v-else-if="mergeState?.ready" class="muted small">
+            QA passed on the branch. Merge the PR to move the issue to Done.
+          </p>
+          <p v-else-if="mergeState?.conflicts" class="muted small">
+            The pull request has conflicts with the base branch.
+          </p>
+          <p v-else class="muted small">
+            {{ mergeState?.reason || mergeError || 'The pull request is not open yet.' }}
+          </p>
+        </template>
       </div>
-      <button class="button" :disabled="merging" @click="mergePullRequest">
+      <button v-if="issue.canMerge && mergeState?.ready" class="button" :disabled="merging" @click="mergePullRequest">
         {{ merging ? 'Merging…' : 'Merge PR' }}
       </button>
+      <a
+        v-else-if="issue.canMerge && (mergeState?.url || pullRequestUrl)"
+        class="button ghost"
+        :href="mergeState?.url || pullRequestUrl"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        {{ mergeState?.conflicts ? 'Resolve conflicts' : 'Open pull request' }}
+      </a>
     </div>
-
-    <div v-if="issue.readyToMerge && mergeConflict" class="conflict-box merge-conflict-box">
-      <p class="error small">
-        The pull request has conflicts with the base branch. Update the work branch, then try the merge again.
-      </p>
-      <p class="muted small">
-        Keep branch or Keep base resolves only the conflicting hunks in favour of that side; non-conflicting base changes are still merged.
-      </p>
-      <div class="conflict-actions">
-        <button
-          type="button"
-          class="button"
-          :disabled="Boolean(syncingConflict)"
-          @click="resolveMergeConflict('merge')"
-        >
-          {{ syncingConflict === 'merge' ? 'Updating…' : 'Update branch' }}
-        </button>
-        <button
-          type="button"
-          class="button ghost"
-          :disabled="Boolean(syncingConflict)"
-          @click="resolveMergeConflict('keep_work')"
-        >
-          {{ syncingConflict === 'keep_work' ? 'Resolving…' : 'Keep branch' }}
-        </button>
-        <button
-          type="button"
-          class="button ghost"
-          :disabled="Boolean(syncingConflict)"
-          @click="resolveMergeConflict('keep_base')"
-        >
-          {{ syncingConflict === 'keep_base' ? 'Resolving…' : 'Keep base' }}
-        </button>
-        <a v-if="pullRequestUrl" class="button ghost" :href="pullRequestUrl" target="_blank" rel="noreferrer">
-          Open PR
-        </a>
-      </div>
-    </div>
-
     <div v-if="issue.blocked" class="panel-blocked">
       <AppIcon name="warning" size="16" />
       <div>
@@ -705,19 +744,24 @@ async function submitComment() {
       <span class="muted small">{{ role || 'No role' }}</span>
     </div>
 
-    <div v-if="transitions.length" class="status-actions">
+    <div v-if="transitions.length < 3" class="field-status status-readonly">
+      <span class="muted small">Status</span>
+      <StatusBadge :status="status" />
+    </div>
+
+    <div v-if="transitions.length > 0 && transitions.length < 3" class="status-actions">
       <button
         v-for="transition in transitions"
         :key="transition.id"
         class="button ghost status-action"
+        :style="{ borderLeftColor: statusColor(transition.toStatusId ?? transition.to) }"
         @click="applyTransition(transition)"
       >
-        <StatusBadge :status="transitionTarget(transition)" />
-        <span v-if="transition.name" class="status-action-name">{{ transition.name }}</span>
+        {{ transition.name || statusName(transition.toStatusId ?? transition.to) }}
       </button>
     </div>
 
-    <label class="field">
+    <label v-else-if="transitions.length >= 3" class="field">
       <span>Status</span>
       <div class="field-status">
         <StatusBadge :status="status" />
@@ -838,6 +882,8 @@ async function submitComment() {
       </div>
     </section>
 
+    <IssueChildren :children="issue.children ?? []" />
+
     <section class="panel-section panel-runs">
       <div class="section-heading">
         <h3>Runs</h3>
@@ -930,7 +976,15 @@ async function submitComment() {
         aria-labelledby="issue-tab-comments"
         v-show="activeTab === 'comments'"
       >
-        <div class="comments-body">
+        <div ref="commentsBody" class="comments-body">
+          <button
+            v-if="pendingComments.length"
+            class="button ghost new-comments"
+            type="button"
+            @click="showPendingComments"
+          >
+            {{ pendingComments.length }} new comment{{ pendingComments.length > 1 ? 's' : '' }}
+          </button>
           <div class="comment" v-for="row in commentRows" :key="row.id">
             <div class="comment-header">
               <Avatar

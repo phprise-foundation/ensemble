@@ -234,30 +234,18 @@ describe('IssuePanel abas Comments e History', () => {
     wrapper.unmount()
   })
 
-  it('usa StatusBadge para o status alvo e mantém o nome custom da transição como texto', async () => {
+  it('mostra o nome da transição e colore a borda com o status alvo', async () => {
     boardStore.selectedIssue.value = makeIssue()
     const wrapper = mountPanel()
     await nextTick()
 
     const actions = wrapper.findAll('.status-action')
     expect(actions).toHaveLength(2)
-    expect(actions[0].find('.status-badge-dot').exists()).toBe(true)
-    expect(actions[0].find('.status-badge-name').text()).toBe('In Development')
-    expect(actions[0].find('.status-badge').attributes('style')).toContain('--status-color: #2fbf71')
-    expect(actions[0].find('.status-action-name').text()).toBe('Start work')
-    expect(actions[1].find('.status-badge-name').text()).toBe('To Develop')
-    expect(actions[1].find('.status-action-name').exists()).toBe(false)
-    expect(actions[0].attributes('style')).toBeUndefined()
-    expect(actions[0].find('.status-badge').html()).toBe(
-      mount(StatusBadge, {
-        props: { status: { id: 'in-development', name: 'In Development', color: '#2fbf71' } },
-      }).html(),
-    )
-    expect(actions[1].find('.status-badge').html()).toBe(
-      mount(StatusBadge, {
-        props: { status: { id: 'to-develop', name: 'To Develop', color: '#4c9aff' } },
-      }).html(),
-    )
+    expect(actions[0].text()).toBe('Start work')
+    expect(actions[1].text()).toBe('To Develop')
+    expect(actions[0].attributes('style')).toContain('border-left-color: rgb(47, 191, 113)')
+    expect(actions[1].attributes('style')).toContain('border-left-color: rgb(76, 154, 255)')
+    expect(actions[0].find('.status-badge').exists()).toBe(false)
     wrapper.unmount()
   })
 
