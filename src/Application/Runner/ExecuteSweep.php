@@ -168,16 +168,18 @@ final readonly class ExecuteSweep
 
     private function actorFor(WorkspaceId $workspaceId, Issue $issue, Status $status): ?Agent
     {
+        $roles = $this->stageRoles($workspaceId, $status);
+        $preferred = $this->preferredCapability($roles);
         $assigneeId = $issue->assigneeId();
         if ($assigneeId !== null) {
             $assigned = $this->agents->find($workspaceId, new AgentId($assigneeId));
-            if ($assigned !== null && $assigned->active() && $this->hasStageRole($assigned, $status) && $this->isFree($assigned)) {
+            if ($assigned !== null && $assigned->active() && $this->isStageActor($assigned, $status, $roles, $preferred) && $this->isFree($assigned)) {
                 return $assigned;
             }
         }
 
         foreach ($this->agents->forWorkspace($workspaceId) as $agent) {
-            if (! $agent->active() || ! $this->hasStageRole($agent, $status) || ! $this->isFree($agent)) {
+            if (! $agent->active() || ! $this->isStageActor($agent, $status, $roles, $preferred) || ! $this->isFree($agent)) {
                 continue;
             }
 
@@ -190,6 +192,55 @@ final readonly class ExecuteSweep
         }
 
         return null;
+    }
+
+    /** @param list<Role> $roles */
+    private function preferredCapability(array $roles): ?string
+    {
+        foreach ($roles as $role) {
+            if ($role->review()) {
+                return 'review';
+            }
+        }
+        foreach ($roles as $role) {
+            if ($role->test()) {
+                return 'test';
+            }
+        }
+        foreach ($roles as $role) {
+            if ($role->implement()) {
+                return 'implement';
+            }
+        }
+
+        return null;
+    }
+
+    /** @param list<Role> $roles */
+    private function isStageActor(Agent $agent, Status $status, array $roles, ?string $preferred): bool
+    {
+        if (! $this->hasStageRole($agent, $status)) {
+            return false;
+        }
+        if ($preferred === null) {
+            return true;
+        }
+        foreach ($roles as $role) {
+            if (! $agent->roleIds()->contains($role->id())) {
+                continue;
+            }
+            $matches = match ($preferred) {
+                'review' => $role->review(),
+                'test' => $role->test(),
+                'implement' => $role->implement(),
+                default => false,
+            };
+            if ($matches) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function isFree(Agent $agent): bool
@@ -971,9 +1022,9 @@ final readonly class ExecuteSweep
         return match ($type) {
             AgentOutcomeType::Blocked => [Outcome::failed('blocked: ' . $reason), ['run blocked', $reason]],
             AgentOutcomeType::TestFailed => [Outcome::failed('QA failed: ' . $reason), ['QA failed', $reason]],
-            AgentOutcomeType::ChangesRequested => [Outcome::failed('review requested changes: ' . $reason), ['review requested changes', $reason]],
+            AgentOutcomeType::ChangesRequested => $this->advanceAfter($agent, $issue, 'review requested changes', $outcome),
             AgentOutcomeType::TestPassed => $this->qaPassed($issue, $workdir),
-            AgentOutcomeType::ReviewApproved => $this->advanceAfter($agent, $issue, 'review approved', $outcome),
+            AgentOutcomeType::ReviewApproved => $this->reviewApproved($agent, $issue, $workdir),
             default => [Outcome::failed('invalid stage result'), ['invalid stage result', $reason]],
         };
     }
@@ -991,6 +1042,17 @@ final readonly class ExecuteSweep
         $this->report->readyToMerge($issue, $workdir->branch()?->value() ?? 'the branch');
 
         return [Outcome::succeeded('QA passed; waiting for merge'), null];
+    }
+
+    /** @return array{0: Outcome, 1: null} */
+    private function reviewApproved(Agent $agent, Issue $issue, Workdir $workdir): array
+    {
+        if ($workdir->kind() !== WorkdirKind::Repository) {
+            return $this->advanceAfter($agent, $issue, 'review approved');
+        }
+        $this->report->reviewApproved($issue, $workdir->branch()?->value() ?? 'the branch');
+
+        return [Outcome::succeeded('Review approved; waiting for merge'), null];
     }
 
     /** @return array{0: Outcome, 1: null} */
