@@ -1,5 +1,21 @@
 # STATE
 
+## Branch por Story no runner (2026-12-12)
+
+**Branch `fix/story-workdir-inheritance` → release v0.66.1.**
+
+- `CreateIssue::resolveWorkdir` deixou de usar o menor nível **do workflow do
+  pai** (`rootLevel`) e passou a herdar quando o pai não é o nível 0 (Epic).
+  Agora: **Epic (0) cria**, **Story/Bug (1) cria** e **Feat/Fix (2) herdam o
+  workdir/branch da Story**; um Filho genérico também herda o pai.
+- O teste `IssueWorkdirApiTest` foi atualizado para os níveis reais
+  Epic 0 / Story 1 / Feat 2; novo teste em `IssueApiTest` garante que duas
+  Stories têm workdirs distintos e cada Feat herda o da sua Story.
+- As Stories legadas da família **KAN-2** (KAN-4..11) ainda compartilham o
+  workdir do Epic KAN-2; a migração de workdir/branch por Story fica pendente,
+  junto com KAN-38 (re-QA) e KAN-50/51.
+- Bar: **326 PHPUnit / 3217 assertions**, Psalm 1, **456 frontend**.
+
 ## Canceled vermelho, EmptyState e merge dos PRs (2026-12-12)
 
 **PRs #265–#268 mesclados → release v0.66.0. #269 conflita.**
