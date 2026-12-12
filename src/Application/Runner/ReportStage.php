@@ -114,17 +114,31 @@ final readonly class ReportStage
 
     public function readyToMerge(Issue $issue, string $branch): void
     {
+        $this->markReady(
+            $issue,
+            'QA passed on ' . $branch . '. Ready to merge; the branch stays until the merge.',
+            'QA passed',
+        );
+    }
+
+    public function reviewApproved(Issue $issue, string $branch): void
+    {
+        $this->markReady(
+            $issue,
+            'Review approved on ' . $branch . '. Ready to merge; the branch stays until the merge.',
+            'Review approved',
+        );
+    }
+
+    private function markReady(Issue $issue, string $body, string $summary): void
+    {
         $issue->markReadyToMerge();
         $mergeAgent = $this->mergeAgentOf($issue->workspaceId());
         if ($mergeAgent !== null) {
             $issue->assign($mergeAgent);
         }
         $this->issues->update($issue);
-        $this->comment(
-            $issue,
-            'QA passed on ' . $branch . '. Ready to merge; the branch stays until the merge.',
-            'QA passed',
-        );
+        $this->comment($issue, $body, $summary);
     }
 
     private function comment(Issue $issue, string $body, string $summary): void

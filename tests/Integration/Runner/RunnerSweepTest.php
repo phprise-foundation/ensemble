@@ -1327,9 +1327,10 @@ final class RunnerSweepTest extends TestCase
         self::assertSame($this->inboxId->value(), $stored->statusId()->value());
     }
 
-    public function testReviewApprovalAdvancesWithoutPublishing(): void
+    public function testReviewApprovalMarksReadyForMergeWithoutPublishing(): void
     {
         [$reviewId] = $this->addStage('Reviewer', ['review' => true]);
+        $merger = $this->addMerger('Merger');
         $this->seedTransition($reviewId, $this->testingId, TransitionActor::Agent);
         $this->moveIssueTo($reviewId);
         $this->attachPending();
@@ -1341,12 +1342,33 @@ final class RunnerSweepTest extends TestCase
         self::assertCount(1, $runs);
         self::assertSame('succeeded', $runs[0]->state()->value);
         $stored = $this->issues->find($this->workspaceId, $this->issue->key()) ?? self::fail('issue vanished');
-        self::assertSame($this->testingId->value(), $stored->statusId()->value());
+        self::assertSame($reviewId->value(), $stored->statusId()->value());
+        self::assertTrue($stored->readyToMerge());
+        self::assertSame($merger->id()->value(), $stored->assigneeId());
         self::assertSame([], $this->vcs->published);
         self::assertCount(1, $this->vcs->discarded);
     }
 
-    public function testAReviewerInAMixedStageCanApproveWithoutImplementing(): void
+    public function testChangesRequestedMovesTheIssueToFixing(): void
+    {
+        [$reviewId] = $this->addStage('Reviewer', ['review' => true]);
+        [$fixId] = $this->addStage('Fixing', ['implement' => true]);
+        $this->seedTransition($reviewId, $fixId, TransitionActor::Agent);
+        $this->moveIssueTo($reviewId);
+        $this->attachPending();
+        $this->executor->outcome = ['outcome' => 'changes_requested', 'reason' => 'needs a test'];
+
+        $this->sweep();
+
+        $runs = $this->runs->forIssue($this->workspaceId, $this->issue->id());
+        self::assertCount(1, $runs);
+        self::assertSame('succeeded', $runs[0]->state()->value);
+        $stored = $this->issues->find($this->workspaceId, $this->issue->key()) ?? self::fail('issue vanished');
+        self::assertSame($fixId->value(), $stored->statusId()->value());
+        self::assertFalse($stored->blocked());
+    }
+
+    public function testReviewStageRunsTheReviewerAndWaitsForMerge(): void
     {
         $teamId = new TeamId($this->teamId);
         $coderRole = new Role(RoleId::generate(), $this->workspaceId, $teamId, 'Coder', '', false, false, implement: true);
@@ -1374,7 +1396,7 @@ final class RunnerSweepTest extends TestCase
             new RoleIds([$coderRole->id(), $reviewRole->id()]),
         ));
         $this->seedTransition($reviewId, $this->testingId, TransitionActor::Agent);
-        $this->issue->assign($reviewer->id()->value());
+        $this->issue->assign($coder->id()->value());
         $this->issues->update($this->issue);
         $this->moveIssueTo($reviewId);
         $this->attachPending();
@@ -1385,8 +1407,10 @@ final class RunnerSweepTest extends TestCase
         $runs = $this->runs->forIssue($this->workspaceId, $this->issue->id());
         self::assertCount(1, $runs);
         self::assertSame('succeeded', $runs[0]->state()->value);
+        self::assertSame($reviewer->id()->value(), $runs[0]->agentId()->value());
         $stored = $this->issues->find($this->workspaceId, $this->issue->key()) ?? self::fail('issue vanished');
-        self::assertSame($this->testingId->value(), $stored->statusId()->value());
+        self::assertSame($reviewId->value(), $stored->statusId()->value());
+        self::assertTrue($stored->readyToMerge());
         self::assertSame([], $this->vcs->published);
     }
 
