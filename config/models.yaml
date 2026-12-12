@@ -21,7 +21,7 @@ models:
       budget_factor: 0.30
       economy: balanced
       max_output_tokens: 16K
-      context_window: 32K
+      context_window: 64K
       run_budget_micros: 200000  # $0.20 provider cost
 
   ens26.1-flash:
@@ -41,7 +41,7 @@ models:
       budget_factor: 0.30
       economy: balanced
       max_output_tokens: 32K
-      context_window: 64K
+      context_window: 128K
       run_budget_micros: 300000  # $0.30 provider cost
 
   ens26.1-plus:
@@ -61,7 +61,7 @@ models:
       budget_factor: 0.25
       economy: relaxed
       max_output_tokens: 32K
-      context_window: 128K
+      context_window: 256K
       run_budget_micros: 400000  # $0.40 provider cost
 
   ens26.1-pro:
@@ -81,7 +81,7 @@ models:
       budget_factor: 0.20
       economy: relaxed
       max_output_tokens: 32K
-      context_window: 256K
+      context_window: 512K
       run_budget_micros: 550000  # $0.55 provider cost
 
   ens26.1-max:

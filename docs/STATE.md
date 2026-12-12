@@ -1,5 +1,27 @@
 # STATE
 
+## P0a — contextos maiores e anti-releitura (2026-12-13)
+
+**Release v0.70.0. P-1 (open-warden v0.12.0) já em produção.**
+
+- Contextos: **Lite 64K, Flash 128K, Plus 256K, Pro 512K, Max 1M**. Os outputs
+  continuam 16K/32K/32K/32K/64K; as quotas de segurança não mudaram.
+- O prompt do stage de implementação agora:
+  - lê `.ens/plans/<KEY>.md` se existir (pré-análise da issue);
+  - proíbe reler arquivo já lido e manda usar `grep -n`/`rg` e `sed -n 'a,bp'`;
+  - exige rodar os testes relevantes antes de encerrar;
+  - exige diff mínimo, sem reformatar código alheio.
+- A compactação do open-warden v0.12.0 (proxy-side tool-output) já está ativa;
+  o próximo run de KAN-51/52 deve mostrar `input_bytes_before/after` e
+  `input_tokens_saved` no relatório.
+- Testes: catálogo de modelos, API pública, comando do executor e um teste
+  dedicado do `PromptComposer`. Bar: **331 PHPUnit / 3390 assertions**,
+  Psalm 1.
+- **Pendente P0b**: plano pré-analisado gravado pelo arquiteto e `ens check`
+  (complexidade/diff) antes do publish.
+- Próximo: **P1** — `ens map`/`ens find` + `.ens/`, perfis por stack,
+  escalonamento de budget e métricas de eficiência.
+
 ## open-warden v0.12.0 + engine 2.5.1 (2026-12-13)
 
 **P-1 do plano de economia de tokens. Release v0.69.1.**
