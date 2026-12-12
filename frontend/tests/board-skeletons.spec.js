@@ -7,7 +7,7 @@ import BoardPage from '../src/views/BoardPage.vue'
 
 const seed = vi.hoisted(() => {
   const status = { id: 'todo', name: 'Todo', color: '#0052cc' }
-  const issue = { id: 'i1', key: 'KANB-1', statusId: 'todo', summary: 'Backlog item' }
+  const issue = { id: 'a0000000-0000-4000-8000-000000000000', key: 'KANB-1', statusId: 'todo', summary: 'Backlog item' }
   return { status, issue }
 })
 

@@ -5,6 +5,7 @@ import { boardStore } from '../store/board.js'
 import BoardColumn from '../components/BoardColumn.vue'
 import EmptyState from '../components/EmptyState.vue'
 import IssuePanel from '../components/IssuePanel.vue'
+import IssueIdLabel from '../components/IssueIdLabel.vue'
 import BoardSkeleton from '../components/skeletons/BoardSkeleton.vue'
 import BacklogSkeleton from '../components/skeletons/BacklogSkeleton.vue'
 import SearchSkeleton from '../components/skeletons/SearchSkeleton.vue'
@@ -409,7 +410,7 @@ async function drop(columnId, beforeId) {
           :data-issue-id="issue.id"
           @click="openFound(issue)"
         >
-          <strong>{{ issue.key }}</strong>
+          <IssueIdLabel :issue-key="issue.key" :issue-type-id="issue.issueTypeId" />
           <span>{{ issue.summary }}</span>
           <StatusBadge :status="statusOf(issue.statusId)" />
           <span v-if="issue.archived" class="badge">archived</span>
@@ -436,7 +437,7 @@ async function drop(columnId, beforeId) {
             :data-issue-id="issue.id"
             @click="openFound(issue)"
           >
-            <strong>{{ issue.key }}</strong>
+            <IssueIdLabel :issue-key="issue.key" :issue-type-id="issue.issueTypeId" />
             <span>{{ issue.summary }}</span>
             <span v-if="issue.archived" class="badge">archived</span>
           </button>
