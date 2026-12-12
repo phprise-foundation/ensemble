@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { boardStore } from '../store/board.js'
 import IssueCard from './IssueCard.vue'
+import EmptyState from './EmptyState.vue'
 
 const props = defineProps({
   column: { type: Object, required: true },
@@ -11,6 +12,8 @@ const props = defineProps({
   dropBefore: { type: String, default: null },
   columnDragging: { type: Boolean, default: false },
   columnDropTarget: { type: Boolean, default: false },
+  suppressEmpty: { type: Boolean, default: false },
+  createStatusId: { type: String, default: null },
 })
 
 const emit = defineEmits([
@@ -24,9 +27,15 @@ const emit = defineEmits([
   'column-over',
   'column-drag-end',
   'column-drop',
+  'create',
 ])
 
 const issues = computed(() => boardStore.issuesForColumn(props.column.id))
+const emptyMessage = computed(() =>
+  props.createStatusId ? 'No tasks in this column.' : 'No tasks here. Drag one from another column.',
+)
+const emptyActionLabel = computed(() => (props.createStatusId ? 'Create task here' : ''))
+const requestCreate = () => emit('create', props.createStatusId)
 </script>
 
 <template>
@@ -67,7 +76,13 @@ const issues = computed(() => boardStore.issuesForColumn(props.column.id))
         @over="emit('card-over', issue.id)"
         @drop="emit('card-drop', issue.id)"
       />
-      <p v-if="!issues.length" class="column-empty muted">Drop issues here</p>
+      <EmptyState
+        v-if="!issues.length && !suppressEmpty"
+        class="column-empty"
+        :message="emptyMessage"
+        :action-label="emptyActionLabel"
+        @action="requestCreate"
+      />
     </div>
   </section>
 </template>
