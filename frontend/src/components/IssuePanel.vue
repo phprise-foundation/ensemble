@@ -401,7 +401,10 @@ function focusColumnFallback(statusId) {
   if (focusElement(column?.querySelector('[data-column-header]'))) {
     return
   }
-  focusElement(document.querySelector('[data-board-section]'))
+  if (focusElement(document.querySelector('[data-board-section]'))) {
+    return
+  }
+  focusElement(document.querySelector('[data-view-focus]') ?? document.querySelector('main'))
 }
 
 function focusAfterPanelClose(issueId, statusId) {

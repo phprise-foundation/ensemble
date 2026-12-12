@@ -9,6 +9,7 @@ import { boardStore } from '../store/board.js'
 import { session } from '../store/session.js'
 import { dialog } from '../store/dialog.js'
 import { toast } from '../store/toast.js'
+import { focusElement } from '../composables/useFocusFallback.js'
 import { isActiveLeaf, sidebarNavigation, railSections } from '../navigation.js'
 import { appVersion } from '../version.js'
 
@@ -30,7 +31,7 @@ let navigationFocusPending = false
 
 function focusViewContainer() {
   const view = document.querySelector('[data-view-focus]') ?? document.querySelector('main')
-  view?.focus()
+  focusElement(view)
 }
 
 router.afterEach(() => {

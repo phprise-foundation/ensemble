@@ -100,4 +100,18 @@ describe('AppSidebar route focus', () => {
 
     expect(app).toMatch(/<main[^>]*tabindex="-1"[^>]*data-view-focus/)
   })
+
+  it('falls back to the main landmark when no view target is marked', async () => {
+    const main = viewContainer()
+    main.removeAttribute('data-view-focus')
+    const wrapper = mountSidebar()
+    const hook = router.hooks.at(-1)
+    document.activeElement?.blur()
+
+    hook()
+    await flush()
+
+    expect(document.activeElement).toBe(main)
+    wrapper.unmount()
+  })
 })

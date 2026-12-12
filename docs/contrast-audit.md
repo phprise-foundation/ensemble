@@ -43,7 +43,7 @@ backgrounds.
 
 | Token | Theme | Before | After | Why |
 |---|---|---|---|---|
-| `--muted` | light | `#6b778c` | `#576279` | Failed on `--surface-2` (4.03) and `--surface-3` (3.82) |
+| `--muted` | light | `#6b778c` | `#5c6a80` | Failed on `--surface-2` (4.03) and `--surface-3` (3.82); EWS-17 locked the light token at `#5c6a80` |
 | `--muted` | dark | `#858585` | `#a0a0a0` | Failed on `--surface` (4.15), `--surface-2` (3.73) and `--surface-3` (3.42) |
 | `--warn` | light | `#ff8b00` | `#8f5f00` | Failed on every light surface (1.98-2.35) |
 | `--warning` | light | `#9a6700` | `#8f5f00` | Failed on `--surface-2` (4.34) and `--surface-3` (4.11) |
