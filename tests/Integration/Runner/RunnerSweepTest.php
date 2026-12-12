@@ -81,6 +81,7 @@ use App\Domain\Vcs\GitRepositoryId;
 use App\Domain\Vcs\MergeResult;
 use App\Domain\Vcs\PullRequestResult;
 use App\Domain\Vcs\PullRequests;
+use App\Domain\Vcs\PullRequestState;
 use App\Infrastructure\Persistence\Doctrine\DoctrineEntityManagerFactory;
 use App\Infrastructure\Persistence\Doctrine\DoctrineIssueKeyGenerator;
 use App\Infrastructure\Persistence\Doctrine\Mapper\AgentRecordMapper;
@@ -1718,6 +1719,12 @@ final class RecordedPullRequests implements PullRequests
     ): MergeResult
     {
         return MergeResult::merged('merged');
+    }
+
+    #[Override]
+    public function state(Workdir $workdir, string $url): PullRequestState
+    {
+        return new PullRequestState($url, 'open', true, 'CLEAN');
     }
 
     #[Override]

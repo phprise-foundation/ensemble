@@ -161,6 +161,7 @@ final readonly class TenancyRouter
             $method === 'GET' && $this->isIssueEvents($segments) => $this->issues->events($request, $this->workspaceId($segments), $this->issueKey($segments)),
             $method === 'POST' && $this->isIssueRepository($segments) => $this->issues->attach($request, $this->workspaceId($segments), $this->issueKey($segments)),
             $method === 'POST' && $this->isIssueMerge($segments) => $this->issues->merge($request, $this->workspaceId($segments), $this->issueKey($segments)),
+            $method === 'GET' && $this->isIssueMergeState($segments) => $this->issues->mergeState($request, $this->workspaceId($segments), $this->issueKey($segments)),
             $method === 'POST' && $this->isIssueArchive($segments) => $this->issues->archive($request, $this->workspaceId($segments), $this->issueKey($segments)),
             $method === 'POST' && $this->isIssueRestore($segments) => $this->issues->restore($request, $this->workspaceId($segments), $this->issueKey($segments)),
             $method === 'POST' && $this->isIssueMergeResolve($segments) => $this->runHistory->resolveMerge($request, $this->workspaceId($segments), $this->issueKey($segments)),
@@ -527,6 +528,15 @@ final readonly class TenancyRouter
     }
 
     /** @param list<string> $segments */
+    private function isIssueMergeState(array $segments): bool
+    {
+        return count($segments) === 6
+            && $segments[0] === 'api'
+            && $segments[1] === 'workspaces'
+            && $segments[3] === 'issues'
+            && $segments[5] === 'merge-state';
+    }
+
     private function isIssueMerge(array $segments): bool
     {
         return count($segments) === 6

@@ -119,8 +119,9 @@ const runs = computed(() =>
 const repositoryDraft = ref('')
 const attaching = ref(false)
 const resolving = ref('')
-const syncingConflict = ref('')
-const mergeConflict = ref(false)
+const mergeState = ref(null)
+const mergeChecking = ref(false)
+const mergeError = ref('')
 const requesting = ref(false)
 const merging = ref(false)
 const archiving = ref(false)
@@ -191,8 +192,8 @@ watch(
     mentionSearch.value = ''
     repositoryDraft.value = ''
     resolving.value = ''
-    syncingConflict.value = ''
-    mergeConflict.value = false
+    mergeState.value = null
+    mergeError.value = ''
     nextTick(() => panel.value?.focus())
   },
   { immediate: true },
@@ -270,30 +271,31 @@ async function mergePullRequest() {
   merging.value = true
   try {
     const result = await boardStore.mergeIssue(issue.value.id)
-    mergeConflict.value = false
     toast.success(result?.merge?.branchDeleted ? 'Pull request merged and branch deleted.' : 'Pull request merged.')
+    await loadMergeState()
   } catch (failure) {
-    const message = failure?.message ?? 'Could not merge the pull request.'
-    mergeConflict.value = /405|conflict|not mergeable/i.test(message)
-    toast.error(message)
+    toast.error(failure?.message ?? 'Could not merge the pull request.')
+    await loadMergeState()
   } finally {
     merging.value = false
   }
 }
 
-async function resolveMergeConflict(strategy) {
-  if (!issue.value || syncingConflict.value) {
+async function loadMergeState() {
+  mergeState.value = null
+  mergeError.value = ''
+  if (!issue.value?.readyToMerge || !issue.value?.canMerge) {
+    mergeChecking.value = false
     return
   }
-  syncingConflict.value = strategy
+  mergeChecking.value = true
   try {
-    await boardStore.syncWorkBranch(issue.value.id, strategy)
-    mergeConflict.value = false
-    toast.success('Work branch updated. Try merging again.')
+    const payload = await boardStore.mergeState(issue.value.id)
+    mergeState.value = payload?.merge ?? null
   } catch (failure) {
-    toast.error(failure?.message ?? 'Could not update the work branch.')
+    mergeError.value = failure?.message ?? 'Could not check the pull request.'
   } finally {
-    syncingConflict.value = ''
+    mergeChecking.value = false
   }
 }
 
@@ -479,6 +481,11 @@ function showPendingComments() {
 watch(() => issue.value?.id, () => {
   pendingComments.value = []
 })
+watch(
+  () => [issue.value?.id, issue.value?.readyToMerge, issue.value?.canMerge],
+  loadMergeState,
+  { immediate: true },
+)
 
 onMounted(() => {
   commentsTimer = setInterval(pollComments, 5000)
@@ -686,52 +693,32 @@ async function submitComment() {
         <p v-if="!issue.canMerge" class="muted small">
           QA passed, but this issue shares the work branch of its Story. Merge the pull request from the Story that owns the branch.
         </p>
-        <p v-else-if="pullRequestUrl" class="muted small">QA passed on the branch. Merge the PR to move the issue to Done.</p>
-        <p v-else class="muted small">QA passed. The pull request is being opened; refresh in a moment.</p>
+        <template v-else>
+          <p v-if="mergeChecking" class="muted small">Checking the pull request…</p>
+          <p v-else-if="mergeState?.ready" class="muted small">
+            QA passed on the branch. Merge the PR to move the issue to Done.
+          </p>
+          <p v-else-if="mergeState?.conflicts" class="muted small">
+            The pull request has conflicts with the base branch.
+          </p>
+          <p v-else class="muted small">
+            {{ mergeState?.reason || mergeError || 'The pull request is not open yet.' }}
+          </p>
+        </template>
       </div>
-      <button v-if="issue.canMerge && pullRequestUrl" class="button" :disabled="merging" @click="mergePullRequest">
+      <button v-if="issue.canMerge && mergeState?.ready" class="button" :disabled="merging" @click="mergePullRequest">
         {{ merging ? 'Merging…' : 'Merge PR' }}
       </button>
+      <a
+        v-else-if="issue.canMerge && (mergeState?.url || pullRequestUrl)"
+        class="button ghost"
+        :href="mergeState?.url || pullRequestUrl"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        {{ mergeState?.conflicts ? 'Resolve conflicts' : 'Open pull request' }}
+      </a>
     </div>
-
-    <div v-if="issue.readyToMerge && mergeConflict" class="conflict-box merge-conflict-box">
-      <p class="error small">
-        The pull request has conflicts with the base branch. Update the work branch, then try the merge again.
-      </p>
-      <p class="muted small">
-        Keep branch or Keep base resolves only the conflicting hunks in favour of that side; non-conflicting base changes are still merged.
-      </p>
-      <div class="conflict-actions">
-        <button
-          type="button"
-          class="button"
-          :disabled="Boolean(syncingConflict)"
-          @click="resolveMergeConflict('merge')"
-        >
-          {{ syncingConflict === 'merge' ? 'Updating…' : 'Update branch' }}
-        </button>
-        <button
-          type="button"
-          class="button ghost"
-          :disabled="Boolean(syncingConflict)"
-          @click="resolveMergeConflict('keep_work')"
-        >
-          {{ syncingConflict === 'keep_work' ? 'Resolving…' : 'Keep branch' }}
-        </button>
-        <button
-          type="button"
-          class="button ghost"
-          :disabled="Boolean(syncingConflict)"
-          @click="resolveMergeConflict('keep_base')"
-        >
-          {{ syncingConflict === 'keep_base' ? 'Resolving…' : 'Keep base' }}
-        </button>
-        <a v-if="pullRequestUrl" class="button ghost" :href="pullRequestUrl" target="_blank" rel="noreferrer">
-          Open PR
-        </a>
-      </div>
-    </div>
-
     <div v-if="issue.blocked" class="panel-blocked">
       <AppIcon name="warning" size="16" />
       <div>

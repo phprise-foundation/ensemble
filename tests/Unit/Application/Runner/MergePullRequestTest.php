@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Application\Runner;
 
 use App\Application\Runner\MergePullRequest;
+use App\Domain\Vcs\PullRequestState;
 use App\Domain\Kanban\Issue;
 use App\Domain\Kanban\IssueId;
 use App\Domain\Kanban\IssueKey;
@@ -47,6 +48,22 @@ final class MergePullRequestTest extends TestCase
         $message = $method->invoke(
             $merge,
             MergeResult::failed('GitHub rejected the merge (405): Pull Request is not mergeable'),
+            'https://github.com/acme/app/pull/2',
+        );
+
+        self::assertStringContainsString('conflicts with the base branch', $message);
+        self::assertStringContainsString('https://github.com/acme/app/pull/2', $message);
+    }
+
+    public function testExplainsMergeConflictsBeforeCallingGithub(): void
+    {
+        $reflection = new ReflectionClass(MergePullRequest::class);
+        $merge = $reflection->newInstanceWithoutConstructor();
+        $method = $reflection->getMethod('stateFailure');
+
+        $message = $method->invoke(
+            $merge,
+            new PullRequestState('https://github.com/acme/app/pull/2', 'open', false, 'DIRTY'),
             'https://github.com/acme/app/pull/2',
         );
 
