@@ -11,19 +11,22 @@
   (`#d64c4c` Epic, `#b53636` Story/Subtask).
 - **#266–#268:** componente `EmptyState`, estados vazios do board/colunas/
   backlog e das listas de cadastro.
-- **#269 / EWS-49:** API de pai/filhos na leitura da issue está `CONFLICTING`;
-  não foi mergeada. É o caso de "Resolve conflicts" no GitHub, não de botão de
-  merge. KAN-50/51 dependem dela.
+- **#269 / EWS-49:** fechada como **supersedida** pela EWS-36/PR #270. A
+  `main` já expõe `Domain/Kanban/IssueHierarchy` + `ReadIssueHierarchy`
+  (ancestrais + filhos) em `GET /issues/{key}` com testes; a branch era uma
+  implementação paralela em `Application/` e conflitava add/add. KAN-50/51
+  usam a API já mergeada.
 - **Merge UI:** o botão existe (v0.65.x), mas no Default não há card elegível:
   KAN-6/11 estão ready, porém são filhas do workdir do Epic KAN-2; KAN-45
   estava blocked/not ready; KAN-2/33 não estão ready; KAN-38 blocked. O merge
   dos PRs foi feito via `gh --admin` (o check antigo do E2E estava UNSTABLE).
   A correção de branch por Story na família KAN-2 continua pendente.
-- O PR **#245** já estava mergeado; os cards KAN-13/14/22/24/25/26/31/32
-  seguem blocked/reviewing no novo Default. Eles precisam de finalização/
-  desbloqueio na próxima rodada.
-- **KAN-45** foi finalizada após o merge; o canceled do Default/Esdras deve
-  ficar vermelho no boot da v0.66.0.
+- O PR **#245** já estava mergeado. **KAN-6/11** foram finalizadas
+  (`implemented`) e **KAN-13/14/22/23/24/25/26/31/32** foram desbloqueadas
+  para o runner retomar. O Epic **KAN-2** e as Stories KAN-4..10 continuam
+  em desenvolvimento; a separação branch por Story segue pendente.
+- **KAN-45** foi finalizada após o merge; o canceled do Default ficou
+  `#e5484d` e o Esdras `#d64c4c`/`#b53636` após o boot da v0.66.0.
 - Bar: **325 PHPUnit / 3194 assertions**, Psalm 1, **456 frontend**.
 
 ## Migração Esdras -> Default/KAN (2026-12-12)
