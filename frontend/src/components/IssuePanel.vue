@@ -24,6 +24,9 @@ import {
   limitExceeded,
 } from '../../shared/limits.js'
 
+const props = defineProps({
+  standalone: { type: Boolean, default: false },
+})
 const issue = boardStore.selectedIssue
 const panel = ref(null)
 const summaryInput = ref(null)
@@ -634,11 +637,11 @@ async function submitComment() {
 </script>
 
 <template>
-  <aside ref="panel" class="issue-panel" tabindex="-1" v-if="issue">
+  <aside ref="panel" class="issue-panel" :class="{ standalone: props.standalone }" tabindex="-1" v-if="issue">
     <header class="panel-header">
       <span class="card-id muted">{{ issue.id }}</span>
       <div class="spacer"></div>
-      <button class="icon-btn" title="Close" aria-label="Close" @click="closePanel">
+      <button v-if="!props.standalone" class="icon-btn" title="Close" aria-label="Close" @click="closePanel">
         <AppIcon name="close" size="20" />
       </button>
     </header>
