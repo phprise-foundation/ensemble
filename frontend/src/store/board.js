@@ -5,7 +5,8 @@ import { session } from './session.js'
 const scoped = (path) => `/api/workspaces/${session.workspaceId}${path}`
 const issueOf = (issueId) => state.issues.find((issue) => issue.id === issueId)
 const presented = (payload) => normalizeEntity('issues', payload?.issue ?? payload ?? null)
-const orderKeyOf = (issue) => issue.position ?? Date.parse(issue.enteredAt ?? '') ?? 0
+const orderKeyOf = (issue) => issue.rank ?? 0
+const statusPositionOf = (issue) => boardStore.status(issue.statusId)?.position ?? 0
 
 const REAL_ROUTES = {
   workspaces: { key: 'workspace', path: () => '/api/workspaces', editPath: (data) => `/api/workspaces/${data.id}` },
@@ -53,6 +54,8 @@ function normalizeEntity(collection, entity) {
       comments: entity.comments ?? [],
       history: entity.history ?? [],
       runs: entity.runs ?? [],
+      ancestors: entity.ancestors ?? [],
+      children: entity.children ?? [],
       repositoryId: entity.repositoryId ?? null,
       workdirState: entity.workdirState ?? null,
       readyToMerge: entity.readyToMerge ?? false,
@@ -142,11 +145,22 @@ async function commentReal(issueId, body) {
   return presented(await request('GET', scoped(`/issues/${issue.key}`)))
 }
 
-async function hydrateIssue(issue) {
+function mergeDetail(target, detail) {
+  if (!detail) {
+    return
+  }
+  const { comments, history, runs, ancestors, children, ...fresh } = normalizeEntity('issues', detail.issue ?? detail)
+  Object.assign(target, fresh)
+  target.ancestors = detail.ancestors ?? ancestors
+  target.children = detail.children ?? children
+}
+
+async function hydrateIssue(issue, detail = null) {
   if (!issue?.key) {
     return
   }
-  const [comments, events, runs] = await Promise.all([
+  const [fresh, comments, events, runs] = await Promise.all([
+    detail ?? request('GET', scoped(`/issues/${issue.key}`)).catch(() => null),
     request('GET', scoped(`/issues/${issue.key}/comments`)).catch(() => ({ comments: [] })),
     request('GET', scoped(`/issues/${issue.key}/events`)).catch(() => ({ events: [] })),
     request('GET', scoped(`/issues/${issue.key}/runs`)).catch(() => ({ runs: [] })),
@@ -155,6 +169,7 @@ async function hydrateIssue(issue) {
   if (!target) {
     return
   }
+  mergeDetail(target, fresh)
   target.comments = (comments?.comments ?? []).map((entry) => ({ ...entry, at: entry.createdAt ?? entry.at }))
   target.history = (events?.events ?? []).map((event) => ({
     type: event.type ?? (event.fromStatusId ? 'status' : 'created'),
@@ -258,7 +273,7 @@ export const boardStore = {
     }
     return state.issues
       .filter((issue) => !issue.archived && column.statusIds.includes(issue.statusId))
-      .sort((a, b) => orderKeyOf(a) - orderKeyOf(b))
+      .sort((a, b) => statusPositionOf(b) - statusPositionOf(a) || orderKeyOf(a) - orderKeyOf(b))
   },
 
   canUserMove(fromStatusId, toStatusId) {
@@ -367,7 +382,7 @@ export const boardStore = {
     void hydrateIssue(issueOf(id))
   },
 
-  async selectFound(issue) {
+  async selectFound(issue, detail = null) {
     const index = state.issues.findIndex((candidate) => candidate.id === issue.id)
     if (index >= 0) {
       state.issues.splice(index, 1, { ...state.issues[index], ...issue })
@@ -375,7 +390,14 @@ export const boardStore = {
       state.issues.push(issue)
     }
     state.selectedIssueId = issue.id
-    await hydrateIssue(issueOf(issue.id))
+    await hydrateIssue(issueOf(issue.id), detail)
+  },
+
+  async openIssue(key) {
+    const payload = await request('GET', scoped(`/issues/${key}`))
+    const issue = presented(payload)
+    await boardStore.selectFound(issue, payload)
+    return issueOf(issue.id)
   },
 
   async loadBacklog(boardId) {
@@ -460,7 +482,7 @@ export const boardStore = {
       issue.assigneeId = update.assigneeId ?? null
       issue.blocked = Boolean(update.blocked)
       issue.readyToMerge = Boolean(update.readyToMerge)
-      issue.position = update.position
+      issue.rank = update.rank
       issue.enteredAt = update.enteredAt
       issue.updatedAt = update.updatedAt
     }
@@ -535,6 +557,14 @@ export const boardStore = {
     if (issue) {
       await hydrateIssue(issue)
     }
+  },
+
+  async mergeState(issueId) {
+    const issue = issueOf(issueId)
+    if (!issue) {
+      throw new Error('Unknown issue')
+    }
+    return request('GET', scoped(`/issues/${issue.key}/merge-state`))
   },
 
   async mergeIssue(issueId, method = 'merge') {

@@ -4,7 +4,7 @@ const activityIssue = (issue) => ({
   assigneeId: issue.assigneeId ?? null,
   blocked: Boolean(issue.blocked),
   readyToMerge: Boolean(issue.readyToMerge),
-  position: issue.position,
+  rank: issue.rank,
   enteredAt: issue.enteredAt,
   updatedAt: issue.updatedAt,
 })

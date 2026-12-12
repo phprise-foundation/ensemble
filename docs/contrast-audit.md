@@ -43,7 +43,7 @@ backgrounds.
 
 | Token | Theme | Before | After | Why |
 |---|---|---|---|---|
-| `--muted` | light | `#6b778c` | `#576279` | Failed on `--surface-2` (4.03) and `--surface-3` (3.82) |
+| `--muted` | light | `#6b778c` | `#5c6a80` | Failed on `--surface-2` (4.03) and `--surface-3` (3.82); EWS-17 locked the light token at `#5c6a80` |
 | `--muted` | dark | `#858585` | `#a0a0a0` | Failed on `--surface` (4.15), `--surface-2` (3.73) and `--surface-3` (3.42) |
 | `--warn` | light | `#ff8b00` | `#8f5f00` | Failed on every light surface (1.98-2.35) |
 | `--warning` | light | `#9a6700` | `#8f5f00` | Failed on `--surface-2` (4.34) and `--surface-3` (4.11) |
@@ -127,6 +127,10 @@ Files: `App.vue`, `AppSidebar.vue`, `ProfileMenu.vue`, `AppCopilot.vue`.
 | Copilot placeholder ("Coming soon") | `--muted` | `--surface` | 6.13 | 5.86 |
 | Profile trigger name and menu items | `--text` | `--surface` | 14.10 | 10.33 |
 | Status badge name (`.status-badge-name`, all screens) | `--text` | `--surface-2` | 12.57 | 9.29 |
+| Status dot (`.status-badge-dot`, canceled `#e5484d`) | `#e5484d` | `--surface-2` | 3.49 | 3.52 |
+
+The status dot is a non-text element, so its target is >= 3:1. The canceled red is
+distinct from the Done green `#36b37e`.
 
 ## Board screen
 

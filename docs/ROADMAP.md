@@ -188,7 +188,9 @@ once v1 is live):
 - GitHub `Environment` manual approval on the release deploy + image
   annotations (`org.opencontainers.*` version provenance).
 - R2 artifacts for workdirs, multi-writer sessions and snapshots.
-- Onboarding/registration, rate limiting, i18n, metrics read model.
+- Onboarding/registration: single-use invite with workspace+owner and trial
+  credit (done); public self-service signup, rate limiting, i18n, metrics read
+  model pending.
 - GitLab/Bitbucket providers; import of the 161 local issues (P6).
 
 ## Active plan — agent autonomy (RFC-driven)
@@ -408,6 +410,8 @@ triggers** (not agents). Design and decisions are **formalised** in
 - **Modais → páginas dedicadas** em todo o CRUD (não só Agents).
 - **Crédito pré-pago/top-up:** recarga por cartão, valores mínimo/máximo,
   histórico de recargas e gestão de saldo; só quando houver meio de pagamento.
+- **API reference:** catálogo de rotas + OpenAPI + `/api-reference` admin com
+  Scalar (feito); publicação pública da documentação fica para depois.
 - **Painel de uso detalhado por agente/modelo** (a v0.38 mostra totais).
 - **Copiloto:** reposicionar/reimplementar quando a funcionalidade voltar.
 - **Projeções multimídia** a partir dos atributos físicos dos profiles (artes,

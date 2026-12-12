@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Infrastructure\Persistence\Doctrine;
 
+use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Tools\DsnParser;
 use Doctrine\ORM\EntityManager;
@@ -35,14 +36,37 @@ final readonly class DoctrineEntityManagerFactory
     public function createWithSchema(): EntityManagerInterface
     {
         $entityManager = $this->build();
+        $connection = $entityManager->getConnection();
+        $hadPriority = $this->hasColumn($connection, 'workflows', 'priority');
+        $hadWip = $this->hasColumn($connection, 'workflows', 'wip_limit');
+        (new IssueOrderingMigration($connection))->run();
         $this->schemaTool($entityManager)->updateSchema($this->metadata($entityManager));
+        if (! $hadPriority) {
+            (new WorkflowPriorityMigration($connection))->run();
+        }
+        if (! $hadWip) {
+            (new WorkflowWipMigration($connection))->run();
+        }
 
         return $entityManager;
+    }
+
+    private function hasColumn(Connection $connection, string $table, string $column): bool
+    {
+        return (int) $connection->fetchOne(
+            'SELECT COUNT(*) FROM information_schema.columns WHERE table_name = :table AND column_name = :column',
+            ['table' => $table, 'column' => $column],
+        ) > 0;
     }
 
     public function migrateStatusesToWorkflow(): void
     {
         (new StatusWorkflowMigration($this->build()->getConnection()))->run();
+    }
+
+    public function migrateCanceledStatusColor(): void
+    {
+        (new CanceledStatusColorMigration($this->build()->getConnection()))->run();
     }
 
     public function recreateSchema(): EntityManagerInterface

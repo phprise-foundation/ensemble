@@ -136,6 +136,22 @@ final class RunApiTest extends TestCase
         self::assertSame('readyToMerge', $this->app->json($response, 422)['field']);
     }
 
+    public function testReadsTheMergeStateForAManager(): void
+    {
+        $issue = $this->createIssue();
+
+        $response = $this->app->json($this->app->handle($this->app->request(
+            'GET',
+            '/api/workspaces/' . $this->workspaceId . '/issues/' . $issue['key'] . '/merge-state',
+            [],
+            $this->adminToken,
+        )));
+
+        self::assertFalse($response['merge']['canMerge']);
+        self::assertFalse($response['merge']['ready']);
+        self::assertNotSame('', $response['merge']['reason']);
+    }
+
     public function testResolveMergeRequiresAReadyIssue(): void
     {
         $issue = $this->createIssue();

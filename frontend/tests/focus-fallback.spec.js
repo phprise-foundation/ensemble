@@ -70,6 +70,46 @@ describe('useFocusFallback', () => {
     wrapper.unmount()
   })
 
+  it('focuses the next group header when a focused group disappears', async () => {
+    const Groups = defineComponent({
+      setup() {
+        const groups = ref([
+          { id: 'first', items: ['one'] },
+          { id: 'second', items: ['two'] },
+          { id: 'third', items: ['three'] },
+        ])
+        const root = ref(null)
+        useFocusFallback({
+          root,
+          itemSelector: '[data-item]',
+          groupSelector: '[data-group]',
+          headerSelector: '[data-group-header]',
+          sectionSelector: '[data-section]',
+        })
+        return { groups, root }
+      },
+      template: `
+        <div ref="root" data-section tabindex="-1">
+          <section v-for="group in groups" :key="group.id" data-group>
+            <header data-group-header tabindex="-1">{{ group.id }}</header>
+            <button v-for="item in group.items" :key="item" data-item type="button">{{ item }}</button>
+          </section>
+        </div>
+      `,
+    })
+    const wrapper = mount(Groups, { attachTo: document.body })
+    wrapper.findAll('[data-group-header]')[0].element.focus()
+
+    wrapper.vm.groups = [
+      { id: 'second', items: ['two'] },
+      { id: 'third', items: ['three'] },
+    ]
+    await flush()
+
+    expect(document.activeElement).toBe(wrapper.findAll('[data-group-header]')[0].element)
+    wrapper.unmount()
+  })
+
   it('accepts a template ref as the observed root', async () => {
     const wrapper = mount(Harness, { attachTo: document.body })
     const item = wrapper.findAll('[data-item]')[0].element

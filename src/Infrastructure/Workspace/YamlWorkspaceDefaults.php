@@ -21,6 +21,7 @@ use App\Domain\Kanban\BoardColumn;
 use App\Domain\Kanban\BoardColumnId;
 use App\Domain\Kanban\BoardFilters;
 use App\Domain\Kanban\BoardId;
+use App\Domain\Kanban\CanceledStatus;
 use App\Domain\Kanban\IssueType;
 use App\Domain\Kanban\IssueTypeId;
 use App\Domain\Kanban\Level;
@@ -232,6 +233,8 @@ final class YamlWorkspaceDefaults implements WorkspaceDefaults
                 $workspaceId,
                 new Slug($key),
                 $this->text($item, 'name', 'workflows.name'),
+                priority: $this->optionalInt($item, 'priority') ?? 10,
+                wipLimit: $this->optionalInt($item, 'wip_limit'),
             );
             $this->workflows->add($workflow);
 
@@ -273,11 +276,7 @@ final class YamlWorkspaceDefaults implements WorkspaceDefaults
             $key = $this->text($item, 'key', 'workflows.statuses.key');
             $type = StatusType::fromString($this->text($item, 'type', 'workflows.statuses.type'));
             $color = $this->optionalText($item, 'color');
-            $color = $color !== '' ? $color : match ($type) {
-                StatusType::Initial => '#6b7280',
-                StatusType::Transitional => '#4c9aff',
-                StatusType::Final => '#36b37e',
-            };
+            $color = $color !== '' ? $color : $this->defaultStatusColor($key, $type);
             $status = new Status(
                 StatusId::generate(),
                 $workspaceId,
@@ -290,6 +289,7 @@ final class YamlWorkspaceDefaults implements WorkspaceDefaults
                 roleIds: $this->roleIds($this->listOfStrings($item['roles'] ?? [], 'workflows.statuses.roles'), $roles),
                 decomposes: (bool) ($item['decomposes'] ?? false),
                 archivesOnEntry: (bool) ($item['archives_on_entry'] ?? false),
+                wipLimit: $this->optionalInt($item, 'wip_limit'),
             );
             $this->statuses->add($status);
             $map[$key] = $status;
@@ -297,6 +297,19 @@ final class YamlWorkspaceDefaults implements WorkspaceDefaults
         }
 
         return $map;
+    }
+
+    private function defaultStatusColor(string $key, StatusType $type): string
+    {
+        if ($key === CanceledStatus::KEY) {
+            return CanceledStatus::COLOR;
+        }
+
+        return match ($type) {
+            StatusType::Initial => '#6b7280',
+            StatusType::Transitional => '#4c9aff',
+            StatusType::Final => '#36b37e',
+        };
     }
 
     /**

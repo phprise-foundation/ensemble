@@ -62,4 +62,19 @@ final class ConflictException extends RuntimeException
     {
         return new self('transition not allowed for the current status');
     }
+
+    public static function trialExpired(): self
+    {
+        return new self('trial credit has expired');
+    }
+
+    public static function trialOnly(): self
+    {
+        return new self('trial credit is only available for trial workspaces');
+    }
+
+    public static function trialCreditExceeded(): self
+    {
+        return new self('the removal exceeds the remaining trial credit');
+    }
 }

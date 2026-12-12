@@ -29,7 +29,7 @@ const { state, boardStore } = await vi.hoisted(async () => {
     updateIssue: vi.fn(),
     addComment: vi.fn(),
     moveIssue: vi.fn(),
-    columnOf: () => null,
+    columnOf: (statusId) => (statusId === 's1' ? 'c1' : null),
   }
   return { state, boardStore }
 })
@@ -84,5 +84,84 @@ describe('IssuePanel focus', () => {
     wrapper.unmount()
     state.issues = []
     state.selectedIssueId = null
+  })
+
+  it('moves focus to the active tab when the previous tab becomes -1', async () => {
+    state.issues = [issue]
+    state.selectedIssueId = issue.id
+    const wrapper = mountPanel()
+    await flush()
+
+    const comments = wrapper.find('#issue-tab-comments')
+    const history = wrapper.find('#issue-tab-history')
+    comments.element.focus()
+
+    await comments.trigger('keydown', { key: 'ArrowRight' })
+    await flush()
+
+    expect(history.attributes('tabindex')).toBe('0')
+    expect(comments.attributes('tabindex')).toBe('-1')
+    expect(document.activeElement).toBe(history.element)
+    wrapper.unmount()
+  })
+
+  it('returns focus to the current board card when the panel closes', async () => {
+    const card = document.createElement('button')
+    card.type = 'button'
+    card.dataset.issueId = issue.id
+    document.body.appendChild(card)
+
+    state.issues = [issue]
+    state.selectedIssueId = issue.id
+    const wrapper = mountPanel()
+    await flush()
+
+    await wrapper.find('[aria-label="Close"]').trigger('click')
+    await flush()
+
+    expect(document.activeElement).toBe(card)
+    wrapper.unmount()
+    card.remove()
+  })
+
+  it('falls back to the column header when the closed card is gone', async () => {
+    const column = document.createElement('section')
+    column.dataset.columnId = 'c1'
+    const header = document.createElement('header')
+    header.dataset.columnHeader = ''
+    header.tabIndex = -1
+    column.appendChild(header)
+    document.body.appendChild(column)
+
+    state.issues = [issue]
+    state.selectedIssueId = issue.id
+    const wrapper = mountPanel()
+    await flush()
+
+    await wrapper.find('[aria-label="Close"]').trigger('click')
+    await flush()
+
+    expect(document.activeElement).toBe(header)
+    wrapper.unmount()
+    column.remove()
+  })
+
+  it('falls back to the view container when no board target remains', async () => {
+    const main = document.createElement('main')
+    main.dataset.viewFocus = ''
+    main.tabIndex = -1
+    document.body.appendChild(main)
+
+    state.issues = [issue]
+    state.selectedIssueId = issue.id
+    const wrapper = mountPanel()
+    await flush()
+
+    await wrapper.find('[aria-label="Close"]').trigger('click')
+    await flush()
+
+    expect(document.activeElement).toBe(main)
+    wrapper.unmount()
+    main.remove()
   })
 })

@@ -7,12 +7,14 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "test": "vitest run",
     "test:unit": "vitest run",
     "test:drawer-a11y": "node --test tests/mobile-drawer.test.mjs && vitest run tests/mobile-drawer.spec.js tests/App.spec.js",
     "test:e2e": "bash run-e2e.sh",
     "test:e2e:open": "cypress open"
   },
   "dependencies": {
+    "@scalar/api-reference": "1.88.0",
     "lucide-vue-next": "1.0.0",
     "vue": "^3.5.13",
     "vue-router": "^4.5.0"

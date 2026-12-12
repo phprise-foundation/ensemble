@@ -20,7 +20,7 @@ final class Issue
     private bool $readyToMerge;
     private FieldValues $fieldValues;
     private StatusId $statusId;
-    private int $position;
+    private int $rank;
     private ?WorkdirId $workdirId;
     private ?IssueKey $parentKey;
     private DateTimeImmutable $updatedAt;
@@ -41,8 +41,10 @@ final class Issue
         private readonly ?DateTimeImmutable $createdAt = null,
         ?WorkdirId $workdirId = null,
         ?IssueKey $parentKey = null,
-        int $position = 0,
+        int $rank = 0,
         ?DateTimeImmutable $archivedAt = null,
+        private readonly ?WorkflowId $workflowId = null,
+        private ?StatusId $pendingStatusId = null,
     ) {
         $this->summary = new StringObject($this->validSummary($summary));
         $this->description = new StringObject($this->validDescription($description));
@@ -53,7 +55,7 @@ final class Issue
         $this->readyToMerge = false;
         $this->fieldValues = $fieldValues;
         $this->statusId = $statusId;
-        $this->position = $position;
+        $this->rank = $rank;
         $this->workdirId = $workdirId;
         $this->parentKey = $parentKey;
         $this->updatedAt = $this->createdAt();
@@ -86,9 +88,29 @@ final class Issue
         return $this->statusId;
     }
 
-    public function position(): int
+    public function rank(): int
     {
-        return $this->position;
+        return $this->rank;
+    }
+
+    public function workflowId(): ?WorkflowId
+    {
+        return $this->workflowId;
+    }
+
+    public function pendingStatusId(): ?StatusId
+    {
+        return $this->pendingStatusId;
+    }
+
+    public function pendTransition(StatusId $statusId): void
+    {
+        $this->pendingStatusId = $statusId;
+    }
+
+    public function clearPendingTransition(): void
+    {
+        $this->pendingStatusId = null;
     }
 
     public function archivedAt(): ?DateTimeImmutable
@@ -118,12 +140,12 @@ final class Issue
         $this->archivedAt = $at;
     }
 
-    public function reposition(int $position): void
+    public function changeRank(int $rank): void
     {
-        if ($position < 0) {
-            throw new ValidationException('position', 'Position must not be negative.');
+        if ($rank < 0) {
+            throw new ValidationException('rank', 'Rank must not be negative.');
         }
-        $this->position = $position;
+        $this->rank = $rank;
     }
 
     public function workdirId(): ?WorkdirId

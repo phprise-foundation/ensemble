@@ -81,8 +81,71 @@ final readonly class YamlModelCatalog
             $this->optional($entry, 'fallback_model'),
             $this->optional($entry, 'subagent'),
             $this->optional($entry, 'fallback_subagent'),
+            $this->budgetMicros($entry, $id),
             $this->factor($entry, $id),
+            $this->economy($entry, $id),
+            $this->tokens($entry, 'context_window', $id),
+            $this->tokens($entry, 'max_output_tokens', $id),
         );
+    }
+
+    /** @param array<array-key, mixed> $entry */
+    private function economy(array $entry, string $id): string
+    {
+        if (! isset($entry['economy'])) {
+            return 'balanced';
+        }
+        if (! is_string($entry['economy'])) {
+            throw new ValidationException('models', sprintf('Model "%s" needs a string "economy".', $id));
+        }
+        $economy = trim($entry['economy']);
+        if (! in_array($economy, ['off', 'balanced', 'aggressive', 'relaxed', 'generous'], true)) {
+            throw new ValidationException(
+                'models',
+                sprintf('Model "%s" needs an economy of off, balanced, aggressive, relaxed or generous.', $id),
+            );
+        }
+
+        return $economy;
+    }
+
+    /** @param array<array-key, mixed> $entry */
+    private function tokens(array $entry, string $key, string $id): int
+    {
+        if (! isset($entry[$key])) {
+            return 0;
+        }
+        $value = $this->tokenValue($entry[$key], $key, $id);
+        if ($value < 0) {
+            throw new ValidationException('models', sprintf('Model "%s" needs a non-negative "%s".', $id, $key));
+        }
+
+        return $value;
+    }
+
+    private function tokenValue(mixed $raw, string $key, string $id): int
+    {
+        if (is_int($raw) || is_float($raw)) {
+            return (int) $raw;
+        }
+        if (! is_string($raw)) {
+            throw new ValidationException('models', sprintf('Model "%s" needs a numeric "%s".', $id, $key));
+        }
+        $text = strtoupper(trim($raw));
+        $multiplier = 1;
+        if (str_ends_with($text, 'K')) {
+            $multiplier = 1_000;
+            $text = substr($text, 0, -1);
+        }
+        if (str_ends_with($text, 'M')) {
+            $multiplier = 1_000_000;
+            $text = substr($text, 0, -1);
+        }
+        if (preg_match('/^\d+$/', $text) !== 1) {
+            throw new ValidationException('models', sprintf('Model "%s" needs a numeric "%s".', $id, $key));
+        }
+
+        return (int) $text * $multiplier;
     }
 
     private function limits(string $id, mixed $entry): ModelLimits
@@ -93,8 +156,7 @@ final readonly class YamlModelCatalog
 
         return new ModelLimits(
             $this->integer($entry, 'requests_per_minute', $id),
-            $this->integer($entry, 'tokens_per_minute', $id),
-            $this->integer($entry, 'daily_budget_micros', $id),
+            $this->tokens($entry, 'tokens_per_minute', $id),
         );
     }
 
@@ -109,6 +171,26 @@ final readonly class YamlModelCatalog
         }
 
         return (int) $entry[$key];
+    }
+
+    /** @param array<array-key, mixed> $entry */
+    private function budgetMicros(array $entry, string $id): int
+    {
+        if (! isset($entry['run_budget_micros']) || ! is_numeric($entry['run_budget_micros'])) {
+            throw new ValidationException(
+                'models',
+                sprintf('Model "%s" needs a numeric "run_budget_micros".', $id),
+            );
+        }
+        $micros = (int) $entry['run_budget_micros'];
+        if ($micros <= 0) {
+            throw new ValidationException(
+                'models',
+                sprintf('Model "%s" needs a positive "run_budget_micros".', $id),
+            );
+        }
+
+        return $micros;
     }
 
     /** @param array<array-key, mixed> $entry */

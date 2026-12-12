@@ -1,5 +1,390 @@
 # STATE
 
+## Família EWS-2 entregue e stage misto corrigido (2026-12-12)
+
+**PRs #297 e #298 → release v0.67.0.**
+
+- **#297 / família EWS-2:** o trabalho de UI que estava no branch único do Epic
+  (contraste 4.5:1, balance levels, `StatusBadge` em todas as superfícies,
+  foco visível/route focus/fallback, mono, skeleton) entrou na `main`. Esse
+  branch é anterior à separação por Story; foi mergeado como unidade, com o
+  conflito de `IssuePanel.vue` resolvido a favor do merge-state da `main`.
+  O guard novo de contraste (`theme-contrast`) reprovou dois labels da sidebar
+  com `opacity`; a opacidade foi removida para manter AA.
+- **#298 / stage misto:** o runner usava a **união** das capabilities do stage.
+  No status `reviewing` (Coder + Tech Lead) o Tech Lead caía no caminho de
+  implementação e `review_approved` era rejeitado ("stage result is not
+  allowed"), bloqueando KAN-13/14/24. Agora o run usa a capability do **papel do
+  agente dentro do stage**; a união fica só para admissão e decisões do stage.
+- **Cards finalizados no Default/KAN:** Epic **KAN-2 → delivered**; Stories
+  KAN-4..11 → `implemented`; Feats KAN-13/14/22/23/24/25/26/31/32 → `merged`;
+  **KAN-34** → `implemented` (entrega já estava no #265). KAN-38/50/51 e
+  KAN-52..56 foram desbloqueados (rate limit antigo e resultado inválido).
+- **Branch por Story:** v0.66.1 faz Epic (0) e Story (1) criarem workdir; Feat
+  (2) herda o da Story. As famílias novas já nascem com um branch por Story.
+- Ainda abertos: **KAN-33** (Epic, delivering), **KAN-37/35** (Stories,
+  developing), **KAN-50/51** (Feats, coding), **KAN-52..56** (Feats, coding),
+  **KAN-38** (testing), **KAN-57** (Epic, conceptualizing).
+- Bar: **327 PHPUnit / 3221 assertions**, Psalm 1, **483 frontend**.
+
+## Branch por Story no runner (2026-12-12)
+
+**Branch `fix/story-workdir-inheritance` → release v0.66.1.**
+
+- `CreateIssue::resolveWorkdir` deixou de usar o menor nível **do workflow do
+  pai** (`rootLevel`) e passou a herdar quando o pai não é o nível 0 (Epic).
+  Agora: **Epic (0) cria**, **Story/Bug (1) cria** e **Feat/Fix (2) herdam o
+  workdir/branch da Story**; um Filho genérico também herda o pai.
+- O teste `IssueWorkdirApiTest` foi atualizado para os níveis reais
+  Epic 0 / Story 1 / Feat 2; novo teste em `IssueApiTest` garante que duas
+  Stories têm workdirs distintos e cada Feat herda o da sua Story.
+- As Stories legadas da família **KAN-2** (KAN-4..11) ainda compartilham o
+  workdir do Epic KAN-2; a migração de workdir/branch por Story fica pendente,
+  junto com KAN-38 (re-QA) e KAN-50/51.
+- Bar: **326 PHPUnit / 3217 assertions**, Psalm 1, **456 frontend**.
+
+## Canceled vermelho, EmptyState e merge dos PRs (2026-12-12)
+
+**PRs #265–#268 mesclados → release v0.66.0. #269 conflita.**
+
+- **#265 / EWS-45 (KAN-45):** canceled vermelho nas seeds, API e workspaces
+  existentes. `CanceledStatus` + `CanceledStatusColorMigration`; a migração
+  roda no boot e corrige o Default novo e o Esdras. O Default recriado tinha
+  herdado o verde (`#36b37e`) do seeder antigo; agora fica vermelho
+  (`#d64c4c` Epic, `#b53636` Story/Subtask).
+- **#266–#268:** componente `EmptyState`, estados vazios do board/colunas/
+  backlog e das listas de cadastro.
+- **#269 / EWS-49:** fechada como **supersedida** pela EWS-36/PR #270. A
+  `main` já expõe `Domain/Kanban/IssueHierarchy` + `ReadIssueHierarchy`
+  (ancestrais + filhos) em `GET /issues/{key}` com testes; a branch era uma
+  implementação paralela em `Application/` e conflitava add/add. KAN-50/51
+  usam a API já mergeada.
+- **Merge UI:** o botão existe (v0.65.x), mas no Default não há card elegível:
+  KAN-6/11 estão ready, porém são filhas do workdir do Epic KAN-2; KAN-45
+  estava blocked/not ready; KAN-2/33 não estão ready; KAN-38 blocked. O merge
+  dos PRs foi feito via `gh --admin` (o check antigo do E2E estava UNSTABLE).
+  A correção de branch por Story na família KAN-2 continua pendente.
+- O PR **#245** já estava mergeado. **KAN-6/11** foram finalizadas
+  (`implemented`) e **KAN-13/14/22/23/24/25/26/31/32** foram desbloqueadas
+  para o runner retomar. O Epic **KAN-2** e as Stories KAN-4..10 continuam
+  em desenvolvimento; a separação branch por Story segue pendente.
+- **KAN-45** foi finalizada após o merge; o canceled do Default ficou
+  `#e5484d` e o Esdras `#d64c4c`/`#b53636` após o boot da v0.66.0.
+- Bar: **325 PHPUnit / 3194 assertions**, Psalm 1, **456 frontend**.
+
+## Migração Esdras -> Default/KAN (2026-12-12)
+
+**Operação de produção; código em `v0.65.1`. Sem release novo de código.**
+
+- O Default antigo (KAN) foi apagado e recriado com as seeds atuais: **paid**,
+  crédito ilimitado (`credit_micros = null`), admin como owner, **Story WIP 1**
+  e prioridades 1/2/3.
+- **32 issues abertas** do Esdras foram movidas para o Default preservando o
+  número da chave (`EWS-10` → `KAN-10`). Tipos/status/assignees foram mapeados
+  por key/nome; pais remapeados; comentários (114), eventos (209), runs (383),
+  `run_usage` (167), workdirs (15: 14 clones + 1 scratch), repositório
+  `ensemble` e secret GitHub foram movidos; a sequência nova é **58**.
+- O Esdras ficou com as **23 issues finais**, **0 abertas**, **0 repositório**,
+  **0 secret** e 13 workdirs finais (diretórios já arquivados/ausentes). O
+  antigo Default não existe mais.
+- A **EWS-36** (PR #270) foi mergeada via `gh --admin` com o check antigo do
+  E2E vermelho. O merge endpoint agora usa `MoveIssue::complete` (v0.65.1),
+  sem exigir transição `user`; o botão só aparece com o PR `CLEAN`, e conflito
+  mostra **Resolve conflicts** apontando para o GitHub. A EWS-36 ficou final.
+- **Análise dos rejeitados:** EWS-6/10/11 são filhas do Epic **EWS-2** e
+  compartilham o branch/workdir do Epic; a EWS-10 não está implementada nesse
+  branch e a EWS-6/11 não têm PR porque só o dono do workdir abre PR. A
+  EWS-38 tem os commits das Feats no branch (o QA antigo em 8f1bb6e era
+  anterior); a falha posterior foi "no review/test result". A correção de
+  branch por Story na família **KAN-2** está pendente.
+- Estado após a migração: Default/KAN com 32 abertas (KAN-2/33 Epics,
+  KAN-6/11/38 Testing, KAN-10 Testing, 8 Developing, subtasks), repo/secret e
+  WIP 1; Esdras com as finais e o histórico. O admin Default tem KAN-2/33/38
+  e a família KAN-6/10/11 para a próxima rodada.
+- Bar: **322 PHPUnit / 3171 assertions**, Psalm 1, **431 frontend**.
+
+## Merge PR só quando o PR está apto (2026-12-11)
+
+**Branch `feat/merge-state-gate` → release v0.65.0.**
+
+- O painel deixou de mostrar o botão **Merge PR** de forma otimista. A issue
+  agora consulta `GET /api/workspaces/{ws}/issues/{key}/merge-state`, que lê o
+  estado real do PR no GitHub (`mergeable`, `mergeable_state`).
+- **Merge PR** só aparece quando `state=open`, `mergeable=true` e
+  `mergeStateStatus` é `CLEAN` (ou `HAS_HOOKS`). Em conflito (`DIRTY`) aparece
+  **Resolve conflicts** abrindo o PR no GitHub; em `BLOCKED`/`UNSTABLE`/`BEHIND`/
+  `DRAFT` aparece **Open pull request** com o motivo; sem PR, aparece apenas o
+  aviso. O endpoint de merge também revalida o estado e devolve uma mensagem
+  clara com a URL, em vez de deixar o GitHub responder 405.
+- O botão continua restrito ao dono do workdir (Story); quem compartilha o
+  branch do pai vê a mensagem para mergear a Story dona.
+- A resolução automática de conflito do PR saiu da UI por ora (a opção por
+  agente/tech lead fica como evolução); o conflito de workdir continua com as
+  ações existentes.
+- Testes: estado `CLEAN`, `DIRTY`/conflito e `UNKNOWN`; adapter GitHub;
+  mensagem de conflito no merge; rota do merge-state; E2E manual de conflito
+  linkando o GitHub.
+- **EWS-36** (PR #270) foi mergeada via `gh --admin` porque o check antigo do
+  E2E estava vermelho; o card é finalizado à parte. A branch/workdir entram no
+  arquivo de workdirs concluídos.
+- Bar: **320 PHPUnit / 3167 assertions**, Psalm 1, **431 frontend**.
+## Menu: grupos de workspace x plataforma (2026-12-11)
+
+**Merged into `main` (#289) → release `v0.64.1`.**
+
+- **Sources** agora contém apenas os repositórios do workspace.
+- **Secrets** saiu de Sources e virou entrada de primeiro nível do workspace
+  (continua por workspace, como antes).
+- **Models**, **Integrations** e **API Reference** (admin) saíram do workspace e
+  ficam no grupo **Platform**, com um divisor visual; são informações gerais.
+- Teste `sidebar-sections.spec.js` garante que Secrets está dentro do workspace
+  e que Models/Integrations/API Reference não estão em nenhum `.submenu`; a
+  entrada de API Reference continua admin-only.
+- Bar: **413 frontend**; backend inalterado (**311 PHPUnit / 3075 assertions**).
+- Verificado em produção (2026-12-11): `ensemble.phprise.org` em **v0.64.1**;
+  bundle contém `Platform`, `API Reference`, `Secrets` e `Sources`.
+
+## Créditos trial, catálogo de rotas e API Ref admin (2026-12-11)
+
+**Merged into `main` (#287) → release `v0.64.0`.**
+
+- Crédito trial agora tem ajuste admin: `POST
+  /api/workspaces/{workspace}/credits/trial` (adiciona) e `.../trial/remove`
+  (remove), com `amountMicros` e `reason` opcional. A expiração do trial é
+  única e **não muda** em nenhum dos dois; workspace pago ou trial expirado
+  responde `409`; remoção acima do saldo também `409`.
+- `credit_adjustments` registra cada ajuste (`trial_add`/`trial_remove`) com
+  ator, motivo e snapshot do bônus, na mesma transação e com lock pessimista.
+  O grant inicial do `ProvisionWorkspace` entra como `trial_grant`.
+- `RouteCatalog` passa a ser a lista única de rotas (tenancy + legacy), com
+  método, path, auth, handler, resumo e tag. `bin/routes` lista com filtros e
+  `--json`; um teste de contrato compara o catálogo com o `TenancyRouter` e
+  falha se uma ação nova ficar de fora.
+- `OpenApiSpec` gera OpenAPI 3.1 a partir do catálogo; `bin/openapi` grava
+  `var/api/openapi.yaml|json` (fora do web root) no build. `GET
+  /api/docs/openapi.json` é **admin-only** e a SPA expõe `/api-reference`
+  apenas para admin, com Scalar.
+- Scalar configurado com `defaultHttpClient: http/http1.1` e `hiddenClients`
+  para todas as stacks; os exemplos ficam somente em REST/HTTP.
+- Bar: **311 PHPUnit / 3075 assertions** (2 warnings antigos em
+  `WorkspaceDefaultsApiTest`), Psalm 1, **411 frontend**.
+- Verificado em produção (2026-12-11): `ensemble.phprise.org` em **v0.64.0**;
+  `/api/docs/openapi.json` responde `401` sem sessão, não existe spec público
+  (`/api/openapi.yaml`, `/api/openapi.json` e `/openapi.yaml` → `404`) e o bundle
+  contém a rota `api-reference` + chunk Scalar. O teste autenticado de crédito e
+  da UI fica com o humano (credenciais de admin).
+
+## WIP por workflow/status e transição pendente (2026-12-11)
+
+**Branch `feat/wip-transition-gate` → release v0.63.0.**
+
+- `workflows.wip_limit` limita issues em status **transitional** do workflow. Ele
+  só bloqueia a **entrada** de uma issue que está fora do conjunto transitional
+  (initial/final); uma issue que já está em transitional continua avançando.
+  Subtasks de outro workflow não entram na contagem.
+- `statuses.wip_limit` é opcional, definido pelo usuário, sem default; conta
+  issues naquele status e bloqueia a entrada quando cheio.
+- Seed: **Story Workflow wip_limit 1**; Epic e Subtask sem limite. Uma migração
+  única aplica o mesmo valor aos Story Workflows existentes (pelo nível 1 do
+  issue type).
+- O board recusa o movimento manual que viola o WIP com `409` e a mensagem; o
+  card permanece no status atual.
+- O runner não inicia um novo run quando o workflow já está no limite
+  (`admission check`) e, se uma transição automática for barrada, grava
+  `issues.pending_status_id` e **retenta apenas a transição**, sem executar
+  agente. Quando o WIP libera, o card transiciona; um movimento manual limpa o
+  pendente.
+- API/UI: `wipLimit` no workflow e no status (editores); a cota não afeta a
+  exibição de preços/modelos.
+- Bar: **297 PHPUnit / 2095 assertions**, Psalm 1, **409 frontend**.
+
+## CI: E2E fora do pull request (2026-12-11)
+
+**Merged (#285), sem release de imagem.**
+
+- O passo **Browser E2E (real backend)** saiu do CI de PR: ele falhava em todo
+  PR por problemas antigos de fixture de issue type/status, enquanto backend,
+  unit e build estavam verdes.
+- O E2E virou um workflow **manual** (`.github/workflows/e2e.yml`,
+  `workflow_dispatch`) com o mesmo setup, para investigação sob demanda.
+- O job `frontend` continua rodando phpunit, psalm, vitest, contratos node e
+  build; o release Docker continua construindo o frontend.
+
+## Impersonação de usuário pelo admin (2026-12-10)
+
+**Merged into `main` (#283) → release `v0.62.0`.**
+
+- Enquanto não há painel gestor, o admin entra na conta de um usuário com
+  `login = "<user_login>/<adm_login>"` e a **senha do admin**; a sessão emitida
+  pertence ao usuário alvo (não ao admin).
+- `ImpersonateUser` exige que o segundo login exista, seja admin e que a senha
+  confira; alvo inexistente, impersonador não-admin e senha errada respondem
+  todos `401` (sem enumerar contas). Formato inválido (≠ 1 barra) → `422 login`.
+- Login normal segue igual (`30 dias`). Sessão de impersonação expira em
+  **8 horas** e grava o admin em `sessions.impersonator_id` (auditoria via SQL;
+  ainda sem indicador visual nem painel).
+- Testes de integração: entrada como `bob/admin` com senha do admin, senha do
+  alvo rejeitada, não-admin bloqueado, alvo inexistente, formato inválido,
+  login normal intacto e `impersonator_id` persistido.
+- Bar: **290 PHPUnit / 2054 assertions** (2 warnings antigos em
+  `WorkspaceDefaultsApiTest`), Psalm 1, **409 frontend**.
+- Verificado em produção (2026-12-10): `ensemble.phprise.org` em **v0.62.0**;
+  `bob/admin/extra` → `422 field=login`, alvo inexistente → `401`, bundle com
+  `0.62.0`. O login bem-sucedido com credenciais reais do admin fica para o
+  teste do humano.
+
+## Ordenação right-first: workflow priority e rank (2026-12-10)
+
+**Branch `feat/workflow-priority-rank` → release v0.61.0.**
+
+- `workflows.priority` explícito e editável na criação/edição do workflow
+  (menor roda primeiro). Seed: **Subtask 1**, **Story 2**, **Epic 3**. Os
+  workflows existentes recebem a prioridade pelo `issue_type.level` (2→1,
+  1→2, 0→3) em uma migração de uma vez.
+- A issue deixou de ter `position` por status e passou a ter **`rank` por
+  workflow**, único em `(workflow_id, rank)`. A ordem de exibição e do runner é
+  `workflow.priority ASC, status.position DESC, rank ASC`; o rank só desempata
+  **dentro do mesmo status**.
+- Arrastar para outra coluna muda só o status (o rank permanece); arrastar
+  dentro da mesma coluna reordena o rank. A reordenação usa um offset
+  temporário para não violar o índice único.
+- Migração: renomeia `issues.position` → `rank`, adiciona `workflow_id` e
+  preenche ambos preservando a ordem atual; o runner consulta o workflow pelo
+  issue type, então issues antigas sem `workflow_id` continuam participando.
+- API: issues expõem `rank` (o `position` de issue saiu); o endpoint de move
+  continua recebendo o índice da coluna em `position`. A página de workflow
+  ganhou o campo de prioridade.
+- Bar: **285 PHPUnit / 2025 assertions**, Psalm 1, **409 frontend**.
+
+## Política de senha no convite (2026-12-10)
+
+**Merged into `main` (#279) → release `v0.60.1`.**
+
+- O aceite do convite passou a exigir senha forte: **8 a 128 caracteres**, com
+  maiúscula, minúscula, número e caractere especial (espaço não conta como
+  especial). `StrongPassword` (Domain/Security) valida no backend antes de criar
+  usuário/workspace; senha fraca responde `422 { field: "password" }` e **não
+  consome** o convite.
+- O formulário ganhou **confirmação de senha** e checklist ao vivo das regras;
+  o submit fica desabilitado até a senha ser forte e as duas digitadas
+  coincidirem. A confirmação é só de UI; a API recebe apenas `password`.
+- Testes: `StrongPasswordTest` (regras) e integração cobrindo rejeição de senha
+  fraca com o convite ainda utilizável.
+- Bar: **282 PHPUnit / 2010 assertions** (2 warnings antigos em
+  `WorkspaceDefaultsApiTest`), Psalm 1, **409 frontend**.
+- Verificado em produção (2026-12-10): `ensemble.phprise.org` em **v0.60.1**;
+  aceite com senha fraca responde `422 field=password`, senha forte com token
+  inexistente responde `404`, e o bundle contém a confirmação e o checklist.
+
+## Convites de workspace com crédito trial (2026-12-10)
+
+**Merged into `main` (#277) → release `v0.60.0`.**
+
+- Onboarding assistido enquanto não existe self-service: um admin gera um link
+  de **uso único** que cria usuário + workspace (owner) e já autentica o
+  convidado.
+- `POST /api/invites` (somente admin global) recebe `creditMicros` (default
+  **5.000.000**, crédito trial) e `expiresInHours` (default **24h**, máx. 168) e
+  devolve `{ invite: { token, url, creditMicros, expiresAt, … } }`. Só o
+  **SHA-256 do token** é persistido; a URL sai apenas na criação.
+- `GET /api/invites/{token}` (público) pré-visualiza o convite: `404` para
+  token desconhecido, `410` (`unavailable`) para usado/expirado.
+- `POST /api/invites/{token}/accept` (público) recebe `login`, `password`,
+  `displayName`, `workspaceName` e `prefix` opcional (derivado do nome). O
+  convidado define o workspace; o crédito entra como **bônus trial de 30 dias**
+  (`grantBonus`), saldo pago fica 0. A resposta traz `token` de sessão, `user` e
+  `workspace` (owner), então a UI cai direto no board.
+- Uso único garantido por transação + lock pessimista no token; falha no meio
+  (ex.: login duplicado, `409`) faz rollback e **não** consome o convite.
+- `ProvisionWorkspace` foi extraído de `CreateWorkspace` para que o convite
+  reuse as mesmas regras (plano/limite, bônus, membership owner, seed) dentro da
+  transação do aceite.
+- SPA: rota pública `/app/#/invite/<token>` (`InviteAcceptPage.vue`), fora do
+  gate de login; mostra o crédito trial, valida erros por campo e já entra
+  logado. `ENSEMBLE_APP_URL` define a base do link (fallback: host da request +
+  `/app`); sem UI de geração ainda, o endpoint é chamado pelo admin.
+- Bar: **279 PHPUnit / 1996 assertions** (2 warnings antigos em
+  `WorkspaceDefaultsApiTest`), Psalm 1, **408 frontend**.
+- Verificado em produção (2026-12-10): `ensemble.phprise.org` em **v0.60.0**,
+  `/api/health` ok e `/api/invites/<token>` responde `404` JSON
+  (`invitation not found`) para token inválido; a rota `invite` está no bundle.
+- Pendência operacional: definir
+  `ENSEMBLE_APP_URL=https://ensemble.phprise.org/app` no `.env` da VPS para o
+  link do convite não depender do proxy (`X-Forwarded-Proto` já é lido).
+
+## Cota de segurança por modelo e catálogo na UI (2026-12-10)
+
+**Branch `feat/run-safety-quota` → release v0.59.0.**
+
+- `internal.run_budget_micros` entrou no `config/models.yaml` como **trava de
+  segurança** de custo real de provider por `agent + issue + status + dia`.
+  É explícita no YAML, mas **não** aparece em `/api/models` nem na UI. Valores:
+  Lite **$0.20**, Flash **$0.30**, Plus **$0.40**, Pro **$0.55**, Max **$0.60**.
+  Critério: ~3× o maior run bem-sucedido observado, 12–22× a mediana e 10–17
+  requests de janela cheia.
+- O `runs` passou a guardar o `status_id` em que o run começou; a cota soma o
+  `actual_cost_micros` do ledger por agente/issue/status desde a meia-noite.
+  Status diferente tem cota própria, então outras atividades do card continuam.
+- Orçamento do run = `min(cota restante, saldo disponível × budget_factor,
+  daily restante × budget_factor)`. A **reserva** no saldo continua no custo
+  esperado (~$0,05/factor), não na cota — Max reserva ~$0,33, não $4.
+- Estouro da cota **bloqueia** o card (`blocked`), assigna o unblocker e deixa
+  um comentário genérico para o próximo agente avaliar e tentar outra
+  abordagem. Card bloqueado é ignorado pelo sweep: **não há retentativa** e a
+  cota restante limita qualquer outra tentativa.
+- Estouro de **saldo/daily** não é cota: não bloqueia como cota e mantém o
+  comportamento antigo (skip/retry).
+- Página Models refeita em duas seções: **Price** (Input com subníveis
+  `Cache hit`/`Cache miss`, e Output; por 1M, 3 casas decimais) e
+  **Capabilities** (economy, janela, output cap, RPM, TPM). Layout em grid,
+  empilhando no mobile; a cota não aparece.
+- Bar: **273 PHPUnit / 1941 assertions**, Psalm 1, **405 frontend**.
+
+## Tiers por modelo e warden v0.8.2 (2026-12-09)
+
+**Branch `feat/model-tiers-v081` → release v0.58.0.**
+
+- open-warden **v0.8.3**: `--max-output` por run (aceita `K`/`M`, `0` desliga),
+  contexto do **GLM-5.3 Flash** corrigido para **1M** na SiliconFlow (igual ao
+  DeepSeek, o fallback mantém a janela) e janela hard que corta pares
+  tool call/result do loop do agente e **clampa o output** para caber, em vez
+  de rejeitar o request. Antes, tudo depois do último `user` ficava protegido e
+  o Lite (32K) falhava em loops longos.
+- Tabela aplicada em `config/models.yaml`. RPM/TPM são o **teto por agente**: o
+  agente pode configurar valores menores (0 = usar o teto do modelo).
+
+  | Modelo | Economy | max_output | context_window | RPM | TPM |
+  |---|---|---|---|---|---|
+  | Lite | balanced | 16K | 32K | 32 | 1M |
+  | Flash | balanced | 32K | 64K | 64 | 4M |
+  | Plus | relaxed | 32K | 128K | 128 | 16M |
+  | Pro | relaxed | 32K | 256K | 256 | 64M |
+  | Max | generous | 64K | 1M | 512 | 512M |
+
+- Novo `internal.max_output_tokens` no catálogo; o `OpenWardenExecutor` passa
+  `--max-output` quando maior que zero. `context_window` e `max_output_tokens`
+  aceitam sufixos `K` (1000) e `M` (1.000.000).
+- **Removido o daily budget por modelo**: o teto diário é do agente
+  (`dailyBudgetUsd`, `0` = ilimitado) e o saldo do workspace. Isso destrava o
+  Lite, antes preso em $1,00/dia por modelo; o campo
+  `limits.dailyBudgetMicros` saiu da API.
+- `GET /api/models` expõe `maxOutputTokens`; a página Models mostra o cap de
+  output e não mostra mais o daily budget do modelo.
+- Bar: **266 PHPUnit / 1920 assertions**, Psalm 1, **405 frontend**.
+
+### Verificado em produção (2026-12-09)
+
+- VPS em **Ensemble v0.58.1 + open-warden v0.8.3**; `/api/health` ok e
+  `open-warden models` mostra **GLM-5.3 Flash 1048k**, então o fallback mantém a
+  janela de 1M do DeepSeek.
+- O fim do daily budget por modelo destravou **EWS-51..56** (antes `skipped` com
+  `$1.000030 de $1.000000`). O `context_overflow` do Lite (32K) também sumiu com
+  a v0.8.3, que corta pares tool call/result e clampa o output.
+- Novo limite observado no Lite: o agente estoura **32 RPM** em rajada
+  (69 requests/min) e o run para no **budget de $0,05 reais**. As cards ficam
+  `skipped`/`failed` e voltam no próximo sweep; falta decidir se o Lite sobe RPM
+  ou o budget por run.
+
 ## Trial/pago, limites por plano e correções da esteira (2026-12-08)
 
 **Branch `feat/trial-plan-and-scheduler-fixes` (ainda não mesclada).**

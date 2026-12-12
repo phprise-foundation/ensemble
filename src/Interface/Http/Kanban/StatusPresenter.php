@@ -21,6 +21,7 @@ final class StatusPresenter
             'position' => $status->position()->value(),
             'decomposes' => $status->decomposes(),
             'archivesOnEntry' => $status->archivesOnEntry(),
+            'wipLimit' => $status->wipLimit(),
             'roleIds' => $status->roleIds()->values(),
             'createdAt' => $status->createdAt()->format(DATE_ATOM),
             'updatedAt' => $status->updatedAt()->format(DATE_ATOM),

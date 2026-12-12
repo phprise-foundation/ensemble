@@ -20,6 +20,10 @@ final class TenancyPathsTest extends TestCase
             '/api/workspaces',
             '/api/workspaces/abc/snapshot',
             '/api/models',
+            '/api/invites',
+            '/api/invites/abc',
+            '/api/invites/abc/accept',
+            '/api/docs/openapi.json',
         ] as $path) {
             self::assertTrue(TenancyPaths::matches($path), $path);
         }

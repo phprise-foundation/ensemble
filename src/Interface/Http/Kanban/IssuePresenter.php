@@ -35,8 +35,29 @@ final class IssuePresenter
             'createdAt' => $issue->createdAt()->format(DATE_ATOM),
             'updatedAt' => $issue->updatedAt()->format(DATE_ATOM),
             'enteredAt' => $issue->enteredAt()->format(DATE_ATOM),
-            'position' => $issue->position(),
+            'rank' => $issue->rank(),
         ];
+    }
+
+    /** @return array<string, mixed> */
+    public function presentReference(Issue $issue): array
+    {
+        return [
+            'key' => $issue->key()->value(),
+            'summary' => $issue->summary(),
+            'statusId' => $issue->statusId()->value(),
+            'assigneeId' => $issue->assigneeId(),
+            'archivedAt' => $issue->archivedAt()?->format(DATE_ATOM),
+        ];
+    }
+
+    /**
+     * @param list<Issue> $issues
+     * @return list<array<string, mixed>>
+     */
+    public function presentReferences(array $issues): array
+    {
+        return array_map(fn (Issue $issue): array => $this->presentReference($issue), $issues);
     }
 
     /**
