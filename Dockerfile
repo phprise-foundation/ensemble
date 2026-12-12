@@ -27,6 +27,8 @@ RUN apt-get update \
         --version "${OPENCODE_VERSION}" --no-modify-path
 
 FROM php:8.4-apache
+ARG ENSEMBLE_VERSION=dev
+ENV ENSEMBLE_VERSION=${ENSEMBLE_VERSION}
 RUN apt-get update \
     && apt-get install -y --no-install-recommends git libpq-dev libcurl4-openssl-dev \
     && rm -rf /var/lib/apt/lists/* \
@@ -46,6 +48,7 @@ COPY public/ public/
 COPY --from=frontend /public/app/ public/app/
 COPY bin/ bin/
 RUN chmod -R a+x bin/ \
+    && ENSEMBLE_VERSION="${ENSEMBLE_VERSION}" php bin/openapi \
     && mkdir -p var /var/lib/ensemble/workdirs \
     && chown -R www-data:www-data var /var/lib/ensemble
 COPY --from=warden /go/bin/open-warden /usr/local/bin/open-warden

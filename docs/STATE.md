@@ -25,6 +25,51 @@
   E2E estava vermelho; o card é finalizado à parte. A branch/workdir entram no
   arquivo de workdirs concluídos.
 - Bar: **302 PHPUnit / 2125 assertions**, Psalm 1, **409 frontend**.
+## Menu: grupos de workspace x plataforma (2026-12-11)
+
+**Merged into `main` (#289) → release `v0.64.1`.**
+
+- **Sources** agora contém apenas os repositórios do workspace.
+- **Secrets** saiu de Sources e virou entrada de primeiro nível do workspace
+  (continua por workspace, como antes).
+- **Models**, **Integrations** e **API Reference** (admin) saíram do workspace e
+  ficam no grupo **Platform**, com um divisor visual; são informações gerais.
+- Teste `sidebar-sections.spec.js` garante que Secrets está dentro do workspace
+  e que Models/Integrations/API Reference não estão em nenhum `.submenu`; a
+  entrada de API Reference continua admin-only.
+- Bar: **413 frontend**; backend inalterado (**311 PHPUnit / 3075 assertions**).
+- Verificado em produção (2026-12-11): `ensemble.phprise.org` em **v0.64.1**;
+  bundle contém `Platform`, `API Reference`, `Secrets` e `Sources`.
+
+## Créditos trial, catálogo de rotas e API Ref admin (2026-12-11)
+
+**Merged into `main` (#287) → release `v0.64.0`.**
+
+- Crédito trial agora tem ajuste admin: `POST
+  /api/workspaces/{workspace}/credits/trial` (adiciona) e `.../trial/remove`
+  (remove), com `amountMicros` e `reason` opcional. A expiração do trial é
+  única e **não muda** em nenhum dos dois; workspace pago ou trial expirado
+  responde `409`; remoção acima do saldo também `409`.
+- `credit_adjustments` registra cada ajuste (`trial_add`/`trial_remove`) com
+  ator, motivo e snapshot do bônus, na mesma transação e com lock pessimista.
+  O grant inicial do `ProvisionWorkspace` entra como `trial_grant`.
+- `RouteCatalog` passa a ser a lista única de rotas (tenancy + legacy), com
+  método, path, auth, handler, resumo e tag. `bin/routes` lista com filtros e
+  `--json`; um teste de contrato compara o catálogo com o `TenancyRouter` e
+  falha se uma ação nova ficar de fora.
+- `OpenApiSpec` gera OpenAPI 3.1 a partir do catálogo; `bin/openapi` grava
+  `var/api/openapi.yaml|json` (fora do web root) no build. `GET
+  /api/docs/openapi.json` é **admin-only** e a SPA expõe `/api-reference`
+  apenas para admin, com Scalar.
+- Scalar configurado com `defaultHttpClient: http/http1.1` e `hiddenClients`
+  para todas as stacks; os exemplos ficam somente em REST/HTTP.
+- Bar: **311 PHPUnit / 3075 assertions** (2 warnings antigos em
+  `WorkspaceDefaultsApiTest`), Psalm 1, **411 frontend**.
+- Verificado em produção (2026-12-11): `ensemble.phprise.org` em **v0.64.0**;
+  `/api/docs/openapi.json` responde `401` sem sessão, não existe spec público
+  (`/api/openapi.yaml`, `/api/openapi.json` e `/openapi.yaml` → `404`) e o bundle
+  contém a rota `api-reference` + chunk Scalar. O teste autenticado de crédito e
+  da UI fica com o humano (credenciais de admin).
 
 ## WIP por workflow/status e transição pendente (2026-12-11)
 

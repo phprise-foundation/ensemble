@@ -72,6 +72,8 @@ final readonly class TenancyRouter
         private JsonResponder $responder,
         private UsageController $usage,
         private InvitationController $invitations,
+        private TrialCreditController $trialCredits,
+        private OpenApiController $docs,
     ) {
     }
 
@@ -98,6 +100,7 @@ final readonly class TenancyRouter
             $method === 'POST' && $this->isInviteAccept($segments) => $this->invitations->accept($request, $segments[2] ?? ''),
             $method === 'GET' && $path === '/api/me' => $this->sessions->me($request),
             $method === 'PATCH' && $path === '/api/me' => $this->sessions->patch($request),
+            $method === 'GET' && $path === '/api/docs/openapi.json' => $this->docs->show($request),
             $method === 'GET' && $this->isModels($segments) => $this->models->list($request),
             $method === 'GET' && $this->isUsersRoot($segments) => $this->users->list($request),
             $method === 'POST' && $this->isUsersRoot($segments) => $this->users->create($request),
@@ -115,6 +118,8 @@ final readonly class TenancyRouter
                 new UserId($segments[4] ?? ''),
             ),
             $method === 'POST' && $this->isWorkdirsClean($segments) => $this->workdirs->clean($request, $this->workspaceId($segments)),
+            $method === 'POST' && $this->isTrialCredit($segments) => $this->trialCredits->add($request, $this->workspaceId($segments)),
+            $method === 'POST' && $this->isTrialCreditRemoval($segments) => $this->trialCredits->remove($request, $this->workspaceId($segments)),
             $method === 'GET' && $this->isWorkflows($segments) => $this->workflows->list($request, $this->workspaceId($segments)),
             $method === 'POST' && $this->isWorkflows($segments) => $this->workflows->create($request, $this->workspaceId($segments)),
             $method === 'GET' && $this->isWorkflow($segments) => $this->workflows->show($request, $this->workspaceId($segments), $this->workflowId($segments)),
@@ -268,6 +273,27 @@ final readonly class TenancyRouter
             && $segments[1] === 'workspaces'
             && $segments[3] === 'workdirs'
             && $segments[4] === 'clean';
+    }
+
+    /** @param list<string> $segments */
+    private function isTrialCredit(array $segments): bool
+    {
+        return count($segments) === 5
+            && $segments[0] === 'api'
+            && $segments[1] === 'workspaces'
+            && $segments[3] === 'credits'
+            && $segments[4] === 'trial';
+    }
+
+    /** @param list<string> $segments */
+    private function isTrialCreditRemoval(array $segments): bool
+    {
+        return count($segments) === 6
+            && $segments[0] === 'api'
+            && $segments[1] === 'workspaces'
+            && $segments[3] === 'credits'
+            && $segments[4] === 'trial'
+            && $segments[5] === 'remove';
     }
 
     /** @param list<string> $segments */

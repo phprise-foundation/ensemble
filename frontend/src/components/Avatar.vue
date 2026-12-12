@@ -13,6 +13,7 @@ const props = defineProps({
   },
   ring: { type: Boolean, default: false },
   decorative: { type: Boolean, default: false },
+  label: { type: String, default: '' },
 })
 
 const failed = ref(false)
@@ -35,7 +36,7 @@ const style = computed(() => ({
   color: ink.value,
 }))
 
-const label = computed(() => `Avatar de ${props.name}`)
+const accessibleLabel = computed(() => props.label || `Avatar de ${props.name}`)
 </script>
 
 <template>
@@ -44,7 +45,7 @@ const label = computed(() => `Avatar de ${props.name}`)
     :class="[size, { ring }]"
     :style="style"
     :role="decorative ? undefined : 'img'"
-    :aria-label="decorative ? undefined : label"
+    :aria-label="decorative ? undefined : accessibleLabel"
     :aria-hidden="decorative || undefined"
   >
     <img v-if="image && !failed" :src="image" alt="" @error="failed = true" />

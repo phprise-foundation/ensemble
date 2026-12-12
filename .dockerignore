@@ -13,3 +13,4 @@
 /frontend/dist/
 /frontend/cypress/screenshots/
 /frontend/cypress/videos/
+/public/api/
