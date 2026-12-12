@@ -74,6 +74,7 @@ final class RouteCatalog
             new RouteDefinition('GET', '/api/workspaces/{workspace}/issues/{issueKey}/comments', 'issues.comments', RouteAuth::Member, 'List issue comments', 'Issues'),
             new RouteDefinition('GET', '/api/workspaces/{workspace}/issues/{issueKey}/events', 'issues.events', RouteAuth::Member, 'List issue events', 'Issues'),
             new RouteDefinition('POST', '/api/workspaces/{workspace}/issues/{issueKey}/repository', 'issues.attach', RouteAuth::Member, 'Attach repository to issue', 'Issues'),
+            new RouteDefinition('GET', '/api/workspaces/{workspace}/issues/{issueKey}/merge-state', 'issues.mergeState', RouteAuth::Manager, 'Read issue pull request merge state', 'Issues'),
             new RouteDefinition('POST', '/api/workspaces/{workspace}/issues/{issueKey}/merge', 'issues.merge', RouteAuth::Member, 'Merge issue pull request', 'Issues'),
             new RouteDefinition('POST', '/api/workspaces/{workspace}/issues/{issueKey}/archive', 'issues.archive', RouteAuth::Member, 'Archive issue', 'Issues'),
             new RouteDefinition('POST', '/api/workspaces/{workspace}/issues/{issueKey}/restore', 'issues.restore', RouteAuth::Member, 'Restore issue', 'Issues'),

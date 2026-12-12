@@ -559,6 +559,14 @@ export const boardStore = {
     }
   },
 
+  async mergeState(issueId) {
+    const issue = issueOf(issueId)
+    if (!issue) {
+      throw new Error('Unknown issue')
+    }
+    return request('GET', scoped(`/issues/${issue.key}/merge-state`))
+  },
+
   async mergeIssue(issueId, method = 'merge') {
     const issue = issueOf(issueId)
     if (!issue) {

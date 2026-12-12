@@ -223,6 +223,18 @@ final readonly class IssueController
         ]);
     }
 
+    public function mergeState(
+        ServerRequestInterface $request,
+        WorkspaceId $workspaceId,
+        IssueKey $key,
+    ): ResponseInterface {
+        $user = $this->currentUser->execute(BearerToken::fromRequest($request));
+
+        return $this->responder->respond([
+            'merge' => $this->mergePullRequest->state($user, $workspaceId, $key),
+        ]);
+    }
+
     public function attach(
         ServerRequestInterface $request,
         WorkspaceId $workspaceId,

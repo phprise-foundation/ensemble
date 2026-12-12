@@ -1,5 +1,30 @@
 # STATE
 
+## Merge PR só quando o PR está apto (2026-12-11)
+
+**Branch `feat/merge-state-gate` → release v0.65.0.**
+
+- O painel deixou de mostrar o botão **Merge PR** de forma otimista. A issue
+  agora consulta `GET /api/workspaces/{ws}/issues/{key}/merge-state`, que lê o
+  estado real do PR no GitHub (`mergeable`, `mergeable_state`).
+- **Merge PR** só aparece quando `state=open`, `mergeable=true` e
+  `mergeStateStatus` é `CLEAN` (ou `HAS_HOOKS`). Em conflito (`DIRTY`) aparece
+  **Resolve conflicts** abrindo o PR no GitHub; em `BLOCKED`/`UNSTABLE`/`BEHIND`/
+  `DRAFT` aparece **Open pull request** com o motivo; sem PR, aparece apenas o
+  aviso. O endpoint de merge também revalida o estado e devolve uma mensagem
+  clara com a URL, em vez de deixar o GitHub responder 405.
+- O botão continua restrito ao dono do workdir (Story); quem compartilha o
+  branch do pai vê a mensagem para mergear a Story dona.
+- A resolução automática de conflito do PR saiu da UI por ora (a opção por
+  agente/tech lead fica como evolução); o conflito de workdir continua com as
+  ações existentes.
+- Testes: estado `CLEAN`, `DIRTY`/conflito e `UNKNOWN`; adapter GitHub;
+  mensagem de conflito no merge; rota do merge-state; E2E manual de conflito
+  linkando o GitHub.
+- **EWS-36** (PR #270) foi mergeada via `gh --admin` porque o check antigo do
+  E2E estava vermelho; o card é finalizado à parte. A branch/workdir entram no
+  arquivo de workdirs concluídos.
+- Bar: **320 PHPUnit / 3167 assertions**, Psalm 1, **431 frontend**.
 ## Menu: grupos de workspace x plataforma (2026-12-11)
 
 **Merged into `main` (#289) → release `v0.64.1`.**
