@@ -356,6 +356,18 @@ final class IssueApiTest extends TestCase
         return $data['issue']['key'];
     }
 
+    private function createRepository(string $name): string
+    {
+        $data = $this->app->json($this->app->handle($this->app->request(
+            'POST',
+            '/api/workspaces/' . $this->workspaceId . '/repositories',
+            ['name' => $name, 'provider' => 'github', 'url' => 'https://github.com/acme/app.git'],
+            $this->adminToken,
+        )), 201);
+
+        return $data['repository']['id'];
+    }
+
     /** @return array<string, mixed> */
     private function issueDetail(string $key): array
     {
@@ -389,6 +401,32 @@ final class IssueApiTest extends TestCase
         )), 201);
 
         return $data['workflow']['id'];
+    }
+
+    public function testFeatInheritsTheStoryWorkdirAndStoryGetsItsOwn(): void
+    {
+        $repository = $this->createRepository('app');
+        $featType = $this->createIssueType('Feat', 'feat', 2);
+
+        $story = $this->createIssue(['summary' => 'Story A', 'repositoryId' => $repository]);
+        $feat = $this->createIssue([
+            'summary' => 'Feat A',
+            'issueTypeId' => $featType,
+            'parentKey' => $story,
+        ]);
+        $otherStory = $this->createIssue(['summary' => 'Story B', 'repositoryId' => $repository]);
+        $otherFeat = $this->createIssue([
+            'summary' => 'Feat B',
+            'issueTypeId' => $featType,
+            'parentKey' => $otherStory,
+        ]);
+
+        $storyWorkdir = $this->issueDetail($story)['issue']['workdirId'];
+        $otherWorkdir = $this->issueDetail($otherStory)['issue']['workdirId'];
+        self::assertNotNull($storyWorkdir);
+        self::assertNotSame($storyWorkdir, $otherWorkdir);
+        self::assertSame($storyWorkdir, $this->issueDetail($feat)['issue']['workdirId']);
+        self::assertSame($otherWorkdir, $this->issueDetail($otherFeat)['issue']['workdirId']);
     }
 
     public function testIssueLevelsChainDownAndStopAtTheDeepest(): void
