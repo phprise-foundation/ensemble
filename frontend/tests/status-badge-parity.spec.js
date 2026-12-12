@@ -104,7 +104,7 @@ describe('StatusBadge parity on the board', () => {
       expect(badge.find('.status-badge-dot').exists()).toBe(true)
     }
 
-    expect(card.attributes('style'), 'the card no longer owns status color styling').toBeUndefined()
+    expect(card.attributes('style') ?? '', 'the card only exposes the color variable for its border').not.toMatch(/(?:^|;)\s*color\s*:/)
     expect(card.find('.card-flags .flag').exists(), 'the legacy status flag is gone from the card').toBe(false)
 
     board.unmount()
