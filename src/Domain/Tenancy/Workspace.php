@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Tenancy;
 
+use App\Domain\Exception\ConflictException;
 use App\Domain\Exception\ValidationException;
 use DateTimeImmutable;
 use Phprise\Common\ValueObject\StringObject;
@@ -107,6 +108,23 @@ final class Workspace
         $this->bonusConsumedMicros += $used;
     }
 
+    public function addTrialCredit(int $micros, DateTimeImmutable $now): void
+    {
+        $this->assertPositiveAmount($micros);
+        $this->assertTrialActive($now);
+        $this->bonusMicros += $micros;
+    }
+
+    public function removeTrialCredit(int $micros, DateTimeImmutable $now): void
+    {
+        $this->assertPositiveAmount($micros);
+        $this->assertTrialActive($now);
+        if ($micros > $this->bonusRemainingMicros($now)) {
+            throw ConflictException::trialCreditExceeded();
+        }
+        $this->bonusMicros -= $micros;
+    }
+
     public function bonusRemainingMicros(DateTimeImmutable $now): int
     {
         if ($this->bonusExpiresAt === null || $this->bonusExpiresAt <= $now) {
@@ -161,5 +179,19 @@ final class Workspace
         }
 
         return $normalized;
+    }
+
+    private function assertPositiveAmount(int $micros): void
+    {
+        if ($micros <= 0) {
+            throw new ValidationException('amountMicros', 'The amount must be greater than zero.');
+        }
+    }
+
+    private function assertTrialActive(DateTimeImmutable $now): void
+    {
+        if ($this->bonusExpiresAt === null || $this->bonusExpiresAt <= $now) {
+            throw ConflictException::trialExpired();
+        }
     }
 }

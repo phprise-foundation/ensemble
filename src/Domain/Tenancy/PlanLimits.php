@@ -10,6 +10,10 @@ final class PlanLimits
     public const WORKSPACES_PER_USER = 5;
 
     public const TRIAL_WORKSPACES_PER_USER = 1;
+    public const TRIAL_BONUS_MICROS = 5_000_000;
+    public const TRIAL_BONUS_DAYS = 30;
+    public const INVITATION_HOURS = 24;
+    public const MAX_INVITATION_HOURS = 168;
     public const BOARDS_PER_WORKSPACE = 3;
     public const WORKFLOWS_PER_WORKSPACE = 5;
     public const ISSUE_TYPES_PER_WORKFLOW = 5;

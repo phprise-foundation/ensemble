@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { dialog } from '../store/dialog.js'
+import { focusElement } from '../composables/useFocusFallback.js'
 import AppIcon from './AppIcon.vue'
 
 const dialogCard = ref(null)
@@ -39,24 +40,24 @@ function releaseLocks() {
 function focusInitialElement() {
   if (!dialogCard.value) return
 
-  if (dialog.cancelLabel) {
-    const cancelButton = dialogCard.value.querySelector('.dialog-cancel')
-    if (cancelButton) {
-      cancelButton.focus()
-      return
-    }
-  }
+  const cancelButton = dialog.cancelLabel
+    ? dialogCard.value.querySelector('.dialog-cancel')
+    : null
   const confirmButton = dialogCard.value.querySelector('.dialog-confirm')
-  if (confirmButton) {
-    confirmButton.focus()
-  }
+  focusElement(cancelButton ?? confirmButton ?? dialogCard.value)
+}
+
+function focusViewContainer() {
+  focusElement(document.querySelector('[data-view-focus]') ?? document.querySelector('main'))
 }
 
 function restoreFocus() {
-  if (lastFocusedElement && typeof lastFocusedElement.focus === 'function') {
-    lastFocusedElement.focus()
-  }
+  const target = lastFocusedElement
   lastFocusedElement = null
+  if (target && target !== document.body && target !== document.documentElement && focusElement(target)) {
+    return
+  }
+  focusViewContainer()
 }
 
 function handleKeydown(event) {

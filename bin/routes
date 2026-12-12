@@ -1,0 +1,80 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+use App\Interface\Http\Api\RouteCatalog;
+use App\Interface\Http\Api\RouteDefinition;
+
+require __DIR__ . '/../vendor/autoload.php';
+
+$options = getopt('', ['json', 'method:', 'path:', 'no-legacy']);
+$method = isset($options['method']) && is_string($options['method']) ? strtoupper($options['method']) : null;
+$path = isset($options['path']) && is_string($options['path']) ? $options['path'] : null;
+$routes = array_values(array_filter(
+    RouteCatalog::all(),
+    static function (RouteDefinition $route) use ($method, $path, $options): bool {
+        if ($method !== null && $route->method() !== $method && $route->method() !== 'ANY') {
+            return false;
+        }
+        if ($path !== null && !str_contains($route->path(), $path)) {
+            return false;
+        }
+
+        return !(isset($options['no-legacy']) && $route->legacy());
+    },
+));
+
+if (isset($options['json'])) {
+    echo json_encode(array_map(
+        static fn(RouteDefinition $route): array => [
+            'method' => $route->method(),
+            'path' => $route->path(),
+            'auth' => $route->auth()->value,
+            'handler' => $route->handler(),
+            'summary' => $route->summary(),
+            'tag' => $route->tag(),
+            'legacy' => $route->legacy(),
+        ],
+        $routes,
+    ), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n";
+    exit(0);
+}
+
+if ($routes === []) {
+    fwrite(STDERR, "No routes matched the filters.\n");
+    exit(0);
+}
+
+$rows = array_map(
+    static fn(RouteDefinition $route): array => [
+        $route->method(),
+        $route->path(),
+        $route->auth()->value,
+        $route->legacy() ? 'legacy' : 'api',
+        $route->handler(),
+        $route->summary(),
+    ],
+    $routes,
+);
+$headers = ['METHOD', 'PATH', 'AUTH', 'SCOPE', 'HANDLER', 'SUMMARY'];
+$widths = array_map('strlen', $headers);
+foreach ($rows as $row) {
+    foreach ($row as $index => $value) {
+        $widths[$index] = max($widths[$index], strlen($value));
+    }
+}
+$line = static function (array $values) use ($widths): string {
+    $cells = [];
+    foreach ($values as $index => $value) {
+        $cells[] = str_pad($value, $widths[$index]);
+    }
+
+    return rtrim(implode('  ', $cells));
+};
+
+echo $line($headers) . "\n";
+echo str_repeat('-', array_sum($widths) + (count($widths) - 1) * 2) . "\n";
+foreach ($rows as $row) {
+    echo $line($row) . "\n";
+}

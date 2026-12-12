@@ -16,6 +16,8 @@ interface WorkspaceRepository
 
     public function find(WorkspaceId $id): ?Workspace;
 
+    public function findForUpdate(WorkspaceId $id): ?Workspace;
+
     /** @return list<Workspace> */
     public function all(): array;
 

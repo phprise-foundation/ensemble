@@ -66,11 +66,12 @@ final readonly class StatusController
             $key === null || $key === '' ? Slug::fromName($name) : new Slug($key),
             $name,
             StatusType::fromString(JsonBody::string($body, 'type') ?? ''),
-            JsonBody::string($body, 'color') ?? '#6b7280',
+            JsonBody::string($body, 'color'),
             new Position(JsonBody::integer($body, 'position') ?? 0),
             $this->roleIdsFrom($body) ?? new RoleIds(),
             JsonBody::boolean($body, 'decomposes') ?? false,
             JsonBody::boolean($body, 'archivesOnEntry') ?? false,
+            JsonBody::integer($body, 'wipLimit'),
         );
 
         return $this->responder->respond(['status' => $this->presenter->present($status)], 201);
@@ -110,6 +111,8 @@ final readonly class StatusController
                 $this->roleIdsFrom($body),
                 JsonBody::boolean($body, 'decomposes'),
                 JsonBody::boolean($body, 'archivesOnEntry'),
+                JsonBody::integer($body, 'wipLimit'),
+                array_key_exists('wipLimit', $body),
             )),
         ]);
     }

@@ -68,6 +68,21 @@ final class GitHubPullRequestsTest extends TestCase
         );
     }
 
+    public function testReadsThePullRequestMergeState(): void
+    {
+        $this->repositories->repository = $this->repository();
+        $this->http->responses = [
+            new GitHubResponse(200, '{"html_url":"https://github.com/acme/app/pull/7","state":"open","mergeable":true,"mergeable_state":"clean"}'),
+        ];
+
+        $state = $this->client()->state($this->workdir, 'https://github.com/acme/app/pull/7');
+
+        self::assertTrue($state->ready());
+        self::assertFalse($state->conflicts());
+        self::assertSame('CLEAN', $state->mergeStateStatus());
+        self::assertStringContainsString('/repos/acme/app/pulls/7', $this->http->requests[0]['url']);
+    }
+
     public function testCreatesAPullRequestWhenNoneExists(): void
     {
         $this->repositories->repository = $this->repository();

@@ -8,11 +8,14 @@ import FieldLimit from './FieldLimit.vue'
 import FieldValueInput from './FieldValueInput.vue'
 import MarkdownText from './MarkdownText.vue'
 import MarkdownTextarea from './MarkdownTextarea.vue'
+import IssueBreadcrumb from './IssueBreadcrumb.vue'
+import IssueChildren from './IssueChildren.vue'
 import IssueHistory from './IssueHistory.vue'
 import IssueIdLabel from './IssueIdLabel.vue'
 import StatusBadge from './StatusBadge.vue'
 import { focusElement, useFocusFallback } from '../composables/useFocusFallback.js'
 import { formatCommentTimestamp, resolveAuthor } from '../lib/comment-author.js'
+import { ancestorChain, childrenOf, parentCandidates } from '../lib/hierarchy.js'
 import { statusOf } from '../lib/status.js'
 import { session } from '../store/session.js'
 import { toast } from '../store/toast.js'
@@ -70,6 +73,8 @@ const commentError = ref('')
 const fieldsDraft = ref({})
 const fieldsSaving = ref(false)
 const fieldsError = ref('')
+const parentSaving = ref(false)
+const parentError = ref('')
 
 const commentRows = computed(() =>
   [...issue.value.comments]
@@ -105,6 +110,14 @@ const typeFields = computed(
 const fieldsDirty = computed(
   () => Boolean(issue.value) && JSON.stringify(fieldsDraft.value) !== JSON.stringify(issue.value.fields ?? {}),
 )
+const currentLevel = computed(() =>
+  issue.value ? boardStore.issueType(issue.value.issueTypeId)?.level ?? 0 : 0,
+)
+const hierarchy = computed(() => ancestorChain(boardStore.state.issues, issue.value))
+const parentOptions = computed(() =>
+  parentCandidates(boardStore.state.issues, issue.value, (issueTypeId) => boardStore.issueType(issueTypeId)?.level ?? null),
+)
+const children = computed(() => childrenOf(boardStore.state.issues, issue.value))
 const pullRequestUrl = computed(() => {
   const runs = issue.value?.runs ?? []
   return [...runs].reverse().find((run) => run.pullRequestUrl)?.pullRequestUrl ?? null
@@ -120,8 +133,9 @@ const runs = computed(() =>
 const repositoryDraft = ref('')
 const attaching = ref(false)
 const resolving = ref('')
-const syncingConflict = ref('')
-const mergeConflict = ref(false)
+const mergeState = ref(null)
+const mergeChecking = ref(false)
+const mergeError = ref('')
 const requesting = ref(false)
 const merging = ref(false)
 const archiving = ref(false)
@@ -187,13 +201,14 @@ watch(
     descriptionError.value = ''
     fieldsDraft.value = JSON.parse(JSON.stringify(issue.value?.fields ?? {}))
     fieldsError.value = ''
+    parentError.value = ''
     mentionOpen.value = false
     mentionUsed.value = false
     mentionSearch.value = ''
     repositoryDraft.value = ''
     resolving.value = ''
-    syncingConflict.value = ''
-    mergeConflict.value = false
+    mergeState.value = null
+    mergeError.value = ''
     nextTick(() => panel.value?.focus())
   },
   { immediate: true },
@@ -271,30 +286,31 @@ async function mergePullRequest() {
   merging.value = true
   try {
     const result = await boardStore.mergeIssue(issue.value.id)
-    mergeConflict.value = false
     toast.success(result?.merge?.branchDeleted ? 'Pull request merged and branch deleted.' : 'Pull request merged.')
+    await loadMergeState()
   } catch (failure) {
-    const message = failure?.message ?? 'Could not merge the pull request.'
-    mergeConflict.value = /405|conflict|not mergeable/i.test(message)
-    toast.error(message)
+    toast.error(failure?.message ?? 'Could not merge the pull request.')
+    await loadMergeState()
   } finally {
     merging.value = false
   }
 }
 
-async function resolveMergeConflict(strategy) {
-  if (!issue.value || syncingConflict.value) {
+async function loadMergeState() {
+  mergeState.value = null
+  mergeError.value = ''
+  if (!issue.value?.readyToMerge || !issue.value?.canMerge) {
+    mergeChecking.value = false
     return
   }
-  syncingConflict.value = strategy
+  mergeChecking.value = true
   try {
-    await boardStore.syncWorkBranch(issue.value.id, strategy)
-    mergeConflict.value = false
-    toast.success('Work branch updated. Try merging again.')
+    const payload = await boardStore.mergeState(issue.value.id)
+    mergeState.value = payload?.merge ?? null
   } catch (failure) {
-    toast.error(failure?.message ?? 'Could not update the work branch.')
+    mergeError.value = failure?.message ?? 'Could not check the pull request.'
   } finally {
-    syncingConflict.value = ''
+    mergeChecking.value = false
   }
 }
 
@@ -398,7 +414,10 @@ function focusColumnFallback(statusId) {
   if (focusElement(column?.querySelector('[data-column-header]'))) {
     return
   }
-  focusElement(document.querySelector('[data-board-section]'))
+  if (focusElement(document.querySelector('[data-board-section]'))) {
+    return
+  }
+  focusElement(document.querySelector('[data-view-focus]') ?? document.querySelector('main'))
 }
 
 function focusAfterPanelClose(issueId, statusId) {
@@ -480,6 +499,11 @@ function showPendingComments() {
 watch(() => issue.value?.id, () => {
   pendingComments.value = []
 })
+watch(
+  () => [issue.value?.id, issue.value?.readyToMerge, issue.value?.canMerge],
+  loadMergeState,
+  { immediate: true },
+)
 
 onMounted(() => {
   commentsTimer = setInterval(pollComments, 5000)
@@ -499,6 +523,39 @@ async function changeStatus(event) {
 
 async function changeAssignee(assigneeId) {
   await boardStore.updateIssue(issue.value.id, { assigneeId: assigneeId || null })
+}
+
+function selectParent(event) {
+  const select = event.target
+  const next = select.value || null
+  const current = issue.value.parentKey ?? null
+  if (next === current) {
+    select.value = current ?? ''
+    return
+  }
+  void saveParent({ select, next, current })
+}
+
+async function saveParent({ select, next, current }) {
+  parentSaving.value = true
+  parentError.value = ''
+  try {
+    await boardStore.updateIssue(issue.value.id, { parentKey: next })
+    toast.success(next ? 'Parent updated.' : 'Parent removed.')
+  } catch (failure) {
+    select.value = current ?? ''
+    reportParentFailure(failure)
+  } finally {
+    parentSaving.value = false
+  }
+}
+
+function reportParentFailure(failure) {
+  const inline = failure?.status === 422 && failure?.field === 'parentKey'
+  parentError.value = inline ? failure.message : ''
+  if (!inline) {
+    toast.error(failure?.message ?? 'Could not change the parent.')
+  }
 }
 
 function onCommentInput(event) {
@@ -637,12 +694,14 @@ async function submitComment() {
 <template>
   <aside ref="panel" class="issue-panel" tabindex="-1" v-if="issue">
     <header class="panel-header">
-      <IssueIdLabel :issue-key="issue.id" :issue-type-id="issue.issueTypeId" />
+      <IssueIdLabel :issue-key="issue.key" :issue-type-id="issue.issueTypeId" />
       <div class="spacer"></div>
       <button class="icon-btn" title="Close" aria-label="Close" @click="closePanel">
         <AppIcon name="close" size="20" />
       </button>
     </header>
+
+    <IssueBreadcrumb :ancestors="issue.ancestors ?? []" />
 
     <div v-if="issue.archived" class="panel-archived">
       <AppIcon name="warning" size="16" />
@@ -687,52 +746,32 @@ async function submitComment() {
         <p v-if="!issue.canMerge" class="muted small">
           QA passed, but this issue shares the work branch of its Story. Merge the pull request from the Story that owns the branch.
         </p>
-        <p v-else-if="pullRequestUrl" class="muted small">QA passed on the branch. Merge the PR to move the issue to Done.</p>
-        <p v-else class="muted small">QA passed. The pull request is being opened; refresh in a moment.</p>
+        <template v-else>
+          <p v-if="mergeChecking" class="muted small">Checking the pull request…</p>
+          <p v-else-if="mergeState?.ready" class="muted small">
+            QA passed on the branch. Merge the PR to move the issue to Done.
+          </p>
+          <p v-else-if="mergeState?.conflicts" class="muted small">
+            The pull request has conflicts with the base branch.
+          </p>
+          <p v-else class="muted small">
+            {{ mergeState?.reason || mergeError || 'The pull request is not open yet.' }}
+          </p>
+        </template>
       </div>
-      <button v-if="issue.canMerge && pullRequestUrl" class="button" :disabled="merging" @click="mergePullRequest">
+      <button v-if="issue.canMerge && mergeState?.ready" class="button" :disabled="merging" @click="mergePullRequest">
         {{ merging ? 'Merging…' : 'Merge PR' }}
       </button>
+      <a
+        v-else-if="issue.canMerge && (mergeState?.url || pullRequestUrl)"
+        class="button ghost"
+        :href="mergeState?.url || pullRequestUrl"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        {{ mergeState?.conflicts ? 'Resolve conflicts' : 'Open pull request' }}
+      </a>
     </div>
-
-    <div v-if="issue.readyToMerge && mergeConflict" class="conflict-box merge-conflict-box">
-      <p class="error small">
-        The pull request has conflicts with the base branch. Update the work branch, then try the merge again.
-      </p>
-      <p class="muted small">
-        Keep branch or Keep base resolves only the conflicting hunks in favour of that side; non-conflicting base changes are still merged.
-      </p>
-      <div class="conflict-actions">
-        <button
-          type="button"
-          class="button"
-          :disabled="Boolean(syncingConflict)"
-          @click="resolveMergeConflict('merge')"
-        >
-          {{ syncingConflict === 'merge' ? 'Updating…' : 'Update branch' }}
-        </button>
-        <button
-          type="button"
-          class="button ghost"
-          :disabled="Boolean(syncingConflict)"
-          @click="resolveMergeConflict('keep_work')"
-        >
-          {{ syncingConflict === 'keep_work' ? 'Resolving…' : 'Keep branch' }}
-        </button>
-        <button
-          type="button"
-          class="button ghost"
-          :disabled="Boolean(syncingConflict)"
-          @click="resolveMergeConflict('keep_base')"
-        >
-          {{ syncingConflict === 'keep_base' ? 'Resolving…' : 'Keep base' }}
-        </button>
-        <a v-if="pullRequestUrl" class="button ghost" :href="pullRequestUrl" target="_blank" rel="noreferrer">
-          Open PR
-        </a>
-      </div>
-    </div>
-
     <div v-if="issue.blocked" class="panel-blocked">
       <AppIcon name="warning" size="16" />
       <div>
@@ -826,6 +865,54 @@ async function submitComment() {
       </div>
     </section>
 
+    <section class="panel-section panel-hierarchy">
+      <div class="section-heading">
+        <h3>Hierarchy</h3>
+      </div>
+
+      <nav class="hierarchy-breadcrumb" aria-label="Hierarchy">
+        <template v-for="(node, index) in hierarchy" :key="node.id">
+          <span v-if="index > 0" class="hierarchy-separator" aria-hidden="true">/</span>
+          <span
+            class="hierarchy-node"
+            :aria-current="index === hierarchy.length - 1 ? 'page' : undefined"
+          >
+            <span class="card-id muted">{{ node.id }}</span>
+            <span class="hierarchy-summary">{{ node.summary }}</span>
+          </span>
+        </template>
+      </nav>
+
+      <label class="field">
+        <span>Parent</span>
+        <select
+          class="hierarchy-parent"
+          :value="issue.parentKey ?? ''"
+          :disabled="issue.archived || parentSaving"
+          aria-label="Parent issue"
+          @change="selectParent"
+        >
+          <option v-if="currentLevel === 0" value="" disabled>Top-level issue</option>
+          <option v-else value="">No parent (root)</option>
+          <option v-for="candidate in parentOptions" :key="candidate.id" :value="candidate.key">
+            {{ candidate.id }} — {{ candidate.summary }}
+          </option>
+        </select>
+      </label>
+      <p v-if="parentError" class="error small" role="alert">{{ parentError }}</p>
+
+      <div class="hierarchy-children">
+        <p class="muted small">Children</p>
+        <ul v-if="children.length" class="hierarchy-child-list">
+          <li v-for="child in children" :key="child.id">
+            <span class="card-id muted">{{ child.id }}</span>
+            <span>{{ child.summary }}</span>
+          </li>
+        </ul>
+        <p v-else class="muted small">No children.</p>
+      </div>
+    </section>
+
     <div v-if="overdue" class="panel-flag">
       <AppIcon name="warning" size="16" /> More than 24h without activity
     </div>
@@ -888,6 +975,8 @@ async function submitComment() {
         </button>
       </div>
     </section>
+
+    <IssueChildren :children="issue.children ?? []" />
 
     <section class="panel-section panel-runs">
       <div class="section-heading">

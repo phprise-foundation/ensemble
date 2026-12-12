@@ -41,8 +41,10 @@ use App\Application\Kanban\ReadBoard;
 use App\Application\Kanban\ReadColumn;
 use App\Application\Kanban\ReorderColumns;
 use App\Application\Kanban\MoveIssue;
+use App\Application\Kanban\WipGuard;
 use App\Application\Kanban\ReadFieldDefinition;
 use App\Application\Kanban\ReadIssue;
+use App\Application\Kanban\ReadIssueHierarchy;
 use App\Application\Kanban\ReadStatus;
 use App\Application\Kanban\ReadTransition;
 use App\Application\Kanban\ReadIssueType;
@@ -59,6 +61,7 @@ use App\Application\Kanban\ValidateBoardFilters;
 use App\Application\Kanban\ValidateColumnStatuses;
 use App\Application\Kanban\ValidateFieldValues;
 use App\Application\Security\AuthenticateUser;
+use App\Application\Security\ImpersonateUser;
 use App\Application\Security\CreateSecret;
 use App\Application\Security\DeleteSecret;
 use App\Application\Security\ListSecrets;
@@ -102,11 +105,16 @@ use App\Application\Team\UpdateProfile;
 use App\Application\Team\UpdateRole;
 use App\Application\Team\UpdateTeam;
 use App\Application\Tenancy\AddWorkspaceMember;
+use App\Application\Tenancy\AcceptInvitation;
+use App\Application\Tenancy\AdjustTrialCredit;
+use App\Application\Tenancy\CreateInvitation;
 use App\Application\Tenancy\CreateWorkspace;
 use App\Application\Tenancy\DeleteUser;
 use App\Application\Tenancy\DeleteWorkspace;
 use App\Application\Tenancy\ListWorkspaceMembers;
 use App\Application\Tenancy\ListWorkspaces;
+use App\Application\Tenancy\ProvisionWorkspace;
+use App\Application\Tenancy\ReadInvitation;
 use App\Application\Tenancy\ReadWorkspace;
 use App\Application\Tenancy\RegisterUser;
 use App\Application\Tenancy\RemoveWorkspaceMember;
@@ -132,6 +140,8 @@ use App\Infrastructure\Persistence\Doctrine\Mapper\IssueRecordMapper;
 use App\Infrastructure\Persistence\Doctrine\Mapper\IssueTypeRecordMapper;
 use App\Infrastructure\Persistence\Doctrine\Mapper\MembershipRecordMapper;
 use App\Infrastructure\Persistence\Doctrine\Mapper\SessionRecordMapper;
+use App\Infrastructure\Persistence\Doctrine\Mapper\InvitationRecordMapper;
+use App\Infrastructure\Persistence\Doctrine\Mapper\CreditAdjustmentRecordMapper;
 use App\Infrastructure\Persistence\Doctrine\Mapper\StatusRecordMapper;
 use App\Infrastructure\Persistence\Doctrine\Mapper\TransitionRecordMapper;
 use App\Infrastructure\Persistence\Doctrine\Mapper\UserRecordMapper;
@@ -149,6 +159,8 @@ use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineFieldDefinitionRe
 use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineIssueCommentRepository;
 use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineIssueEventRepository;
 use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineIssueRepository;
+use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineInvitationRepository;
+use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineCreditAdjustments;
 use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineIssueTypeRepository;
 use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineMembershipRepository;
 use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineSessionRepository;
@@ -203,6 +215,12 @@ use App\Interface\Http\Tenancy\TenancyErrorResponder;
 use App\Interface\Http\Tenancy\TenancyRouter;
 use App\Interface\Http\Tenancy\UsageController;
 use App\Interface\Http\Tenancy\WorkdirController;
+use App\Interface\Http\Tenancy\AppUrl;
+use App\Interface\Http\Tenancy\InvitationController;
+use App\Interface\Http\Tenancy\InvitationPresenter;
+use App\Interface\Http\Tenancy\TrialCreditController;
+use App\Interface\Http\Tenancy\TrialCreditPresenter;
+use App\Interface\Http\Tenancy\OpenApiController;
 use App\Interface\Http\Tenancy\UserController;
 use App\Interface\Http\Tenancy\UserPresenter;
 use App\Interface\Http\Tenancy\WorkspaceController;
@@ -248,6 +266,9 @@ final readonly class TenancyBootstrap
         $memberships = new DoctrineMembershipRepository($entityManager, new MembershipRecordMapper());
         $sessions = new DoctrineSessionRepository($entityManager, new SessionRecordMapper());
         $hasher = new ArgonPasswordHasher();
+        $tokens = new RandomTokenGenerator();
+        $authenticate = new AuthenticateUser($users, $sessions, $hasher, $tokens);
+        $impersonate = new ImpersonateUser($users, $sessions, $hasher, $tokens);
         $guard = new WorkspaceGuard($workspaces, $memberships);
         $currentUser = new ReadCurrentUser($sessions, $users);
         $userPresenter = new UserPresenter();
@@ -305,6 +326,9 @@ final readonly class TenancyBootstrap
             $boardColumns,
         );
         $unitOfWork = new DoctrineUnitOfWork($entityManager);
+        $invitations = new DoctrineInvitationRepository($entityManager, new InvitationRecordMapper());
+        $creditAdjustments = new DoctrineCreditAdjustments($entityManager, new CreditAdjustmentRecordMapper());
+        $provisionWorkspace = new ProvisionWorkspace($workspaces, $memberships, $workspaceDefaults, $creditAdjustments);
         $runUsage = new DoctrineRunUsageRepository($entityManager, new RunUsageRecordMapper());
         $teamPresenter = new TeamPresenter();
         $rolePresenter = new RolePresenter();
@@ -322,7 +346,8 @@ final readonly class TenancyBootstrap
 
         return new TenancyRouter(
             new SessionController(
-                new AuthenticateUser($users, $sessions, $hasher, new RandomTokenGenerator()),
+                $authenticate,
+                $impersonate,
                 $currentUser,
                 new UpdateUser($users),
                 $sessions,
@@ -347,7 +372,7 @@ final readonly class TenancyBootstrap
                 $users,
                 new DeleteWorkspace(new DoctrineWorkspacePurger($entityManager->getConnection()), new VarWorkdirPaths($workdirRoot), $guard),
                 new ListWorkspaces($workspaces, $memberships),
-                new CreateWorkspace($workspaces, $memberships, $workspaceDefaults, $unitOfWork),
+                new CreateWorkspace($provisionWorkspace, $unitOfWork),
                 new ReadWorkspace($guard),
                 new UpdateWorkspace($workspaces, $guard),
                 new ListWorkspaceMembers($guard, $memberships, $users),
@@ -436,8 +461,9 @@ final readonly class TenancyBootstrap
                 new ListIssues($issueRepository, $boards, $boardColumns, $guard),
                 new CreateIssue($issueRepository, $issueTypes, $statuses, $fields, $issueEvents, $issueKeys, $workdirs, $gitRepositories, $validateFieldValues, $guard),
                 new ReadIssue($issueRepository, $guard),
-                new UpdateIssue($issueRepository, $fields, $validateFieldValues, $issueEvents, $agents, $guard),
-                new MoveIssue($issueRepository, $issueTypes, $statuses, $transitions, $issueEvents, $guard, new ArchiveDeliveredTree($issueRepository, $statuses)),
+                new ReadIssueHierarchy($issueRepository),
+                new UpdateIssue($issueRepository, $issueTypes, $fields, $validateFieldValues, $issueEvents, $agents, $guard),
+                new MoveIssue($issueRepository, $issueTypes, $statuses, $transitions, $issueEvents, $guard, new WipGuard($issueRepository, $statuses, $workflows), new ArchiveDeliveredTree($issueRepository, $statuses)),
                 new CommentIssue($issueRepository, $issueComments, $issueEvents, $guard),
                 new ListIssueComments($issueRepository, $issueComments, $guard),
                 new ListIssueEvents($issueRepository, $issueEvents, $guard),
@@ -453,7 +479,7 @@ final readonly class TenancyBootstrap
                     $workdirs,
                     $issueTypes,
                     $statuses,
-                    new MoveIssue($issueRepository, $issueTypes, $statuses, $transitions, $issueEvents, $guard, new ArchiveDeliveredTree($issueRepository, $statuses)),
+                    new MoveIssue($issueRepository, $issueTypes, $statuses, $transitions, $issueEvents, $guard, new WipGuard($issueRepository, $statuses, $workflows), new ArchiveDeliveredTree($issueRepository, $statuses)),
                     new CommentIssue($issueRepository, $issueComments, $issueEvents, $guard),
                     new GitHubPullRequests(
                         $gitRepositories,
@@ -637,6 +663,30 @@ final readonly class TenancyBootstrap
                 new WorkspaceStorage($workdirs, new VarWorkdirPaths($workdirRoot)),
                 $this->responder,
             ),
+            new InvitationController(
+                $currentUser,
+                new CreateInvitation($guard, $invitations, new RandomTokenGenerator()),
+                new ReadInvitation($invitations),
+                new AcceptInvitation(
+                    $invitations,
+                    new RegisterUser($users, $hasher),
+                    $provisionWorkspace,
+                    $unitOfWork,
+                ),
+                $authenticate,
+                new AppUrl(),
+                new InvitationPresenter(),
+                $userPresenter,
+                $workspacePresenter,
+                $this->responder,
+            ),
+            new TrialCreditController(
+                $currentUser,
+                new AdjustTrialCredit($guard, $workspaces, $creditAdjustments, $unitOfWork),
+                new TrialCreditPresenter($workspacePresenter),
+                $this->responder,
+            ),
+            new OpenApiController($currentUser, $guard, $this->responder),
         );
     }
 }

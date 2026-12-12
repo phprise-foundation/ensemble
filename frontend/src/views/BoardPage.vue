@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { boardStore } from '../store/board.js'
 import BoardColumn from '../components/BoardColumn.vue'
+import EmptyState from '../components/EmptyState.vue'
 import IssuePanel from '../components/IssuePanel.vue'
 import IssueIdLabel from '../components/IssueIdLabel.vue'
 import BoardSkeleton from '../components/skeletons/BoardSkeleton.vue'
@@ -58,6 +59,9 @@ const selectableTypes = computed(() =>
 )
 const initialStatuses = computed(() =>
   statuses.value.filter((status) => status.type === 'initial'),
+)
+const hasTasks = computed(() =>
+  columns.value.some((column) => boardStore.issuesForColumn(column.id).length > 0),
 )
 const typeFields = computed(
   () => issueTypes.value.find((type) => type.id === draft.value.typeId)?.fields ?? [],
@@ -155,13 +159,19 @@ onUnmounted(() => {
   clearInterval(refreshTimer)
 })
 
-async function openCreate() {
+function createStatusIdFor(column) {
+  return initialStatuses.value.find((status) => column.statusIds.includes(status.id))?.id ?? null
+}
+
+async function openCreate(statusId = null) {
+  const requested = initialStatuses.value.find((status) => status.id === statusId)
+  const nextStatusId = requested?.id ?? initialStatuses.value[0]?.id ?? ''
   draft.value = {
     boardId: board.value?.id,
     summary: '',
     description: '',
     typeId: selectableTypes.value[0]?.id ?? null,
-    statusId: '',
+    statusId: nextStatusId,
     assigneeId: null,
     repositoryId: '',
     fields: {},
@@ -171,9 +181,9 @@ async function openCreate() {
   statusError.value = ''
   descriptionError.value = ''
   fieldErrors.value = {}
-  draft.value.statusId = initialStatuses.value[0]?.id || ''
   editing.value = true
   await nextTick()
+  draft.value.statusId = nextStatusId
   summaryInput.value?.focus()
 }
 
@@ -343,20 +353,32 @@ async function drop(columnId, beforeId) {
     return endDrag()
   }
   const column = columns.value.find((candidate) => candidate.id === columnId)
+  const sameColumn = column.statusIds.includes(issue.statusId)
   let statusId = issue.statusId
-  if (!column.statusIds.includes(statusId)) {
+  if (!sameColumn) {
     statusId = column.statusIds.find((candidate) => boardStore.canUserMove(issue.statusId, candidate))
   }
-  const list = boardStore.issuesForColumn(columnId).filter((candidate) => candidate.id !== id)
-  let index = list.length
-  if (beforeId) {
-    const position = list.findIndex((candidate) => candidate.id === beforeId)
-    if (position >= 0) {
-      index = position
+  const payload = { columnId, statusId }
+  if (sameColumn) {
+    const list = boardStore
+      .issuesForColumn(columnId)
+      .filter((candidate) => candidate.id !== id && candidate.statusId === issue.statusId)
+    let index = list.length
+    if (beforeId) {
+      const position = list.findIndex((candidate) => candidate.id === beforeId)
+      if (position >= 0) {
+        index = position
+      }
     }
+    payload.position = index
   }
-  await boardStore.moveIssue(id, { columnId, statusId, position: index })
-  endDrag()
+  try {
+    await boardStore.moveIssue(id, payload)
+  } catch (problem) {
+    toast.error(problem.message)
+  } finally {
+    endDrag()
+  }
 }
 </script>
 
@@ -374,15 +396,21 @@ async function drop(columnId, beforeId) {
           <input v-model="searchQuery" type="search" placeholder="Search all issues…" @keyup.enter="runSearch" />
           <button class="button ghost" :disabled="searchLoading" @click="runSearch">Search</button>
         </div>
-        <button class="button" @click="openCreate">
+        <button v-if="columns.length" class="button" @click="openCreate">
           <AppIcon name="plus" size="16" /> New task
         </button>
       </div>
 
       <SearchSkeleton v-if="searchLoading" />
       <div v-else-if="searchResults.length" class="board-search-results">
-        <button v-for="issue in searchResults" :key="issue.id" class="search-result" @click="openFound(issue)">
-          <IssueIdLabel :issue-key="issue.id" :issue-type-id="issue.issueTypeId" />
+        <button
+          v-for="issue in searchResults"
+          :key="issue.id"
+          class="search-result"
+          :data-issue-id="issue.id"
+          @click="openFound(issue)"
+        >
+          <IssueIdLabel :issue-key="issue.key" :issue-type-id="issue.issueTypeId" />
           <span>{{ issue.summary }}</span>
           <StatusBadge :status="statusOf(issue.statusId)" />
           <span v-if="issue.archived" class="badge">archived</span>
@@ -394,40 +422,68 @@ async function drop(columnId, beforeId) {
 
       <BacklogSkeleton v-else-if="activeTab === 'backlog' && backlogLoading" />
       <div v-else-if="activeTab === 'backlog'" class="backlog">
-        <p v-if="!backlogGroups.length" class="muted pad">No issues in the backlog.</p>
+        <EmptyState
+          v-if="!backlogGroups.length"
+          message="No tasks in the backlog."
+          action-label="Create task"
+          @action="openCreate()"
+        />
         <div v-for="group in backlogGroups" :key="group.status.id" class="backlog-group">
           <h3><StatusBadge :status="group.status" /> <span class="muted small">{{ group.issues.length }}</span></h3>
-          <button v-for="issue in group.issues" :key="issue.id" class="backlog-card" @click="openFound(issue)">
-            <IssueIdLabel :issue-key="issue.id" :issue-type-id="issue.issueTypeId" />
+          <button
+            v-for="issue in group.issues"
+            :key="issue.id"
+            class="backlog-card"
+            :data-issue-id="issue.id"
+            @click="openFound(issue)"
+          >
+            <IssueIdLabel :issue-key="issue.key" :issue-type-id="issue.issueTypeId" />
             <span>{{ issue.summary }}</span>
             <span v-if="issue.archived" class="badge">archived</span>
           </button>
         </div>
       </div>
 
-      <div v-else class="columns">
-        <BoardColumn
-          v-for="column in columns"
-          :key="column.id"
-          :column="column"
-          :drag-issue-id="dragIssueId"
-          :drag-over="dragOverColumn === column.id"
-          :invalid="invalid(column.id)"
-          :drop-before="dragOverColumn === column.id ? dropBefore : null"
-          :column-dragging="draggingColumnId === column.id"
-          :column-drop-target="columnDropTargetId === column.id"
-          @over="onColumnOver"
-          @drop="drop(column.id, null)"
-          @drag-start="startDrag"
-          @drag-end="endDrag"
-          @card-over="(issueId) => onCardOver(column.id, issueId)"
-          @card-drop="(issueId) => drop(column.id, issueId)"
-          @column-drag-start="onColumnDragStart"
-          @column-over="onColumnHeaderOver"
-          @column-drag-end="onColumnDragEnd"
-          @column-drop="onColumnDrop"
+      <template v-else>
+        <EmptyState
+          v-if="!columns.length"
+          message="This board has no columns yet."
+          action-label="Configure columns"
+          :to="{ name: 'columns', params: { boardId: board?.id } }"
         />
-      </div>
+        <EmptyState
+          v-else-if="!hasTasks"
+          message="No tasks on this board yet."
+          action-label="Create first task"
+          @action="openCreate()"
+        />
+        <div v-if="columns.length" class="columns">
+          <BoardColumn
+            v-for="column in columns"
+            :key="column.id"
+            :column="column"
+            :drag-issue-id="dragIssueId"
+            :drag-over="dragOverColumn === column.id"
+            :invalid="invalid(column.id)"
+            :drop-before="dragOverColumn === column.id ? dropBefore : null"
+            :column-dragging="draggingColumnId === column.id"
+            :column-drop-target="columnDropTargetId === column.id"
+            :suppress-empty="!hasTasks"
+            :create-status-id="createStatusIdFor(column)"
+            @over="onColumnOver"
+            @drop="drop(column.id, null)"
+            @drag-start="startDrag"
+            @drag-end="endDrag"
+            @card-over="(issueId) => onCardOver(column.id, issueId)"
+            @card-drop="(issueId) => drop(column.id, issueId)"
+            @column-drag-start="onColumnDragStart"
+            @column-over="onColumnHeaderOver"
+            @column-drag-end="onColumnDragEnd"
+            @column-drop="onColumnDrop"
+            @create="openCreate"
+          />
+        </div>
+      </template>
     </div>
 
     <IssuePanel />

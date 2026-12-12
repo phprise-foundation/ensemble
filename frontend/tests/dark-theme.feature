@@ -19,9 +19,9 @@ Funcionalidade: Tema escuro alinhado à paleta do VSCode Dark+ com contraste AA
   Desvios conscientes da fidelidade ao Dark+ (não são cenários bloqueantes; a
   decisão final é do usuário no "lado a lado"):
   - borda #454545 sobre #1e1e1e ~ 1.74:1 (WCAG 1.4.11 de não-texto pede 3:1);
-  - muted passou de #858585 para #a0a0a0 (escuro) e de #6b778c para #576279
+  - muted passou de #858585 para #a0a0a0 (escuro) e de #6b778c para #5c6a80
     (claro) para atingir 4.5:1 em labels de 11-13px sobre todas as superfícies
-    (EWS-18);
+    (EWS-18, refined by EWS-17);
   - --accent passou de #3794ff para #4da3ff no escuro para links, status e
     metadados atingirem 4.5:1 sobre --surface-2 e --surface-3; botões continuam
     usando --button-bg #0E639C com texto branco;
@@ -111,7 +111,7 @@ Funcionalidade: Tema escuro alinhado à paleta do VSCode Dark+ com contraste AA
       | --surface-3       | #e9ecf1  |
       | --border          | #dfe1e6  |
       | --text            | #172b4d  |
-      | --muted           | #576279  |
+      | --muted           | #5c6a80  |
       | --accent          | #0052cc  |
       | --accent-contrast | #ffffff  |
 

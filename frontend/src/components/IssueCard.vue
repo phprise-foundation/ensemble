@@ -65,7 +65,7 @@ function select(event) {
         :color="agent?.avatarColor ?? 'var(--text)'"
         :title="agent?.name ?? 'Unassigned'"
       />
-      <IssueIdLabel :issue-key="issue.id" :issue-type-id="issue.issueTypeId" />
+      <IssueIdLabel :issue-key="issue.key" :issue-type-id="issue.issueTypeId" />
       <span class="spacer"></span>
       <AppIcon v-if="overdue" name="warning" size="14" class="overdue-flag" />
     </div>

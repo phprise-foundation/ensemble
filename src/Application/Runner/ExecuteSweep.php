@@ -17,6 +17,7 @@ use App\Domain\Contract\Runner\TextStyler;
 use App\Domain\Contract\Team\AgentRepository;
 use App\Domain\Contract\Team\RoleRepository;
 use App\Domain\Contract\Tenancy\WorkspaceRepository;
+use App\Application\Kanban\WipGuard;
 use App\Domain\Kanban\Issue;
 use App\Domain\Kanban\IssueId;
 use App\Domain\Kanban\Status;
@@ -56,7 +57,7 @@ final readonly class ExecuteSweep
 
     private const MAX_ATTEMPTS = 5;
 
-    private const TARGET_RUN_COST_MICROS = 50_000;
+    private const EXPECTED_RUN_COST_MICROS = 50_000;
 
     public function __construct(
         private WorkspaceRepository $workspaces,
@@ -82,6 +83,7 @@ final readonly class ExecuteSweep
         private ?IssueTypeRepository $issueTypes = null,
         private ?CreateChildIssue $childIssues = null,
         private ?ReclaimDependencies $reclaim = null,
+        private ?WipGuard $wip = null,
     ) {
     }
 
@@ -107,13 +109,25 @@ final readonly class ExecuteSweep
         if (! $this->hasBalance($workspaceId, $now)) {
             return;
         }
-        foreach ($this->issues->forWorkspace($workspaceId) as $issue) {
-            if ($issue->archived() || $issue->blocked() || $issue->readyToMerge() || in_array($issue->id()->value(), $requestedIssues, true)) {
+        $issues = $this->issues->forWorkspaceByPriority($workspaceId);
+        foreach ($issues as $issue) {
+            if ($issue->pendingStatusId() !== null) {
+                $this->advance->retry($issue);
+            }
+        }
+        foreach ($issues as $issue) {
+            if ($issue->archived() || $issue->blocked() || $issue->readyToMerge() || $issue->pendingStatusId() !== null || in_array($issue->id()->value(), $requestedIssues, true)) {
                 continue;
             }
 
             $status = $this->statuses->find($workspaceId, $issue->statusId());
             if ($status === null || $status->roleIds()->isEmpty()) {
+                continue;
+            }
+            if ($status->type() !== StatusType::Transitional
+                && $this->wip !== null
+                && $this->wip->blocksEntry($workspaceId, $status->workflowId())
+            ) {
                 continue;
             }
 
@@ -501,10 +515,28 @@ final readonly class ExecuteSweep
         int $attempt,
         ?Run $requested = null,
     ): void {
-        $factor = $this->catalog->resolve($agent->model())->internal()->budgetFactor();
+        $internal = $this->catalog->resolve($agent->model())->internal();
+        $factor = $internal->budgetFactor();
+        $quota = $internal->runBudgetMicros();
+        $spent = $this->usageLedger->actualCostFor(
+            $agent->id(),
+            $issue->id(),
+            $status->id(),
+            $now->setTime(0, 0),
+        );
+        $remainingQuota = max(0, $quota - $spent);
+        if ($remainingQuota <= 0) {
+            $this->report->quotaExceeded($issue, $agent, $status);
+            if ($requested !== null) {
+                $this->finishRequested($requested, 'the safety quota for this stage is exhausted', $now);
+            }
+
+            return;
+        }
         $available = $this->availableRetail($agent, $now, $requested);
         $reserve = $available === null ? null : min($available, $this->runReserve($factor));
-        $budget = $this->runBudget($agent, $now, $factor, $reserve);
+        $budget = $this->runBudget($agent, $now, $factor, $available, $remainingQuota);
+        $quotaBound = $budget === $remainingQuota;
         if ($budget <= 0) {
             if ($requested !== null) {
                 $this->finishRequested($requested, 'the workspace balance is exhausted', $now);
@@ -514,6 +546,9 @@ final readonly class ExecuteSweep
         }
         $workdir = $this->workdirFor($issue) ?? throw new RuntimeException('The bound workdir vanished.');
         $role = $this->promptRole($agent, $roles);
+        $capabilities = $agent->roleIds()->contains($role->id())
+            ? RoleCapabilities::fromRoles([$role])
+            : RoleCapabilities::fromRoles($roles);
         $childTypes = $this->childTypeKeys($workspaceId, $issue);
         $prompt = $this->prompts->compose($workspaceId, $agent, $issue, $status, $role, $capabilities, $childTypes);
         $profile = $this->profiles->execute($workspaceId, $agent->profileId());
@@ -531,6 +566,7 @@ final readonly class ExecuteSweep
         $descriptionPath = $this->descriptionPath($run);
         $childrenPath = $this->childrenPath($run);
         $run->reserve($reserve);
+        $run->attachStatus($status->id());
         $run->start($prompt, $now, self::LEASE_SECONDS);
         if ($requested === null) {
             $this->runs->add($run);
@@ -670,6 +706,10 @@ final readonly class ExecuteSweep
         $run->complete($outcome, new DateTimeImmutable());
         $this->runs->update($run);
 
+        if ($outcome->budgetReached && $quotaBound) {
+            $this->blockOnExhaustedQuota($agent, $issue, $status, $now, $quota);
+        }
+
         if ($failure !== null) {
             $this->report->failed($issue, $failure[0], $failure[1]);
 
@@ -764,18 +804,41 @@ final readonly class ExecuteSweep
         return max(0, $available - $reserved);
     }
 
-    private function runBudget(Agent $agent, DateTimeImmutable $now, float $factor, ?int $reserve): int
-    {
-        $workspaceBudget = $reserve === null ? null : $this->costBudget($reserve, $factor);
-        $dailyBudget = $this->dailyBudget($agent, $now, $factor);
-        if ($workspaceBudget === null) {
-            return $dailyBudget ?? self::TARGET_RUN_COST_MICROS;
+    private function runBudget(
+        Agent $agent,
+        DateTimeImmutable $now,
+        float $factor,
+        ?int $availableMicros,
+        int $remainingQuotaMicros,
+    ): int {
+        $budget = $remainingQuotaMicros;
+        if ($availableMicros !== null) {
+            $budget = min($budget, $this->costBudget($availableMicros, $factor));
         }
-        if ($dailyBudget === null) {
-            return $workspaceBudget;
+        $dailyBudget = $this->dailyBudget($agent, $now, $factor);
+        if ($dailyBudget !== null) {
+            $budget = min($budget, $dailyBudget);
         }
 
-        return min($workspaceBudget, $dailyBudget);
+        return $budget;
+    }
+
+    private function blockOnExhaustedQuota(
+        Agent $agent,
+        Issue $issue,
+        Status $status,
+        DateTimeImmutable $now,
+        int $quota,
+    ): void {
+        $spent = $this->usageLedger->actualCostFor(
+            $agent->id(),
+            $issue->id(),
+            $status->id(),
+            $now->setTime(0, 0),
+        );
+        if ($spent >= $quota) {
+            $this->report->quotaExceeded($issue, $agent, $status);
+        }
     }
 
     private function dailyBudget(Agent $agent, DateTimeImmutable $now, float $factor): ?int
@@ -791,7 +854,7 @@ final readonly class ExecuteSweep
 
     private function runReserve(float $factor): int
     {
-        return (int) ceil((float) self::TARGET_RUN_COST_MICROS / $factor);
+        return (int) ceil((float) self::EXPECTED_RUN_COST_MICROS / $factor);
     }
 
     private function costBudget(int $retailMicros, float $factor): int
@@ -1042,7 +1105,7 @@ final readonly class ExecuteSweep
     private function advanceWaitingParents(WorkspaceId $workspaceId): void
     {
         $owned = $this->ownedStatusIds($workspaceId);
-        foreach ($this->issues->forWorkspace($workspaceId) as $issue) {
+        foreach ($this->issues->forWorkspaceByPriority($workspaceId) as $issue) {
             if ($issue->blocked() || in_array($issue->statusId()->value(), $owned, true)) {
                 continue;
             }

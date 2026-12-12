@@ -47,41 +47,51 @@ describe('role capabilities and blocked issues', () => {
     cy.wsRequest('PATCH', '/issues/KANB-1', { readyToMerge: false })
   })
 
-  it('offers work-branch sync when the merge reports a conflict', () => {
+  it('links to GitHub when the pull request has conflicts', () => {
     cy.wsRequest('PATCH', '/issues/KANB-1', { readyToMerge: true }).its('status').should('eq', 200)
-
-    cy.intercept('POST', '**/issues/KANB-1/merge', {
-      statusCode: 409,
+    cy.intercept('GET', '**/issues/KANB-1/merge-state', {
       body: {
-        error: 'GitHub rejected the merge (405): Pull Request has merge conflicts. Pull request: https://github.com/example/repo/pull/2',
+        merge: {
+          canMerge: true,
+          url: 'https://github.com/example/repo/pull/2',
+          state: 'open',
+          mergeable: false,
+          mergeStateStatus: 'DIRTY',
+          conflicts: true,
+          ready: false,
+          reason: 'The pull request has conflicts with the base branch.',
+        },
       },
-    }).as('mergeConflict')
-    cy.intercept('POST', '**/issues/KANB-1/merge/resolve', {
-      statusCode: 200,
-      body: { binding: { state: 'bound', branch: 'feat/KANB-1-framed-work' } },
-    }).as('syncBranch')
+    }).as('mergeState')
 
     cy.visitApp('/')
     cy.contains('.card', 'Frame the onboarding intent').click()
-    cy.contains('.panel-ready button', 'Merge PR').click()
-    cy.get('.dialog-confirm').click()
-    cy.wait('@mergeConflict')
-
-    cy.get('.merge-conflict-box')
-      .should('contain', 'conflicts with the base branch')
-      .and('contain', 'Update branch')
-    cy.get('.toast.error').should('contain', '405')
-
-    cy.contains('.merge-conflict-box button', 'Keep branch').click()
-    cy.wait('@syncBranch').its('request.body.strategy').should('eq', 'keep_work')
-    cy.get('.merge-conflict-box').should('not.exist')
-    cy.get('.toast.success').should('contain', 'Work branch updated')
+    cy.wait('@mergeState')
+    cy.get('.panel-ready').should('contain', 'conflicts with the base branch')
+    cy.get('.panel-ready button').should('not.exist')
+    cy.get('.panel-ready a')
+      .should('contain', 'Resolve conflicts')
+      .and('have.attr', 'href', 'https://github.com/example/repo/pull/2')
 
     cy.wsRequest('PATCH', '/issues/KANB-1', { readyToMerge: false })
   })
 
   it('merges a ready issue from the panel', () => {
     cy.wsRequest('PATCH', '/issues/KANB-1', { readyToMerge: true }).its('status').should('eq', 200)
+    cy.intercept('GET', '**/issues/KANB-1/merge-state', {
+      body: {
+        merge: {
+          canMerge: true,
+          url: 'https://github.com/example/repo/pull/1',
+          state: 'open',
+          mergeable: true,
+          mergeStateStatus: 'CLEAN',
+          conflicts: false,
+          ready: true,
+          reason: 'The pull request is ready to merge.',
+        },
+      },
+    }).as('mergeState')
 
     cy.wsSnapshot().then((snapshot) => {
       const issue = snapshot.issues.find((candidate) => candidate.key === 'KANB-1')
@@ -98,6 +108,7 @@ describe('role capabilities and blocked issues', () => {
 
       cy.visitApp('/')
       cy.contains('.card', 'Frame the onboarding intent').click()
+      cy.wait('@mergeState')
       cy.get('.panel-ready').should('exist')
       cy.contains('.panel-ready button', 'Merge PR').click()
       cy.get('.dialog-confirm').click()

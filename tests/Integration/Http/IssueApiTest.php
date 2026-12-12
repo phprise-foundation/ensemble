@@ -37,6 +37,30 @@ final class IssueApiTest extends TestCase
         $this->createTransition($this->refinedId, $this->doneId);
     }
 
+    public function testBlocksAMoveThatExceedsTheStatusWip(): void
+    {
+        $this->app->json($this->app->handle($this->app->request(
+            'PATCH',
+            '/api/workspaces/' . $this->workspaceId . '/statuses/' . $this->refinedId,
+            ['wipLimit' => 1],
+            $this->adminToken,
+        )));
+        $first = $this->createIssue(['summary' => 'First WIP']);
+        $second = $this->createIssue(['summary' => 'Second WIP']);
+        $move = function (string $key): \Psr\Http\Message\ResponseInterface {
+            return $this->app->handle($this->app->request(
+                'POST',
+                '/api/workspaces/' . $this->workspaceId . '/issues/' . $key . '/move',
+                ['statusId' => $this->refinedId],
+                $this->adminToken,
+            ));
+        };
+        self::assertSame(200, $move($first)->getStatusCode());
+        $blocked = $move($second);
+        self::assertSame(409, $blocked->getStatusCode());
+        self::assertStringContainsString('WIP limit', $this->app->json($blocked, 409)['error']);
+    }
+
     public function testSearchesBacklogAndArchivesIssues(): void
     {
         $first = $this->createIssue(['summary' => 'Unique needle in the haystack']);
@@ -269,7 +293,7 @@ final class IssueApiTest extends TestCase
         self::assertSame(404, $response->getStatusCode());
     }
 
-    public function testIssuesKeepPositionInsideTheStatusAndCanBeReordered(): void
+    public function testIssuesKeepRankInsideTheStatusAndCanBeReordered(): void
     {
         $first = $this->createIssue(['summary' => 'First positioned']);
         $second = $this->createIssue(['summary' => 'Second positioned']);
@@ -286,15 +310,15 @@ final class IssueApiTest extends TestCase
                 $data['issues'],
                 static fn(array $issue): bool => $issue['statusId'] === $statusId,
             ));
-            usort($issues, static fn(array $left, array $right): int => $left['position'] <=> $right['position']);
+            usort($issues, static fn(array $left, array $right): int => $left['rank'] <=> $right['rank']);
 
             return array_map(
-                static fn(array $issue): array => [$issue['key'], $issue['position']],
+                static fn(array $issue): array => [$issue['key'], $issue['rank']],
                 $issues,
             );
         };
 
-        self::assertSame([[$first, 0], [$second, 1], [$third, 2]], $byStatus($this->refiningId));
+        self::assertSame([[$first, 1], [$second, 2], [$third, 3]], $byStatus($this->refiningId));
 
         $this->app->json($this->app->handle($this->app->request(
             'POST',
@@ -302,7 +326,7 @@ final class IssueApiTest extends TestCase
             ['statusId' => $this->refiningId, 'position' => 0],
             $this->adminToken,
         )));
-        self::assertSame([[$third, 0], [$first, 1], [$second, 2]], $byStatus($this->refiningId));
+        self::assertSame([[$third, 1], [$first, 2], [$second, 3]], $byStatus($this->refiningId));
 
         $this->app->json($this->app->handle($this->app->request(
             'POST',
@@ -310,8 +334,69 @@ final class IssueApiTest extends TestCase
             ['statusId' => $this->refinedId],
             $this->adminToken,
         )));
-        self::assertSame([[$third, 0], [$second, 1]], $byStatus($this->refiningId));
-        self::assertSame([[$first, 0]], $byStatus($this->refinedId));
+        self::assertSame([[$third, 1], [$second, 3]], $byStatus($this->refiningId));
+        self::assertSame([[$first, 2]], $byStatus($this->refinedId));
+    }
+
+    public function testReparentsIssueWithLevelValidationAndHistory(): void
+    {
+        $l2TypeId = $this->createIssueType('Sub-issue', 'sub-issue', 2);
+        $l3TypeId = $this->createIssueType('Detail', 'detail', 3);
+
+        $epic = $this->createIssue(['summary' => 'Epic']);
+        $otherEpic = $this->createIssue(['summary' => 'Other epic']);
+        $story = $this->createIssue(['summary' => 'Story', 'issueTypeId' => $l2TypeId, 'parentKey' => $epic]);
+        $detail = $this->createIssue(['summary' => 'Detail', 'issueTypeId' => $l3TypeId, 'parentKey' => $story]);
+
+        $moved = $this->patchIssue($story, ['parentKey' => $otherEpic]);
+        self::assertSame($otherEpic, $moved['issue']['parentKey']);
+        $this->assertParentEvent($story, $epic . ' -> ' . $otherEpic);
+        self::assertSame($story, $this->issueDetail($detail)['issue']['parentKey']);
+        self::assertSame($l3TypeId, $this->issueDetail($detail)['issue']['issueTypeId']);
+
+        $before = $this->issueDetail($story);
+        $same = $this->patchIssue($story, ['parentKey' => $otherEpic]);
+        self::assertSame($otherEpic, $same['issue']['parentKey']);
+        $after = $this->issueDetail($story);
+        self::assertSame($before['issue']['updatedAt'], $after['issue']['updatedAt']);
+        self::assertSame($before['history'], $after['history']);
+
+        $detached = $this->patchIssue($story, ['parentKey' => null]);
+        self::assertNull($detached['issue']['parentKey']);
+        $this->assertParentEvent($story, $otherEpic . ' -> Root');
+        self::assertSame($story, $this->issueDetail($detail)['issue']['parentKey']);
+        self::assertSame($l3TypeId, $this->issueDetail($detail)['issue']['issueTypeId']);
+    }
+
+    public function testRejectsInvalidReparentingWithoutChangingTheHierarchy(): void
+    {
+        $l2TypeId = $this->createIssueType('Sub-issue', 'sub-issue', 2);
+        $l3TypeId = $this->createIssueType('Detail', 'detail', 3);
+        $l0TypeId = $this->createIssueType('Theme', 'theme', 0);
+
+        $epic = $this->createIssue(['summary' => 'Epic']);
+        $otherEpic = $this->createIssue(['summary' => 'Other epic']);
+        $story = $this->createIssue(['summary' => 'Story', 'issueTypeId' => $l2TypeId, 'parentKey' => $epic]);
+        $otherStory = $this->createIssue(['summary' => 'Other story', 'issueTypeId' => $l2TypeId, 'parentKey' => $otherEpic]);
+        $detail = $this->createIssue(['summary' => 'Detail', 'issueTypeId' => $l3TypeId, 'parentKey' => $story]);
+        $theme = $this->createIssue(['issueTypeId' => $l0TypeId, 'summary' => 'Theme']);
+
+        $this->assertReparentRejected($story, $otherStory);
+        $this->assertReparentRejected($epic, $otherStory);
+        $this->assertReparentRejected($detail, $otherEpic);
+        $this->assertReparentRejected($story, $story);
+        $this->assertReparentRejected($epic, $story);
+        $this->assertReparentRejected($theme, $epic);
+        $this->assertReparentRejected($story, $this->createForeignIssue());
+        $this->updateIssueTypeLevel($l3TypeId, 1);
+        $this->assertReparentRejected($story, $detail);
+        $this->updateIssueTypeLevel($l3TypeId, 3);
+
+        $this->archiveIssue($detail);
+        $this->assertReparentRejected($detail, $epic);
+
+        $this->archiveIssue($otherEpic);
+        $this->assertReparentRejected($story, $otherEpic);
     }
 
     /** @param array<string, mixed> $overrides */
@@ -330,6 +415,142 @@ final class IssueApiTest extends TestCase
         )), 201);
 
         return $data['issue']['key'];
+    }
+
+    /**
+     * @param array<string, mixed> $body
+     * @return array<string, mixed>
+     */
+    private function patchIssue(string $key, array $body): array
+    {
+        return $this->app->json($this->app->handle($this->app->request(
+            'PATCH',
+            '/api/workspaces/' . $this->workspaceId . '/issues/' . $key,
+            $body,
+            $this->adminToken,
+        )));
+    }
+
+    private function createRepository(string $name): string
+    {
+        $data = $this->app->json($this->app->handle($this->app->request(
+            'POST',
+            '/api/workspaces/' . $this->workspaceId . '/repositories',
+            ['name' => $name, 'provider' => 'github', 'url' => 'https://github.com/acme/app.git'],
+            $this->adminToken,
+        )), 201);
+
+        return $data['repository']['id'];
+    }
+
+    /** @return array<string, mixed> */
+    private function issueDetail(string $key): array
+    {
+        return $this->app->json($this->app->handle($this->app->request(
+            'GET',
+            '/api/workspaces/' . $this->workspaceId . '/issues/' . $key,
+            [],
+            $this->adminToken,
+        )));
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function hierarchySnapshot(): array
+    {
+        $data = $this->app->json($this->app->handle($this->app->request(
+            'GET',
+            '/api/workspaces/' . $this->workspaceId . '/issues?includeArchived=1',
+            [],
+            $this->adminToken,
+        )));
+        $issues = array_values(array_map(
+            static fn(array $issue): array => [
+                'key' => $issue['key'],
+                'parentKey' => $issue['parentKey'],
+                'issueTypeId' => $issue['issueTypeId'],
+            ],
+            $data['issues'],
+        ));
+        usort($issues, static fn(array $left, array $right): int => strcmp($left['key'], $right['key']));
+        $children = [];
+        foreach ($issues as $issue) {
+            $children[$issue['parentKey'] ?? 'Root'][] = $issue['key'];
+        }
+        foreach ($issues as $index => $issue) {
+            $issues[$index]['children'] = $children[$issue['key']] ?? [];
+        }
+
+        return $issues;
+    }
+
+    private function assertReparentRejected(string $key, ?string $parentKey): void
+    {
+        $hierarchy = $this->hierarchySnapshot();
+        $history = $this->issueDetail($key)['history'];
+        $response = $this->app->handle($this->app->request(
+            'PATCH',
+            '/api/workspaces/' . $this->workspaceId . '/issues/' . $key,
+            ['parentKey' => $parentKey],
+            $this->adminToken,
+        ));
+
+        self::assertSame(422, $response->getStatusCode());
+        self::assertSame('parentKey', $this->app->json($response, 422)['field']);
+        self::assertSame($hierarchy, $this->hierarchySnapshot());
+        self::assertSame($history, $this->issueDetail($key)['history']);
+    }
+
+    private function archiveIssue(string $key): void
+    {
+        $this->app->json($this->app->handle($this->app->request(
+            'POST',
+            '/api/workspaces/' . $this->workspaceId . '/issues/' . $key . '/archive',
+            [],
+            $this->adminToken,
+        )));
+    }
+
+    private function createForeignIssue(): string
+    {
+        $workspaceId = $this->createWorkspace('Beta', 'BET');
+        $workflowId = $this->app->json($this->app->handle($this->app->request(
+            'POST',
+            '/api/workspaces/' . $workspaceId . '/workflows',
+            ['name' => 'Foreign', 'key' => 'foreign'],
+            $this->adminToken,
+        )), 201)['workflow']['id'];
+        $typeId = $this->app->json($this->app->handle($this->app->request(
+            'POST',
+            '/api/workspaces/' . $workspaceId . '/workflows/' . $workflowId . '/issue-types',
+            ['name' => 'Foreign type', 'key' => 'foreign-type', 'level' => 1],
+            $this->adminToken,
+        )), 201)['issueType']['id'];
+        $this->app->json($this->app->handle($this->app->request(
+            'POST',
+            '/api/workspaces/' . $workspaceId . '/workflows/' . $workflowId . '/statuses',
+            ['issueTypeId' => $typeId, 'name' => 'Initial', 'type' => 'initial'],
+            $this->adminToken,
+        )), 201);
+        $data = $this->app->json($this->app->handle($this->app->request(
+            'POST',
+            '/api/workspaces/' . $workspaceId . '/issues',
+            ['issueTypeId' => $typeId, 'summary' => 'Foreign issue', 'description' => 'Foreign'],
+            $this->adminToken,
+        )), 201);
+
+        return $data['issue']['key'];
+    }
+
+    private function assertParentEvent(string $key, string $summary): void
+    {
+        $summaries = array_map(
+            static fn(array $event): string => (string) $event['summary'],
+            array_values(array_filter(
+                $this->issueDetail($key)['history'],
+                static fn(array $event): bool => $event['type'] === 'parent',
+            )),
+        );
+        self::assertContains($summary, $summaries);
     }
 
     private function createWorkspace(string $name, string $prefix): string
@@ -354,6 +575,32 @@ final class IssueApiTest extends TestCase
         )), 201);
 
         return $data['workflow']['id'];
+    }
+
+    public function testFeatInheritsTheStoryWorkdirAndStoryGetsItsOwn(): void
+    {
+        $repository = $this->createRepository('app');
+        $featType = $this->createIssueType('Feat', 'feat', 2);
+
+        $story = $this->createIssue(['summary' => 'Story A', 'repositoryId' => $repository]);
+        $feat = $this->createIssue([
+            'summary' => 'Feat A',
+            'issueTypeId' => $featType,
+            'parentKey' => $story,
+        ]);
+        $otherStory = $this->createIssue(['summary' => 'Story B', 'repositoryId' => $repository]);
+        $otherFeat = $this->createIssue([
+            'summary' => 'Feat B',
+            'issueTypeId' => $featType,
+            'parentKey' => $otherStory,
+        ]);
+
+        $storyWorkdir = $this->issueDetail($story)['issue']['workdirId'];
+        $otherWorkdir = $this->issueDetail($otherStory)['issue']['workdirId'];
+        self::assertNotNull($storyWorkdir);
+        self::assertNotSame($storyWorkdir, $otherWorkdir);
+        self::assertSame($storyWorkdir, $this->issueDetail($feat)['issue']['workdirId']);
+        self::assertSame($otherWorkdir, $this->issueDetail($otherFeat)['issue']['workdirId']);
     }
 
     public function testIssueLevelsChainDownAndStopAtTheDeepest(): void
@@ -393,6 +640,77 @@ final class IssueApiTest extends TestCase
         self::assertSame(422, $skipped->getStatusCode());
     }
 
+    public function testIssueDetailExposesAncestorsAndDirectChildrenOnly(): void
+    {
+        $l2TypeId = $this->createIssueType('Sub-issue', 'sub-issue', 2);
+        $l3TypeId = $this->createIssueType('Detail', 'detail', 3);
+
+        $root = $this->createIssue(['summary' => 'Root']);
+        $l2 = $this->createIssue(['summary' => 'Level 2', 'issueTypeId' => $l2TypeId, 'parentKey' => $root]);
+        $l3 = $this->createIssue(['summary' => 'Level 3', 'issueTypeId' => $l3TypeId, 'parentKey' => $l2]);
+
+        $rootDetail = $this->issueDetail($root);
+        self::assertSame([], $rootDetail['ancestors']);
+        self::assertSame([$l2], array_column($rootDetail['children'], 'key'));
+
+        $l2Detail = $this->issueDetail($l2);
+        self::assertSame([$root], array_column($l2Detail['ancestors'], 'key'));
+        self::assertSame([$l3], array_column($l2Detail['children'], 'key'));
+
+        $l3Detail = $this->issueDetail($l3);
+        self::assertSame([$root, $l2], array_column($l3Detail['ancestors'], 'key'));
+        self::assertSame([], $l3Detail['children']);
+        self::assertSame(
+            ['key', 'summary', 'statusId', 'assigneeId', 'archivedAt'],
+            array_keys($l3Detail['ancestors'][0]),
+        );
+    }
+
+    public function testChildrenAreSortedNumericallyAndKeepArchivedAndCanceledState(): void
+    {
+        $l2TypeId = $this->createIssueType('Sub-issue', 'sub-issue', 2);
+        $canceledId = $this->createStatus($this->taskTypeId, 'Canceled', 'final');
+        $this->createTransition($this->refiningId, $canceledId);
+        $root = $this->createIssue(['summary' => 'Root']);
+        $children = [];
+        for ($index = 0; $index < 12; $index++) {
+            $children[] = $this->createIssue([
+                'summary' => 'Child ' . $index,
+                'issueTypeId' => $l2TypeId,
+                'parentKey' => $root,
+            ]);
+        }
+        $archived = $children[0];
+        $canceled = $children[1];
+        $this->app->json($this->app->handle($this->app->request(
+            'POST',
+            '/api/workspaces/' . $this->workspaceId . '/issues/' . $archived . '/archive',
+            [],
+            $this->adminToken,
+        )));
+        $this->app->json($this->app->handle($this->app->request(
+            'POST',
+            '/api/workspaces/' . $this->workspaceId . '/issues/' . $canceled . '/move',
+            ['statusId' => $canceledId],
+            $this->adminToken,
+        )));
+
+        $detail = $this->issueDetail($root);
+        self::assertSame($children, array_column($detail['children'], 'key'));
+        self::assertSame(
+            range(2, 13),
+            array_map(
+                static fn (string $key): int => (int) substr($key, strrpos($key, '-') + 1),
+                array_column($detail['children'], 'key'),
+            ),
+        );
+        $references = array_column($detail['children'], null, 'key');
+        self::assertNotNull($references[$archived]['archivedAt']);
+        self::assertSame($this->refiningId, $references[$archived]['statusId']);
+        self::assertSame($canceledId, $references[$canceled]['statusId']);
+        self::assertNull($references[$canceled]['archivedAt']);
+    }
+
     private function createIssueType(string $name, string $key, int $level = 1): string
     {
         $data = $this->app->json($this->app->handle($this->app->request(
@@ -403,6 +721,16 @@ final class IssueApiTest extends TestCase
         )), 201);
 
         return $data['issueType']['id'];
+    }
+
+    private function updateIssueTypeLevel(string $issueTypeId, int $level): void
+    {
+        $this->app->json($this->app->handle($this->app->request(
+            'PATCH',
+            '/api/workspaces/' . $this->workspaceId . '/issue-types/' . $issueTypeId,
+            ['level' => $level],
+            $this->adminToken,
+        )));
     }
 
     private function createStatus(string $issueTypeId, string $name, string $type): string

@@ -9,13 +9,14 @@ use App\Domain\Contract\Kanban\IssueRepository;
 use App\Domain\Contract\Kanban\StatusRepository;
 use App\Application\Kanban\ArchiveDeliveredTree;
 use App\Domain\Contract\Kanban\TransitionRepository;
+use App\Application\Kanban\WipGuard;
 use App\Domain\Exception\NotFoundException;
+use App\Domain\Exception\WipLimitException;
 use App\Domain\Kanban\Issue;
 use App\Domain\Kanban\IssueEvent;
 use App\Domain\Kanban\IssueEventType;
 use App\Domain\Kanban\IssueEventId;
 use App\Domain\Kanban\Status;
-use App\Domain\Kanban\StatusIds;
 use App\Domain\Kanban\StatusType;
 use App\Domain\Kanban\TransitionActor;
 use App\Domain\Runner\AgentOutcome;
@@ -30,8 +31,30 @@ final readonly class AdvanceIssue
         private StatusRepository $statuses,
         private TransitionRepository $transitions,
         private IssueEventRepository $events,
+        private WipGuard $wip,
         private ?ArchiveDeliveredTree $delivery = null,
     ) {
+    }
+
+    public function retry(Issue $issue): void
+    {
+        $pending = $issue->pendingStatusId();
+        if ($pending === null) {
+            return;
+        }
+        $target = $this->statuses->find($issue->workspaceId(), $pending);
+        if ($target === null) {
+            $issue->clearPendingTransition();
+            $this->issues->update($issue);
+
+            return;
+        }
+        try {
+            $this->wip->assertCanEnter($issue, $target);
+        } catch (WipLimitException) {
+            return;
+        }
+        $this->move($issue, $target, 'runner');
     }
 
     /** Moves the issue through its agent transition once a published run ends. */
@@ -211,10 +234,18 @@ final readonly class AdvanceIssue
 
     private function move(Issue $issue, Status $target, string $actor): void
     {
+        try {
+            $this->wip->assertCanEnter($issue, $target);
+        } catch (WipLimitException) {
+            $issue->pendTransition($target->id());
+            $this->issues->update($issue);
+
+            return;
+        }
         $at = new DateTimeImmutable();
         $previous = $issue->statusId();
+        $issue->clearPendingTransition();
         $issue->moveTo($target->id(), $at);
-        $issue->reposition(count($this->issues->forStatuses($issue->workspaceId(), new StatusIds([$target->id()]))));
         $this->issues->update($issue);
         $this->events->add(new IssueEvent(
             IssueEventId::generate(),
