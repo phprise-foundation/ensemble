@@ -5,6 +5,7 @@ describe('balanceLevel', () => {
   it('maps each boundary to the expected level', () => {
     expect(balanceLevel(100)).toEqual({ level: 'Healthy' })
     expect(balanceLevel(75)).toEqual({ level: 'Healthy' })
+    expect(balanceLevel(50.01)).toEqual({ level: 'Healthy' })
     expect(balanceLevel(50)).toEqual({ level: 'Low' })
     expect(balanceLevel(32)).toEqual({ level: 'Low' })
     expect(balanceLevel(10.01)).toEqual({ level: 'Low' })

@@ -98,6 +98,15 @@ describe('StatusBadge parity on the board', () => {
     expect(searchBadge.html()).toBe(cardBadge.html())
     expect(cardBadge.find('.status-badge-name').text()).toBe(seed.status.name)
 
+    for (const badge of [cardBadge, backlogBadge, searchBadge]) {
+      expect(badge.classes()).toContain('status-badge')
+      expect(badge.attributes('style')).toContain(`--status-color: ${seed.status.color}`)
+      expect(badge.find('.status-badge-dot').exists()).toBe(true)
+    }
+
+    expect(card.attributes('style'), 'the card no longer owns status color styling').toBeUndefined()
+    expect(card.find('.card-flags .flag').exists(), 'the legacy status flag is gone from the card').toBe(false)
+
     board.unmount()
   })
 })
