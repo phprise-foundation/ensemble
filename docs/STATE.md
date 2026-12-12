@@ -1,5 +1,28 @@
 # STATE
 
+## open-warden v0.12.0 + engine 2.5.1 (2026-12-13)
+
+**P-1 do plano de economia de tokens. Release v0.69.1.**
+
+- O `Dockerfile` passou a pinar **open-warden v0.12.0** e **opencode 2.5.1**.
+  O engine agora vem do pacote `@opencode/cli-linux-x64@2.5.1` (mesmo método
+  do Dockerfile do warden), copiado para `/opt/engine` e symlinkado em
+  `/usr/local/bin/opencode`. O workflow de release passa as duas versões nos
+  `build-args` para rastreabilidade; o build local das stages `warden` e
+  `engine` e da imagem completa passou (`open-warden v0.12.0`,
+  `opencode v2.5.1`, `doctor` com engine 2.5.1).
+- A v0.12.0 traz a **compactação de tool-output no gateway** (0.9.1: ANSI,
+  JSON, summaries, head/tail, side-file recall; benchmark de ~80% menos bytes
+  e 7 → 3 requests), **context store** (0.10.0), **GC** (0.10.1) e **Code
+  Mode** (0.12.0, default `off` no `run`).
+- O entrypoint do runner roda `open-warden gc --older-than 7d` no boot e a
+  cada 24h para podar side files e sessões antigas do engine.
+- **Code Mode fica off** por enquanto; será avaliado em um card controlado
+  depois da compactação, porque muda a interface de ferramentas do agente.
+- Próximo: **P0** — contextos Lite 64K, Flash 128K, Plus 256K, Pro 512K,
+  Max 1M; prompt anti-releitura; plano pré-analisado; `ens check` mínimo.
+- Bar inalterada: **330 PHPUnit / 3383 assertions**, Psalm 1, **514 frontend**.
+
 ## Review espera o merge do board e KAN-38 entregue (2026-12-12)
 
 **PRs #300, #301 e #302 → release v0.69.0.**
