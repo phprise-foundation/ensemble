@@ -1,5 +1,32 @@
 # STATE
 
+## Review espera o merge do board e KAN-38 entregue (2026-12-12)
+
+**PRs #300, #301 e #302 → release v0.69.0.**
+
+- **#300 / KAN-38:** o reparent com validação de nível e ciclo entrou na
+  `main`; conflito com a `main` resolvido (`parentKey` mutável + `rank`,
+  `ReadIssueHierarchy`/`WipGuard` no bootstrap e helpers de teste).
+  O card KAN-38 foi para `implemented`.
+- **KAN-54 falso-merged:** o card foi para `merged` com o PR #301 ainda aberto.
+  Causa: no stage `reviewing` (Coder + Tech Lead) o runner escolhia o Coder
+  atribuído, o run tomava o caminho de implementação e `AdvanceIssue` escolhia
+  a transição de maior posição (`reviewing -> merged`). Correções no **#302**:
+  o stage prefere agente com a capability de review/test; aprovação de review
+  marca `readyToMerge` e **espera o merge do board**; `changes_requested`
+  volta para `fixing` em vez de bloquear.
+- **#301 / KAN-54:** label de ID com a cor do tipo em todas as superfícies.
+  O branch passava `issue.id` (UUID interno) para o label; agora usa
+  `issue.key`. O conflito com a `main` foi resolvido preservando
+  `data-issue-id`.
+- **KAN-51/52** ficaram parados porque o último run falhou 5 vezes antes do
+  desbloqueio manual; `entered_at` foi resetado para liberar o retry.
+- **Quota de segurança:** KAN-50/53/55/56 estão bloqueados por
+  `Run safety quota reached` (comportamento previsto). Precisam de decisão:
+  subir a quota do tier ou esperar o reset diário.
+- Bar: **330 PHPUnit / 3383 assertions**, Psalm 1, **514 frontend**.
+- Produção: **v0.69.0**.
+
 ## Família EWS-2 entregue e stage misto corrigido (2026-12-12)
 
 **PRs #297 e #298 → release v0.67.0.**
