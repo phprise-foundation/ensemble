@@ -1346,6 +1346,50 @@ final class RunnerSweepTest extends TestCase
         self::assertCount(1, $this->vcs->discarded);
     }
 
+    public function testAReviewerInAMixedStageCanApproveWithoutImplementing(): void
+    {
+        $teamId = new TeamId($this->teamId);
+        $coderRole = new Role(RoleId::generate(), $this->workspaceId, $teamId, 'Coder', '', false, false, implement: true);
+        $reviewRole = new Role(RoleId::generate(), $this->workspaceId, $teamId, 'Tech Lead', '', false, false, review: true);
+        $this->roleRepository->add($coderRole);
+        $this->roleRepository->add($reviewRole);
+        $reviewer = new Agent(AgentId::generate(), $this->workspaceId, $teamId, 'Reviewer', 'A teammate.');
+        $reviewer->assignRoles(new RoleIds([$reviewRole->id()]));
+        $this->agents->add($reviewer);
+        $coder = new Agent(AgentId::generate(), $this->workspaceId, $teamId, 'Coder', 'A teammate.');
+        $coder->assignRoles(new RoleIds([$coderRole->id()]));
+        $this->agents->add($coder);
+        $reviewId = StatusId::generate();
+        $this->statuses->add(new Status(
+            $reviewId,
+            $this->workspaceId,
+            $this->workflowId,
+            Slug::fromName('Review'),
+            'Review',
+            StatusType::Transitional,
+            '#4c9aff',
+            new Position(100),
+            null,
+            null,
+            new RoleIds([$coderRole->id(), $reviewRole->id()]),
+        ));
+        $this->seedTransition($reviewId, $this->testingId, TransitionActor::Agent);
+        $this->issue->assign($reviewer->id()->value());
+        $this->issues->update($this->issue);
+        $this->moveIssueTo($reviewId);
+        $this->attachPending();
+        $this->executor->outcome = ['outcome' => 'review_approved', 'reason' => 'looks good'];
+
+        $this->sweep();
+
+        $runs = $this->runs->forIssue($this->workspaceId, $this->issue->id());
+        self::assertCount(1, $runs);
+        self::assertSame('succeeded', $runs[0]->state()->value);
+        $stored = $this->issues->find($this->workspaceId, $this->issue->key()) ?? self::fail('issue vanished');
+        self::assertSame($this->testingId->value(), $stored->statusId()->value());
+        self::assertSame([], $this->vcs->published);
+    }
+
     public function testQaPassKeepsTheIssueForMerge(): void
     {
         [$testId] = $this->addStage('Quality Assurance', ['test' => true]);
