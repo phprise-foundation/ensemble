@@ -1,5 +1,32 @@
 # STATE
 
+## Família EWS-2 entregue e stage misto corrigido (2026-12-12)
+
+**PRs #297 e #298 → release v0.67.0.**
+
+- **#297 / família EWS-2:** o trabalho de UI que estava no branch único do Epic
+  (contraste 4.5:1, balance levels, `StatusBadge` em todas as superfícies,
+  foco visível/route focus/fallback, mono, skeleton) entrou na `main`. Esse
+  branch é anterior à separação por Story; foi mergeado como unidade, com o
+  conflito de `IssuePanel.vue` resolvido a favor do merge-state da `main`.
+  O guard novo de contraste (`theme-contrast`) reprovou dois labels da sidebar
+  com `opacity`; a opacidade foi removida para manter AA.
+- **#298 / stage misto:** o runner usava a **união** das capabilities do stage.
+  No status `reviewing` (Coder + Tech Lead) o Tech Lead caía no caminho de
+  implementação e `review_approved` era rejeitado ("stage result is not
+  allowed"), bloqueando KAN-13/14/24. Agora o run usa a capability do **papel do
+  agente dentro do stage**; a união fica só para admissão e decisões do stage.
+- **Cards finalizados no Default/KAN:** Epic **KAN-2 → delivered**; Stories
+  KAN-4..11 → `implemented`; Feats KAN-13/14/22/23/24/25/26/31/32 → `merged`;
+  **KAN-34** → `implemented` (entrega já estava no #265). KAN-38/50/51 e
+  KAN-52..56 foram desbloqueados (rate limit antigo e resultado inválido).
+- **Branch por Story:** v0.66.1 faz Epic (0) e Story (1) criarem workdir; Feat
+  (2) herda o da Story. As famílias novas já nascem com um branch por Story.
+- Ainda abertos: **KAN-33** (Epic, delivering), **KAN-37/35** (Stories,
+  developing), **KAN-50/51** (Feats, coding), **KAN-52..56** (Feats, coding),
+  **KAN-38** (testing), **KAN-57** (Epic, conceptualizing).
+- Bar: **327 PHPUnit / 3221 assertions**, Psalm 1, **483 frontend**.
+
 ## Branch por Story no runner (2026-12-12)
 
 **Branch `fix/story-workdir-inheritance` → release v0.66.1.**
