@@ -979,6 +979,15 @@ body.drawer-locked {
   font-weight: 600;
 }
 
+.card-id-link {
+  text-decoration: none;
+}
+
+.card-id-link:hover,
+.card-id-link:focus-visible {
+  text-decoration: underline;
+}
+
 .card-summary {
   margin: 7px 0 8px;
   font-size: 13px;

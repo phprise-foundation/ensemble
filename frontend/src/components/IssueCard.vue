@@ -18,6 +18,7 @@ const status = computed(() => statusOf(props.issue.statusId))
 const agent = computed(() => boardStore.agent(props.issue.assigneeId))
 const overdue = computed(() => boardStore.isOverdue(props.issue))
 const running = computed(() => boardStore.activityRunFor?.(props.issue.id) ?? null)
+const issueHref = computed(() => `#/issues/${encodeURIComponent(props.issue.key ?? props.issue.id)}`)
 const runningAgent = computed(() =>
   running.value
     ? boardStore.activityAgent?.(running.value.agentId) ?? boardStore.agent(running.value.agentId)
@@ -64,7 +65,13 @@ function select(event) {
         :color="agent?.avatarColor ?? 'var(--text)'"
         :title="agent?.name ?? 'Unassigned'"
       />
-      <span class="card-id muted">{{ issue.id }}</span>
+      <a
+        class="card-id card-id-link muted"
+        :href="issueHref"
+        :aria-label="`Open ${issue.id}`"
+        @click.stop
+        @keydown.stop
+      >{{ issue.id }}</a>
       <span class="spacer"></span>
       <AppIcon v-if="overdue" name="warning" size="14" class="overdue-flag" />
     </div>
