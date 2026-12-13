@@ -40,6 +40,8 @@ const FIELD_TYPES = [
 const hasOptions = (type) => type === 'single_select' || type === 'multi_select'
 
 const previewName = computed(() => draft.value.name || 'Type preview')
+const FALLBACK_COLOR = '#6b7280'
+const displayedColor = computed(() => draft.value.color || FALLBACK_COLOR)
 
 function openCreate() {
   draft.value = {
@@ -219,11 +221,11 @@ async function remove(type) {
           <label v-if="session.isAdmin" class="field color-field" data-color-field>
             <span>Color</span>
             <div class="color-controls">
-              <input type="color" v-model="draft.color" aria-label="Color" />
+              <input type="color" :value="displayedColor" aria-label="Color" @input="draft.color = $event.target.value" />
               <input
                 type="text"
                 class="color-hex"
-                :value="draft.color"
+                :value="displayedColor"
                 readonly
                 aria-label="Color hex"
                 data-color-hex
@@ -231,7 +233,7 @@ async function remove(type) {
               <IssueIdLabel
                 :issue-key="previewName"
                 :issue-type-name="draft.name || previewName"
-                :color="draft.color"
+                :color="displayedColor"
               />
             </div>
           </label>

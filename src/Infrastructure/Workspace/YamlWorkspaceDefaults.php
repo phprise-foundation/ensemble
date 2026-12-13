@@ -22,6 +22,7 @@ use App\Domain\Kanban\BoardColumnId;
 use App\Domain\Kanban\BoardFilters;
 use App\Domain\Kanban\BoardId;
 use App\Domain\Kanban\IssueType;
+use App\Domain\Kanban\IssueTypeColor;
 use App\Domain\Kanban\IssueTypeId;
 use App\Domain\Kanban\Level;
 use App\Domain\Kanban\Position;
@@ -248,6 +249,7 @@ final class YamlWorkspaceDefaults implements WorkspaceDefaults
                     $this->text($typeData, 'name', 'workflows.issue_types.name'),
                     new Level($this->int($typeData, 'level', 'workflows.issue_types.level')),
                     new Position($position),
+                    IssueTypeColor::at($position),
                 );
                 $this->issueTypes->add($issueType);
                 $issueTypes[$typeKey] = $issueType;

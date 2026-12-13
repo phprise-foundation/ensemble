@@ -39,8 +39,12 @@ final readonly class DoctrineEntityManagerFactory
         $connection = $entityManager->getConnection();
         $hadPriority = $this->hasColumn($connection, 'workflows', 'priority');
         $hadWip = $this->hasColumn($connection, 'workflows', 'wip_limit');
+        $hadIssueTypeColor = $this->hasColumn($connection, 'issue_types', 'color');
         (new IssueOrderingMigration($connection))->run();
         $this->schemaTool($entityManager)->updateSchema($this->metadata($entityManager));
+        if (! $hadIssueTypeColor) {
+            (new IssueTypeColorMigration($connection))->run();
+        }
         if (! $hadPriority) {
             (new WorkflowPriorityMigration($connection))->run();
         }

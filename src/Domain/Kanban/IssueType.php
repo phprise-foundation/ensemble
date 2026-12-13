@@ -14,6 +14,7 @@ final class IssueType
     private StringObject $name;
     private Level $level;
     private Position $position;
+    private IssueTypeColor $color;
     private ?DateTimeImmutable $updatedAt;
 
     public function __construct(
@@ -24,12 +25,14 @@ final class IssueType
         string $name,
         Level $level,
         Position $position = new Position(0),
+        ?IssueTypeColor $color = null,
         private readonly ?DateTimeImmutable $createdAt = null,
         ?DateTimeImmutable $updatedAt = null,
     ) {
         $this->name = new StringObject($this->validName($name));
         $this->level = $level;
         $this->position = $position;
+        $this->color = $color ?? IssueTypeColor::fallback();
         $this->updatedAt = $updatedAt;
     }
 
@@ -68,6 +71,11 @@ final class IssueType
         return $this->position;
     }
 
+    public function color(): IssueTypeColor
+    {
+        return $this->color;
+    }
+
     public function createdAt(): DateTimeImmutable
     {
         return $this->createdAt ?? new DateTimeImmutable();
@@ -91,6 +99,11 @@ final class IssueType
     public function placeAt(Position $position): void
     {
         $this->position = $position;
+    }
+
+    public function recolor(IssueTypeColor $color): void
+    {
+        $this->color = $color;
     }
 
     public function touch(DateTimeImmutable $at): void

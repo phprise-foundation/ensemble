@@ -10,6 +10,7 @@ use App\Domain\Contract\Kanban\WorkflowRepository;
 use App\Domain\Exception\ConflictException;
 use App\Domain\Exception\NotFoundException;
 use App\Domain\Kanban\IssueType;
+use App\Domain\Kanban\IssueTypeColor;
 use App\Domain\Kanban\IssueTypeId;
 use App\Domain\Kanban\Level;
 use App\Domain\Kanban\Position;
@@ -37,6 +38,7 @@ final readonly class CreateIssueType
         string $name,
         Level $level,
         Position $position,
+        ?IssueTypeColor $color = null,
     ): IssueType {
         $this->guard->assertManager($actor, $workspaceId);
         $this->workflows->find($workspaceId, $workflowId) ?? throw NotFoundException::workflow();
@@ -47,7 +49,8 @@ final readonly class CreateIssueType
             throw ConflictException::duplicateKey();
         }
 
-        $issueType = new IssueType(IssueTypeId::generate(), $workspaceId, $workflowId, $key, $name, $level, $position);
+        $color ??= IssueTypeColor::at($this->issueTypes->countForWorkflow($workflowId));
+        $issueType = new IssueType(IssueTypeId::generate(), $workspaceId, $workflowId, $key, $name, $level, $position, $color);
         $this->issueTypes->add($issueType);
 
         return $issueType;

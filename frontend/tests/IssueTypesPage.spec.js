@@ -175,6 +175,7 @@ describe('IssueTypesPage color editing', () => {
     expect(modalInput('input[type="color"]').value).toBe(SAVED_COLOR)
     expect(modalInput('[data-color-hex]').value).toBe(SAVED_COLOR)
     expect(modalInput('.issue-id-label').textContent).toBe('Bug')
+    expect(modalInput('.issue-id-label').style.backgroundColor).toBe('rgb(229, 72, 77)')
 
     await pickColor(PICKED_COLOR)
     await save()
@@ -203,6 +204,7 @@ describe('IssueTypesPage color editing', () => {
 
     expect(document.body.querySelector('[data-color-field]')).toBeNull()
     expect(modalInput('input[type="color"]')).toBeNull()
+    expect(modalInput('[data-color-hex]')).toBeNull()
 
     await fill('Name', 'Bug triage')
     await save()
@@ -215,8 +217,8 @@ describe('IssueTypesPage color editing', () => {
 
     await openCreate()
 
-    expect(modalInput('input[type="color"]').value).toBe('#000000')
-    expect(modalInput('[data-color-hex]').value).toBe('')
+    expect(modalInput('input[type="color"]').value).toBe('#6b7280')
+    expect(modalInput('[data-color-hex]').value).toBe('#6b7280')
 
     await fill('Name', 'Incident')
 
