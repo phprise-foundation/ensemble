@@ -65,3 +65,33 @@ describe('UsagePanel balance level', () => {
     wrapper.unmount()
   })
 })
+
+describe('UsagePanel bonus line', () => {
+  it('shows the bonus included in the balance while it remains', async () => {
+    client.request.mockResolvedValue({
+      ...usage(1_000_000_000, 500_000_000),
+      bonusMicros: 500_000,
+      bonusRemainingMicros: 400_000,
+    })
+    const wrapper = mount(UsagePanel)
+    await flushPromises()
+
+    const captions = wrapper.findAll('.usage-caption').map((caption) => caption.text())
+    expect(captions.some((text) => text.includes('includes 0.4000 bonus'))).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('hides the bonus line when no bonus remains', async () => {
+    client.request.mockResolvedValue({
+      ...usage(1_000_000_000, 500_000_000),
+      bonusMicros: 500_000_000,
+      bonusRemainingMicros: 0,
+    })
+    const wrapper = mount(UsagePanel)
+    await flushPromises()
+
+    const captions = wrapper.findAll('.usage-caption').map((caption) => caption.text())
+    expect(captions.some((text) => text.includes('bonus'))).toBe(false)
+    wrapper.unmount()
+  })
+})

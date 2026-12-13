@@ -37,7 +37,7 @@ describe('comments avatars e2e', () => {
       errors = []
     })
     cy.get('.card', { timeout: 10000 }).should('have.length.at.least', 1)
-    cardById('KANB-1').click()
+    cardById('KANB-1').find('.card-summary').click()
     cy.get('.issue-panel').should('be.visible')
   })
 

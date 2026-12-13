@@ -3,6 +3,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { flushPromises, mount } from '@vue/test-utils'
 import AppSidebar from '../src/components/AppSidebar.vue'
 import { router as appRouter } from '../src/router.js'
+import { appVersion } from '../src/version.js'
 import { boardStore } from '../src/store/board.js'
 
 const workspaceId = 'default'
@@ -88,6 +89,18 @@ describe('rail colapsado com mais de uma entidade do mesmo tipo', () => {
     await railLink(wrapper, 'Standard · Statuses').trigger('click')
     await flushPromises()
     expect(currentTitles(wrapper)).toEqual(['Standard · Statuses'])
+    wrapper.unmount()
+  })
+
+  it('mantém a versão da release no rodapé da sidebar expandida', async () => {
+    const router = createRouter({ history: createMemoryHistory(), routes: appRouter.options.routes })
+    await router.push('/boards/KANB')
+    await router.isReady()
+    const wrapper = mount(AppSidebar, { props: { collapsed: false }, global: { plugins: [router] } })
+    await flushPromises()
+
+    expect(wrapper.find('.sidebar-version').text()).toBe(appVersion)
+    expect(wrapper.find('.sidebar-version').attributes('title')).toBe(`Ensemble ${appVersion}`)
     wrapper.unmount()
   })
 })
