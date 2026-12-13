@@ -1,5 +1,30 @@
 # STATE
 
+## Onda 1 concluída (2026-12-13)
+
+**8 de 8 cards entregues; Epic KAN-33 delivered.**
+
+- **Feats/Bugs:** KAN-38, KAN-50, KAN-51, KAN-52, KAN-53, KAN-54, KAN-55 e
+  KAN-56 (PRs #300, #306, #308, #312, #313, #309, #310 e o merge da
+  hierarquia). KAN-54 já estava mergeado.
+- **Stories:** KAN-35 e KAN-37 → `implemented` (trabalho nos PRs dos filhos;
+  o QA da Story via branch vazio era falso-positivo).
+- **Epic:** KAN-33 → `delivered`. **KAN-57** segue em `conceptualizing`
+  (Epic novo, conduzido pelo usuário).
+- **Produção:** v0.70.2; open-warden **v0.12.0** + engine **2.5.1**;
+  compactação de tool-output ativa; contextos 64K/128K/256K/512K/1M; Lite
+  safety quota **400k**.
+- **KAN-53:** o run Lite estourou 400k; escalado para **Kento (Plus, 256K,
+  400k)**, que concluiu o coding. O review E2E foi longo; o PR #313 entrou com
+  a suíte E2E de paridade e o teste do link do card.
+- **Fixes de produção:** `safe.directory=*` (root × www-data) e feedback do
+  review no prompt do fixer (verificado no KAN-55).
+- **Pendências técnicas:** timeout real do executor/open-warden (o
+  `stream_get_contents` bloqueante anula o timeout atual); orientar o coding
+  a não rodar E2E longo; escalonamento automático de modelo; P0b/P1
+  (plano pré-analisado + `ens check`, `.ens`/mapa, perfis de stack, métricas).
+- Bar: **352 PHPUnit / 3481 assertions**, Psalm 1, **558 frontend**.
+
 ## Onda 1: 7 de 8 cards entregues (2026-12-13)
 
 **Produção em v0.70.2.**
