@@ -1,7 +1,6 @@
 import { afterEach, describe, it, expect, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
-import { createMemoryHistory, createRouter } from 'vue-router'
 
 const { state, boardStore } = await vi.hoisted(async () => {
   const { reactive, computed } = await import('vue')
@@ -30,7 +29,7 @@ const { state, boardStore } = await vi.hoisted(async () => {
     updateIssue: vi.fn(),
     addComment: vi.fn(),
     moveIssue: vi.fn(),
-    columnOf: () => null,
+    columnOf: (statusId) => (statusId === 's1' ? 'c1' : null),
   }
   return { state, boardStore }
 })
@@ -39,15 +38,6 @@ vi.mock('../src/store/board.js', () => ({ boardStore }))
 vi.mock('../src/api/index.js', () => ({ api: {} }))
 
 import IssuePanel from '../src/components/IssuePanel.vue'
-
-const Blank = { template: '<div />' }
-const router = createRouter({
-  history: createMemoryHistory(),
-  routes: [
-    { path: '/', name: 'home', component: Blank },
-    { path: '/issues/:issueId', name: 'issue', component: Blank },
-  ],
-})
 
 const issue = {
   id: 'EWS-25',
@@ -66,7 +56,7 @@ const flush = async () => {
 function mountPanel(props = {}) {
   return mount(IssuePanel, {
     props,
-    global: { stubs: { AppIcon: true }, plugins: [router] },
+    global: { stubs: { AppIcon: true } },
     attachTo: document.body,
   })
 }
@@ -130,23 +120,82 @@ describe('IssuePanel focus', () => {
     state.selectedIssueId = null
   })
 
-  it('links the header id to the dedicated issue page', async () => {
+  it('moves focus to the active tab when the previous tab becomes -1', async () => {
     state.issues = [issue]
     state.selectedIssueId = issue.id
     const wrapper = mountPanel()
     await flush()
 
-    const link = wrapper.get('.panel-header .card-id')
-    expect(link.element.tagName).toBe('A')
-    expect(link.attributes('href')).toBe(`/issues/${issue.id}`)
+    const comments = wrapper.find('#issue-tab-comments')
+    const history = wrapper.find('#issue-tab-history')
+    comments.element.focus()
 
-    await link.trigger('click')
-    await flushPromises()
-    expect(router.currentRoute.value.params.issueId).toBe(issue.id)
+    await comments.trigger('keydown', { key: 'ArrowRight' })
+    await flush()
 
+    expect(history.attributes('tabindex')).toBe('0')
+    expect(comments.attributes('tabindex')).toBe('-1')
+    expect(document.activeElement).toBe(history.element)
     wrapper.unmount()
-    await router.push('/')
-    state.issues = []
-    state.selectedIssueId = null
+  })
+
+  it('returns focus to the current board card when the panel closes', async () => {
+    const card = document.createElement('button')
+    card.type = 'button'
+    card.dataset.issueId = issue.id
+    document.body.appendChild(card)
+
+    state.issues = [issue]
+    state.selectedIssueId = issue.id
+    const wrapper = mountPanel()
+    await flush()
+
+    await wrapper.find('[aria-label="Close"]').trigger('click')
+    await flush()
+
+    expect(document.activeElement).toBe(card)
+    wrapper.unmount()
+    card.remove()
+  })
+
+  it('falls back to the column header when the closed card is gone', async () => {
+    const column = document.createElement('section')
+    column.dataset.columnId = 'c1'
+    const header = document.createElement('header')
+    header.dataset.columnHeader = ''
+    header.tabIndex = -1
+    column.appendChild(header)
+    document.body.appendChild(column)
+
+    state.issues = [issue]
+    state.selectedIssueId = issue.id
+    const wrapper = mountPanel()
+    await flush()
+
+    await wrapper.find('[aria-label="Close"]').trigger('click')
+    await flush()
+
+    expect(document.activeElement).toBe(header)
+    wrapper.unmount()
+    column.remove()
+  })
+
+  it('falls back to the view container when no board target remains', async () => {
+    const main = document.createElement('main')
+    main.dataset.viewFocus = ''
+    main.tabIndex = -1
+    document.body.appendChild(main)
+
+    state.issues = [issue]
+    state.selectedIssueId = issue.id
+    const wrapper = mountPanel()
+    await flush()
+
+    await wrapper.find('[aria-label="Close"]').trigger('click')
+    await flush()
+
+    expect(document.activeElement).toBe(main)
+    wrapper.unmount()
+    main.remove()
   })
 })

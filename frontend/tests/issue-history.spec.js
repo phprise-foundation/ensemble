@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
-import { createMemoryHistory, createRouter } from 'vue-router'
 
 vi.mock('../src/store/board.js', async () => {
   const { computed, reactive, ref } = await import('vue')
@@ -69,29 +68,8 @@ const richHistory = () => [
   { type: 'description', actor: 'user', at: ISO_MID, summary: 'Description updated' },
 ]
 
-const Blank = { template: '<div />' }
-let router
-
-function mountWithRouter(component, options = {}) {
-  router = createRouter({
-    history: createMemoryHistory(),
-    routes: [
-      { path: '/', name: 'home', component: Blank },
-      { path: '/issues/:issueId', name: 'issue', component: Blank },
-    ],
-  })
-  return mount(component, {
-    ...options,
-    global: { ...options.global, plugins: [router] },
-  })
-}
-
 function mountPanel() {
-  return mountWithRouter(IssuePanel, { attachTo: document.body })
-}
-
-function mountHistory(options) {
-  return mountWithRouter(IssueHistory, options)
+  return mount(IssuePanel, { attachTo: document.body })
 }
 
 async function openHistoryTab(wrapper) {
@@ -279,7 +257,7 @@ describe('IssueHistory timeline', () => {
   })
 
   it('ordena em cronologia inversa pelo datetime, não pelo texto localizado', () => {
-    const wrapper = mountHistory( {
+    const wrapper = mount(IssueHistory, {
       props: { events: [
         { type: 'created', actor: 'user', at: ISO_MID, summary: 'meio' },
         { type: 'created', actor: 'user', at: ISO_NEW, summary: 'novo' },
@@ -294,7 +272,7 @@ describe('IssueHistory timeline', () => {
   })
 
   it('cada datahora renderiza um <time datetime> com o ISO original', () => {
-    const wrapper = mountHistory( {
+    const wrapper = mount(IssueHistory, {
       props: { events: [{ type: 'created', actor: 'user', at: ISO_MID, summary: 'x' }] },
     })
     const time = wrapper.find('time')
@@ -303,7 +281,7 @@ describe('IssueHistory timeline', () => {
   })
 
   it('os cinco tipos usam o ícone e a data-history-type corretos', () => {
-    const wrapper = mountHistory( { props: { events: richHistory() } })
+    const wrapper = mount(IssueHistory, { props: { events: richHistory() } })
     const types = wrapper.findAll('.history-entry').map((node) => node.attributes('data-history-type'))
     for (const type of ['created', 'status', 'assignee', 'summary', 'description']) {
       expect(types).toContain(type)
@@ -313,7 +291,7 @@ describe('IssueHistory timeline', () => {
   })
 
   it('resolve nomes de status e agente e cai para o valor bruto em id desconhecido', () => {
-    const wrapper = mountHistory( {
+    const wrapper = mount(IssueHistory, {
       props: { events: [
         { type: 'status', actor: 'user', at: ISO_NEW, from: 'to-develop', to: 'in-development' },
         { type: 'status', actor: 'Kaio', at: ISO_MID, from: 'ghost', to: 'phantom' },
@@ -330,7 +308,7 @@ describe('IssueHistory timeline', () => {
   })
 
   it('evento sem type mas com from/to vira transição de status', () => {
-    const wrapper = mountHistory( {
+    const wrapper = mount(IssueHistory, {
       props: { events: [{ from: 'to-develop', to: 'in-development', actor: 'user', at: ISO_NEW }] },
     })
     const entry = wrapper.find('.history-entry')
@@ -340,7 +318,7 @@ describe('IssueHistory timeline', () => {
   })
 
   it('renderiza from/to como dois StatusBadge na linha de Status', () => {
-    const wrapper = mountHistory( {
+    const wrapper = mount(IssueHistory, {
       props: { events: [{ type: 'status', actor: 'user', at: ISO_NEW, from: 'to-develop', to: 'in-development' }] },
     })
     const entry = wrapper.find('.history-entry')
@@ -368,7 +346,7 @@ describe('IssueHistory timeline', () => {
   })
 
   it('mantém o id bruto dentro do StatusBadge quando o status é desconhecido', () => {
-    const wrapper = mountHistory( {
+    const wrapper = mount(IssueHistory, {
       props: { events: [{ type: 'status', actor: 'Kaio', at: ISO_MID, from: 'ghost', to: 'phantom' }] },
     })
     const badges = wrapper.findAll('.history-text .status-badge')
@@ -386,7 +364,7 @@ describe('IssueHistory timeline', () => {
   })
 
   it('nenhum comentário é renderizado dentro da History', () => {
-    const wrapper = mountHistory({
+    const wrapper = mount(IssueHistory, {
       props: { events: [
         { type: 'created', actor: 'user', at: ISO_NEW, summary: 'comentário que é evento' },
       ] },
@@ -396,29 +374,8 @@ describe('IssueHistory timeline', () => {
     wrapper.unmount()
   })
 
-  it('links an isolated issue key but leaves prose untouched', async () => {
-    const wrapper = mountHistory({
-      props: { events: [
-        { type: 'created', actor: 'user', at: ISO_MID, summary: 'KANB-2' },
-        { type: 'created', actor: 'user', at: ISO_NEW, summary: 'Moved KANB-2 to Done' },
-      ] },
-    })
-    await router.isReady()
-    const links = wrapper.findAll('.history-text a')
-
-    expect(links).toHaveLength(1)
-    expect(links[0].text()).toBe('KANB-2')
-    expect(links[0].attributes('href')).toBe('/issues/KANB-2')
-    expect(wrapper.text()).toContain('Moved KANB-2 to Done')
-
-    await links[0].trigger('click')
-    await flushPromises()
-    expect(router.currentRoute.value.params.issueId).toBe('KANB-2')
-    wrapper.unmount()
-  })
-
   it('autores com id de agente aparecem como texto do actor, e actor vazio cai para —', async () => {
-    const wrapper = mountHistory( {
+    const wrapper = mount(IssueHistory, {
       props: { events: [
         { type: 'created', actor: 'kaio', at: ISO_MID, summary: 'a' },
         { type: 'created', actor: '', at: ISO_OLD, summary: 'b' },

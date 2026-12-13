@@ -18,10 +18,13 @@ use App\Domain\Runner\BranchSyncStrategy;
 use App\Domain\Runner\CommitMessage;
 use App\Domain\Kanban\FieldValues;
 use App\Domain\Kanban\Issue;
+use App\Domain\Kanban\IssueComment;
+use App\Domain\Kanban\IssueCommentId;
 use App\Domain\Kanban\IssueEventType;
 use App\Domain\Kanban\IssueId;
 use App\Domain\Kanban\IssueTypeRepository;
 use App\Domain\Kanban\IssueType;
+use App\Domain\Kanban\IssueTypeColor;
 use App\Domain\Kanban\IssueTypeId;
 use App\Domain\Kanban\IssueKey;
 use App\Domain\Kanban\Level;
@@ -52,6 +55,9 @@ use App\Domain\Contract\Kanban\StorageUsage;
 use App\Domain\Runner\AgentOutcome;
 use App\Domain\Runner\WorkdirVcs;
 use App\Application\Kanban\ArchiveDeliveredTree;
+use App\Application\Kanban\MoveIssue;
+use App\Application\Kanban\WipGuard;
+use App\Domain\Exception\WipLimitException;
 use App\Application\Kanban\ArchiveWorkdirs;
 use App\Domain\Runner\ResolutionStrategy;
 use App\Domain\Kanban\Transition;
@@ -79,6 +85,7 @@ use App\Domain\Vcs\GitRepositoryId;
 use App\Domain\Vcs\MergeResult;
 use App\Domain\Vcs\PullRequestResult;
 use App\Domain\Vcs\PullRequests;
+use App\Domain\Vcs\PullRequestState;
 use App\Infrastructure\Persistence\Doctrine\DoctrineEntityManagerFactory;
 use App\Infrastructure\Persistence\Doctrine\DoctrineIssueKeyGenerator;
 use App\Infrastructure\Persistence\Doctrine\Mapper\AgentRecordMapper;
@@ -152,6 +159,8 @@ final class RunnerSweepTest extends TestCase
     private IssueTypeId $issueTypeId;
     private Issue $issue;
     private Agent $agent;
+    private DoctrineWorkflowRepository $workflows;
+    private DoctrineIssueTypeRepository $issueTypes;
 
     protected function setUp(): void
     {
@@ -170,7 +179,9 @@ final class RunnerSweepTest extends TestCase
         $this->workspaceId = new WorkspaceId(bin2hex(random_bytes(16)));
 
         $workflowRepository = new DoctrineWorkflowRepository($this->entityManager, new WorkflowRecordMapper());
+        $this->workflows = $workflowRepository;
         $issueTypes = new DoctrineIssueTypeRepository($this->entityManager, new IssueTypeRecordMapper());
+        $this->issueTypes = $issueTypes;
         $teams = new DoctrineTeamRepository($this->entityManager, new TeamRecordMapper());
         $this->statuses = new DoctrineStatusRepository($this->entityManager, new StatusRecordMapper());
         $this->workdirs = new DoctrineWorkdirRepository($this->entityManager, new WorkdirRecordMapper());
@@ -193,6 +204,7 @@ final class RunnerSweepTest extends TestCase
             Slug::fromName('Task'),
             'Task',
             new Level(1),
+            new IssueTypeColor('#57d9a3'),
         );
         $issueTypes->add($issueType);
         $this->workflowId = $workflow->id();
@@ -276,6 +288,134 @@ final class RunnerSweepTest extends TestCase
         $this->agent = new Agent(AgentId::generate(), $this->workspaceId, $team->id(), 'Kaio', 'A pragmatic builder.');
         $this->agent->assignRoles(new RoleIds([$role->id()]));
         $this->agents->add($this->agent);
+    }
+
+    public function testWorkflowWipBlocksASecondIssueFromEnteringATransitionalStatus(): void
+    {
+        $this->limitWorkflowWip(1);
+        $this->moveIssueTo($this->testingId);
+        $second = $this->issueInInbox('KAN-2');
+        $target = $this->statuses->find($this->workspaceId, $this->testingId) ?? self::fail('status vanished');
+
+        $this->expectException(WipLimitException::class);
+        $this->wip()->assertCanEnter($second, $target);
+    }
+
+    public function testAnIssueAlreadyInATransitionalStatusIgnoresTheWorkflowWip(): void
+    {
+        $this->limitWorkflowWip(1);
+        $this->moveIssueTo($this->testingId);
+        $target = $this->statuses->find($this->workspaceId, $this->refinedId) ?? self::fail('status vanished');
+
+        $this->wip()->assertCanEnter($this->issue, $target);
+        self::assertTrue(true);
+    }
+
+    public function testAStatusWipLimitBlocksEntry(): void
+    {
+        $testing = $this->statuses->find($this->workspaceId, $this->testingId) ?? self::fail('status vanished');
+        $testing->changeWipLimit(1);
+        $this->statuses->update($testing);
+        $this->moveIssueTo($this->testingId);
+        $second = $this->issueInInbox('KAN-4');
+
+        $this->expectException(WipLimitException::class);
+        $this->wip()->assertCanEnter($second, $testing);
+    }
+
+    public function testTheRunnerRetriesABlockedTransitionWithoutRunningAnAgent(): void
+    {
+        $this->limitWorkflowWip(1);
+        $this->moveIssueTo($this->testingId);
+        $second = $this->issueInInbox('KAN-3');
+        $this->seedTransition($this->inboxId, $this->testingId, TransitionActor::Agent);
+        $advance = $this->advance();
+        $advance->afterRun($this->agent, $second, AgentOutcome::none());
+
+        $blocked = $this->issues->find($this->workspaceId, $second->key()) ?? self::fail('issue vanished');
+        self::assertSame($this->testingId->value(), $blocked->pendingStatusId()?->value());
+        self::assertSame($this->inboxId->value(), $blocked->statusId()->value());
+
+        $this->issue->moveTo($this->doneId, new DateTimeImmutable());
+        $this->issues->update($this->issue);
+        $advance->retry($blocked);
+
+        $moved = $this->issues->find($this->workspaceId, $second->key()) ?? self::fail('issue vanished');
+        self::assertSame($this->testingId->value(), $moved->statusId()->value());
+        self::assertNull($moved->pendingStatusId());
+        self::assertSame([], $this->executor->executions);
+    }
+
+    public function testTheSweepDoesNotStartANewIssueWhileTheWorkflowWipIsFull(): void
+    {
+        $this->limitWorkflowWip(1);
+        $this->moveIssueTo($this->testingId);
+        $this->issueInInbox('KAN-5');
+        $this->attachPending();
+        $this->sweep();
+
+        self::assertSame([], $this->executor->executions);
+    }
+
+    public function testCompletesAnIssueWithoutAWorkflowUserTransition(): void
+    {
+        $move = new MoveIssue(
+            $this->issues,
+            $this->issueTypes,
+            $this->statuses,
+            new DoctrineTransitionRepository($this->entityManager, new TransitionRecordMapper()),
+            new DoctrineIssueEventRepository($this->entityManager, new IssueEventRecordMapper()),
+            new WorkspaceGuard(
+                $this->workspaces,
+                new DoctrineMembershipRepository($this->entityManager, new MembershipRecordMapper()),
+            ),
+            $this->wip(),
+            new ArchiveDeliveredTree($this->issues, $this->statuses),
+        );
+
+        $done = $move->complete($this->admin(), $this->workspaceId, $this->issue->key(), $this->doneId);
+
+        self::assertSame($this->doneId->value(), $done->statusId()->value());
+        self::assertFalse($done->readyToMerge());
+    }
+
+    public function testSweepsTheStatusClosestToTheEndFirst(): void
+    {
+        $late = new Status(
+            StatusId::generate(),
+            $this->workspaceId,
+            $this->workflowId,
+            Slug::fromName('Late'),
+            'Late',
+            StatusType::Transitional,
+            '#ff0000',
+            new Position(50),
+            null,
+            null,
+            new RoleIds([$this->coderRoleId]),
+        );
+        $this->statuses->add($late);
+        $lateIssue = new Issue(
+            IssueId::generate(),
+            new IssueKey('KAN-2'),
+            $this->workspaceId,
+            $this->issueTypeId,
+            $late->id(),
+            'Late priority',
+            'Deliver first.',
+            'admin',
+            null,
+            new FieldValues(),
+            workdirId: $this->workdirId,
+            rank: 1,
+        );
+        $this->issues->add($lateIssue);
+        $this->attachPending();
+        $this->sweep();
+
+        self::assertCount(2, $this->executor->prompts);
+        self::assertStringContainsString('Late priority', $this->executor->prompts[0]);
+        self::assertStringContainsString('Ship the runner', $this->executor->prompts[1]);
     }
 
     public function testSweepVisiblySkipsWhenUnboundAndRunsWhenBound(): void
@@ -366,27 +506,111 @@ final class RunnerSweepTest extends TestCase
         self::assertSame([], $this->executor->executions);
     }
 
-    public function testKeepsTheModelDailyBudgetWhenTheAgentHasNoLimit(): void
+    public function testRunsWithoutAnAgentDailyBudget(): void
     {
         $this->recordUsage(2_000_000);
         $this->attachPending();
         $this->sweep();
 
         $runs = $this->runs->forIssue($this->workspaceId, $this->issue->id());
-        self::assertSame('skipped', $runs[0]->state()->value);
-        self::assertSame('daily budget reached ($2.000000 of $1.500000)', $runs[0]->reason());
+        self::assertSame('succeeded', $runs[0]->state()->value);
+        self::assertCount(1, $this->executor->executions);
+    }
+
+    public function testBlocksTheCardWhenTheSafetyQuotaForTheStatusIsSpent(): void
+    {
+        $this->failRunWithActualCost($this->inboxId, 300_000);
+        $this->attachPending();
+        $this->sweep();
+
         self::assertSame([], $this->executor->executions);
+        $issue = $this->issues->find($this->workspaceId, $this->issue->key()) ?? self::fail('the issue vanished');
+        self::assertTrue($issue->blocked());
+        $comments = $this->comments->forIssue($this->workspaceId, $issue->id());
+        self::assertNotEmpty($comments);
+        self::assertStringContainsString('Run safety quota reached', $comments[0]->body());
+    }
+
+    public function testTheSafetyQuotaIsPerStatus(): void
+    {
+        $this->failRunWithActualCost($this->testingId, 300_000);
+        $this->attachPending();
+        $this->sweep();
+
+        self::assertCount(1, $this->executor->contexts);
+        self::assertSame(300_000, $this->executor->contexts[0]->remainingBudgetMicros());
+        $issue = $this->issues->find($this->workspaceId, $this->issue->key()) ?? self::fail('the issue vanished');
+        self::assertFalse($issue->blocked());
+    }
+
+    public function testTheRunBudgetIsTheRemainingQuota(): void
+    {
+        $this->failRunWithActualCost($this->inboxId, 100_000);
+        $this->attachPending();
+        $this->sweep();
+
+        self::assertCount(1, $this->executor->contexts);
+        self::assertSame(200_000, $this->executor->contexts[0]->remainingBudgetMicros());
+    }
+
+    public function testABudgetExitBlocksTheCardWithoutRetrying(): void
+    {
+        $this->executor->budgetReached = true;
+        $this->executor->usage = new UsageReport([
+            new ModelUsage('glm-5.3-flash', UsagePlan::Paid, 1, 0, 0, 0, 0, 0, 300_000),
+        ]);
+        $this->attachPending();
+        $this->sweep();
+
+        $runs = $this->runs->forIssue($this->workspaceId, $this->issue->id());
+        self::assertCount(1, $runs);
+        self::assertSame('failed', $runs[0]->state()->value);
+        $issue = $this->issues->find($this->workspaceId, $this->issue->key()) ?? self::fail('the issue vanished');
+        self::assertTrue($issue->blocked());
+
+        $this->sweep();
+        self::assertCount(1, $this->executor->executions);
+    }
+
+    public function testABalanceLimitedBudgetExitDoesNotBlockAsQuota(): void
+    {
+        $workspace = $this->workspaces->find($this->workspaceId) ?? self::fail('workspace vanished');
+        $workspace->changeCredit(10_000);
+        $this->workspaces->update($workspace);
+        $this->executor->budgetReached = true;
+        $this->executor->usage = new UsageReport([
+            new ModelUsage('glm-5.3-flash', UsagePlan::Paid, 1, 0, 0, 0, 0, 0, 3_000),
+        ]);
+        $this->attachPending();
+        $this->sweep();
+
+        self::assertCount(1, $this->executor->contexts);
+        self::assertSame(3_000, $this->executor->contexts[0]->remainingBudgetMicros());
+        $issue = $this->issues->find($this->workspaceId, $this->issue->key()) ?? self::fail('the issue vanished');
+        self::assertFalse($issue->blocked());
+    }
+
+    public function testASuccessfulRunDoesNotBlockWhenItConsumesTheQuota(): void
+    {
+        $this->executor->usage = new UsageReport([
+            new ModelUsage('glm-5.3-flash', UsagePlan::Paid, 1, 0, 0, 0, 0, 0, 300_000),
+        ]);
+        $this->attachPending();
+        $this->sweep();
+
+        $issue = $this->issues->find($this->workspaceId, $this->issue->key()) ?? self::fail('the issue vanished');
+        self::assertFalse($issue->blocked());
     }
 
     public function testKeepsTheModelTokenRateWhenTheAgentHasNoLimit(): void
     {
-        $this->recordUsage(0, 1, 300_000);
+        $this->recordUsage(0, 1, 4_000_000);
         $this->attachPending();
         $this->sweep();
 
         $runs = $this->runs->forIssue($this->workspaceId, $this->issue->id());
         self::assertSame('skipped', $runs[0]->state()->value);
-        self::assertSame('token rate reached (300000 tokens in the last minute, limit 250000)', $runs[0]->reason());
+        self::assertSame('token rate reached (4000000 tokens in the last minute, limit 4000000)', $runs[0]->reason());
         self::assertSame([], $this->executor->executions);
     }
 
@@ -463,7 +687,7 @@ final class RunnerSweepTest extends TestCase
         $runs = $this->runs->forIssue($this->workspaceId, $this->issue->id());
         self::assertCount(1, $runs);
         self::assertSame(166_667, $runs[0]->budgetMicros());
-        self::assertSame(50_000, $this->executor->contexts[0]->remainingBudgetMicros());
+        self::assertSame(300_000, $this->executor->contexts[0]->remainingBudgetMicros());
     }
 
     public function testAnActiveReservationReducesTheAvailableBalance(): void
@@ -684,6 +908,34 @@ final class RunnerSweepTest extends TestCase
         self::assertSame('succeeded', $runs[1]->state()->value);
     }
 
+    private function failRunWithActualCost(StatusId $statusId, int $actualMicros): void
+    {
+        $run = new Run(
+            RunId::generate(),
+            $this->workspaceId,
+            $this->agent->id(),
+            $this->issue->id(),
+            RunState::Claimed,
+            null,
+            1,
+        );
+        $run->attachStatus($statusId);
+        $run->start('prior attempt', new DateTimeImmutable('-1 minute'), 1800);
+        $run->complete(Outcome::failed('prior failure'), new DateTimeImmutable('-1 minute'));
+        $this->runs->add($run);
+        (new DoctrineRunUsageRepository($this->entityManager, new RunUsageRecordMapper()))->record(new RunUsage(
+            RunUsageId::generate(),
+            $run->id(),
+            $this->workspaceId,
+            $this->agent->id(),
+            $this->issue->id(),
+            new ModelId('ens26.1-flash'),
+            new ModelUsage('glm-5.3-flash', UsagePlan::Paid, 1, 0, 0, 0, 0, 0, $actualMicros),
+            $actualMicros,
+            new DateTimeImmutable(),
+        ));
+    }
+
     private function recordUsage(
         int $chargedMicros,
         int $requests = 1,
@@ -705,6 +957,7 @@ final class RunnerSweepTest extends TestCase
 
     private function sweep(): void
     {
+        $wip = new WipGuard($this->issues, $this->statuses, $this->workflows);
         (new ExecuteSweep(
             $this->workspaces,
             $this->agents,
@@ -722,6 +975,7 @@ final class RunnerSweepTest extends TestCase
                 $this->statuses,
                 new DoctrineTransitionRepository($this->entityManager, new TransitionRecordMapper()),
                 new DoctrineIssueEventRepository($this->entityManager, new IssueEventRecordMapper()),
+                $wip,
             ),
             $this->pullRequests,
             $this->roleRepository,
@@ -737,6 +991,10 @@ final class RunnerSweepTest extends TestCase
             new DoctrineRunUsageRepository($this->entityManager, new RunUsageRecordMapper()),
             new ResolveProfile($this->profiles),
             $this->styler,
+            null,
+            null,
+            null,
+            $wip,
         ))->execute();
     }
 
@@ -771,6 +1029,50 @@ final class RunnerSweepTest extends TestCase
             'Runner',
             admin: true,
         );
+    }
+
+    private function wip(): WipGuard
+    {
+        return new WipGuard($this->issues, $this->statuses, $this->workflows);
+    }
+
+    private function advance(): AdvanceIssue
+    {
+        return new AdvanceIssue(
+            $this->issues,
+            $this->statuses,
+            new DoctrineTransitionRepository($this->entityManager, new TransitionRecordMapper()),
+            new DoctrineIssueEventRepository($this->entityManager, new IssueEventRecordMapper()),
+            $this->wip(),
+        );
+    }
+
+    private function limitWorkflowWip(int $limit): void
+    {
+        $workflow = $this->workflows->find($this->workspaceId, $this->workflowId) ?? self::fail('workflow vanished');
+        $workflow->changeWipLimit($limit);
+        $this->workflows->update($workflow);
+    }
+
+    private function issueInInbox(string $key): Issue
+    {
+        $issue = new Issue(
+            IssueId::generate(),
+            new IssueKey($key),
+            $this->workspaceId,
+            $this->issueTypeId,
+            $this->inboxId,
+            'Issue ' . $key,
+            'A second issue.',
+            'admin',
+            null,
+            new FieldValues(),
+            workdirId: $this->workdirId,
+            rank: 10,
+        );
+        $this->issues->add($issue);
+
+        return $issue;
     }
 
     private function seedTransition(StatusId $from, StatusId $to, TransitionActor $actor): void
@@ -962,6 +1264,22 @@ final class RunnerSweepTest extends TestCase
         self::assertStringContainsString('Definition of done', $prompt);
     }
 
+    public function testThePromptCarriesTheLatestFeedbackForTheImplementer(): void
+    {
+        $this->comments->add(new IssueComment(
+            IssueCommentId::generate(),
+            $this->workspaceId,
+            $this->issue->id(),
+            'Kento Nanami',
+            'Blocking: fix the race in readIssue.',
+        ));
+        $this->attachPending();
+        $this->sweep();
+
+        $prompt = $this->executor->prompts[0] ?? self::fail('prompt was not composed');
+        self::assertStringContainsString('Blocking: fix the race in readIssue.', $prompt);
+    }
+
     public function testAgentCommentsAreStoredWithTheAgentIdentity(): void
     {
         $this->attachPending();
@@ -1029,9 +1347,10 @@ final class RunnerSweepTest extends TestCase
         self::assertSame($this->inboxId->value(), $stored->statusId()->value());
     }
 
-    public function testReviewApprovalAdvancesWithoutPublishing(): void
+    public function testReviewApprovalMarksReadyForMergeWithoutPublishing(): void
     {
         [$reviewId] = $this->addStage('Reviewer', ['review' => true]);
+        $merger = $this->addMerger('Merger');
         $this->seedTransition($reviewId, $this->testingId, TransitionActor::Agent);
         $this->moveIssueTo($reviewId);
         $this->attachPending();
@@ -1043,9 +1362,76 @@ final class RunnerSweepTest extends TestCase
         self::assertCount(1, $runs);
         self::assertSame('succeeded', $runs[0]->state()->value);
         $stored = $this->issues->find($this->workspaceId, $this->issue->key()) ?? self::fail('issue vanished');
-        self::assertSame($this->testingId->value(), $stored->statusId()->value());
+        self::assertSame($reviewId->value(), $stored->statusId()->value());
+        self::assertTrue($stored->readyToMerge());
+        self::assertSame($merger->id()->value(), $stored->assigneeId());
         self::assertSame([], $this->vcs->published);
         self::assertCount(1, $this->vcs->discarded);
+    }
+
+    public function testChangesRequestedMovesTheIssueToFixing(): void
+    {
+        [$reviewId] = $this->addStage('Reviewer', ['review' => true]);
+        [$fixId] = $this->addStage('Fixing', ['implement' => true]);
+        $this->seedTransition($reviewId, $fixId, TransitionActor::Agent);
+        $this->moveIssueTo($reviewId);
+        $this->attachPending();
+        $this->executor->outcome = ['outcome' => 'changes_requested', 'reason' => 'needs a test'];
+
+        $this->sweep();
+
+        $runs = $this->runs->forIssue($this->workspaceId, $this->issue->id());
+        self::assertCount(1, $runs);
+        self::assertSame('succeeded', $runs[0]->state()->value);
+        $stored = $this->issues->find($this->workspaceId, $this->issue->key()) ?? self::fail('issue vanished');
+        self::assertSame($fixId->value(), $stored->statusId()->value());
+        self::assertFalse($stored->blocked());
+    }
+
+    public function testReviewStageRunsTheReviewerAndWaitsForMerge(): void
+    {
+        $teamId = new TeamId($this->teamId);
+        $coderRole = new Role(RoleId::generate(), $this->workspaceId, $teamId, 'Coder', '', false, false, implement: true);
+        $reviewRole = new Role(RoleId::generate(), $this->workspaceId, $teamId, 'Tech Lead', '', false, false, review: true);
+        $this->roleRepository->add($coderRole);
+        $this->roleRepository->add($reviewRole);
+        $reviewer = new Agent(AgentId::generate(), $this->workspaceId, $teamId, 'Reviewer', 'A teammate.');
+        $reviewer->assignRoles(new RoleIds([$reviewRole->id()]));
+        $this->agents->add($reviewer);
+        $coder = new Agent(AgentId::generate(), $this->workspaceId, $teamId, 'Coder', 'A teammate.');
+        $coder->assignRoles(new RoleIds([$coderRole->id()]));
+        $this->agents->add($coder);
+        $reviewId = StatusId::generate();
+        $this->statuses->add(new Status(
+            $reviewId,
+            $this->workspaceId,
+            $this->workflowId,
+            Slug::fromName('Review'),
+            'Review',
+            StatusType::Transitional,
+            '#4c9aff',
+            new Position(100),
+            null,
+            null,
+            new RoleIds([$coderRole->id(), $reviewRole->id()]),
+        ));
+        $this->seedTransition($reviewId, $this->testingId, TransitionActor::Agent);
+        $this->issue->assign($coder->id()->value());
+        $this->issues->update($this->issue);
+        $this->moveIssueTo($reviewId);
+        $this->attachPending();
+        $this->executor->outcome = ['outcome' => 'review_approved', 'reason' => 'looks good'];
+
+        $this->sweep();
+
+        $runs = $this->runs->forIssue($this->workspaceId, $this->issue->id());
+        self::assertCount(1, $runs);
+        self::assertSame('succeeded', $runs[0]->state()->value);
+        self::assertSame($reviewer->id()->value(), $runs[0]->agentId()->value());
+        $stored = $this->issues->find($this->workspaceId, $this->issue->key()) ?? self::fail('issue vanished');
+        self::assertSame($reviewId->value(), $stored->statusId()->value());
+        self::assertTrue($stored->readyToMerge());
+        self::assertSame([], $this->vcs->published);
     }
 
     public function testQaPassKeepsTheIssueForMerge(): void
@@ -1219,6 +1605,7 @@ final class RunnerSweepTest extends TestCase
             $this->statuses,
             new DoctrineTransitionRepository($this->entityManager, new TransitionRecordMapper()),
             new DoctrineIssueEventRepository($this->entityManager, new IssueEventRecordMapper()),
+            new WipGuard($this->issues, $this->statuses, $this->workflows),
         );
 
         $advance->afterRun($this->agent, $this->issue, AgentOutcome::none());
@@ -1448,6 +1835,12 @@ final class RecordedPullRequests implements PullRequests
     }
 
     #[Override]
+    public function state(Workdir $workdir, string $url): PullRequestState
+    {
+        return new PullRequestState($url, 'open', true, 'CLEAN');
+    }
+
+    #[Override]
     public function deleteBranch(Workdir $workdir, string $branch): Outcome
     {
         return Outcome::succeeded('work branch deleted');
@@ -1480,6 +1873,8 @@ final class RecordedExecutor implements AgentExecutor
 
     public ?UsageReport $usage = null;
 
+    public bool $budgetReached = false;
+
     /** @var list<string> */
     public array $comments = [];
 
@@ -1494,6 +1889,10 @@ final class RecordedExecutor implements AgentExecutor
 
         if ($this->failure !== null) {
             return Outcome::failed($this->failure);
+        }
+
+        if ($this->budgetReached) {
+            return Outcome::budgetReached('the run reached its cost budget', $this->usage);
         }
 
         if ($this->outcome !== null) {

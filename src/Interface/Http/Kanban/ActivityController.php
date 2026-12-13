@@ -43,7 +43,7 @@ final readonly class ActivityController
                 'assigneeId' => $issue->assigneeId(),
                 'blocked' => $issue->blocked(),
                 'readyToMerge' => $issue->readyToMerge(),
-                'position' => $issue->position(),
+                'rank' => $issue->rank(),
                 'enteredAt' => $issue->enteredAt()->format(DATE_ATOM),
                 'updatedAt' => $issue->updatedAt()->format(DATE_ATOM),
             ];
@@ -67,6 +67,7 @@ final readonly class ActivityController
                 'id' => $run->id()->value(),
                 'agentId' => $run->agentId()->value(),
                 'issueId' => $run->issueId()->value(),
+                'issueTypeId' => $issue?->issueTypeId()->value(),
                 'issueKey' => $issue?->key()->value(),
                 'issueSummary' => $issue?->summary(),
                 'statusId' => $issue?->statusId()->value(),

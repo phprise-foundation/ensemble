@@ -9,4 +9,7 @@ node_modules/
 
 # Vite build of the Vue app (npm run build in frontend/)
 public/app/
+
+# Never publish the generated OpenAPI artifact (bin/openapi writes to var/api)
+public/api/
 .playwright-mcp/

@@ -1,7 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
-import { createMemoryHistory, createRouter } from 'vue-router'
 
 const { state, updateIssue, addComment, boardStore } = await vi.hoisted(async () => {
   const { reactive, computed } = await import('vue')
@@ -40,15 +39,6 @@ vi.mock('../src/api/index.js', () => ({ api: { updateIssue, addComment } }))
 
 import IssuePanel from '../src/components/IssuePanel.vue'
 
-const Blank = { template: '<div />' }
-const router = createRouter({
-  history: createMemoryHistory(),
-  routes: [
-    { path: '/', name: 'home', component: Blank },
-    { path: '/issues/:issueId', name: 'issue', component: Blank },
-  ],
-})
-
 const buildIssue = (overrides = {}) => ({
   id: 'KAN-1',
   summary: 'Issue limites',
@@ -67,7 +57,7 @@ const select = (issue) => {
 
 const mountPanel = () =>
   mount(IssuePanel, {
-    global: { stubs: { AppIcon: true }, plugins: [router] },
+    global: { stubs: { AppIcon: true } },
   })
 
 const buttonByText = (wrapper, label) =>

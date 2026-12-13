@@ -5,7 +5,9 @@ import { session } from './session.js'
 const scoped = (path) => `/api/workspaces/${session.workspaceId}${path}`
 const issueOf = (issueId) => state.issues.find((issue) => issue.id === issueId)
 const presented = (payload) => normalizeEntity('issues', payload?.issue ?? payload ?? null)
-const orderKeyOf = (issue) => issue.position ?? Date.parse(issue.enteredAt ?? '') ?? 0
+const orderKeyOf = (issue) => issue.rank ?? 0
+const statusPositionOf = (issue) => boardStore.status(issue.statusId)?.position ?? 0
+let latestRead = 0
 
 const REAL_ROUTES = {
   workspaces: { key: 'workspace', path: () => '/api/workspaces', editPath: (data) => `/api/workspaces/${data.id}` },
@@ -281,7 +283,7 @@ export const boardStore = {
     }
     return state.issues
       .filter((issue) => !issue.archived && column.statusIds.includes(issue.statusId))
-      .sort((a, b) => orderKeyOf(a) - orderKeyOf(b))
+      .sort((a, b) => statusPositionOf(b) - statusPositionOf(a) || orderKeyOf(a) - orderKeyOf(b))
   },
 
   canUserMove(fromStatusId, toStatusId) {
@@ -391,7 +393,12 @@ export const boardStore = {
   },
 
   async selectFound(issue, detail = null) {
-    upsertIssue(issue)
+    const index = state.issues.findIndex((candidate) => candidate.id === issue.id)
+    if (index >= 0) {
+      state.issues.splice(index, 1, { ...state.issues[index], ...issue })
+    } else {
+      state.issues.push(issue)
+    }
     state.selectedIssueId = issue.id
     await hydrateIssue(issueOf(issue.id), detail)
   },
@@ -404,6 +411,7 @@ export const boardStore = {
   },
 
   async readIssue(issueKey) {
+    const read = ++latestRead
     try {
       const payload = await request('GET', scoped(`/issues/${encodeURIComponent(issueKey)}`))
       const issue = presented(payload)
@@ -411,7 +419,9 @@ export const boardStore = {
         return { issue: null, parent: null, children: [] }
       }
       upsertIssue(issue)
-      state.selectedIssueId = issue.id
+      if (latestRead === read) {
+        state.selectedIssueId = issue.id
+      }
       await hydrateIssue(issueOf(issue.id))
       return {
         issue: issueOf(issue.id),
@@ -508,7 +518,7 @@ export const boardStore = {
       issue.assigneeId = update.assigneeId ?? null
       issue.blocked = Boolean(update.blocked)
       issue.readyToMerge = Boolean(update.readyToMerge)
-      issue.position = update.position
+      issue.rank = update.rank
       issue.enteredAt = update.enteredAt
       issue.updatedAt = update.updatedAt
     }
@@ -583,6 +593,14 @@ export const boardStore = {
     if (issue) {
       await hydrateIssue(issue)
     }
+  },
+
+  async mergeState(issueId) {
+    const issue = issueOf(issueId)
+    if (!issue) {
+      throw new Error('Unknown issue')
+    }
+    return request('GET', scoped(`/issues/${issue.key}/merge-state`))
   },
 
   async mergeIssue(issueId, method = 'merge') {

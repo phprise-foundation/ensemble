@@ -10,7 +10,9 @@ use App\Domain\Contract\Kanban\WorkflowRepository;
 use App\Domain\Exception\ConflictException;
 use App\Domain\Exception\NotFoundException;
 use App\Domain\Kanban\IssueType;
+use App\Domain\Kanban\IssueTypeColor;
 use App\Domain\Kanban\IssueTypeId;
+use App\Domain\Kanban\IssueTypePalette;
 use App\Domain\Kanban\Level;
 use App\Domain\Kanban\Position;
 use App\Domain\Kanban\Slug;
@@ -47,9 +49,28 @@ final readonly class CreateIssueType
             throw ConflictException::duplicateKey();
         }
 
-        $issueType = new IssueType(IssueTypeId::generate(), $workspaceId, $workflowId, $key, $name, $level, $position);
+        $issueType = new IssueType(
+            IssueTypeId::generate(),
+            $workspaceId,
+            $workflowId,
+            $key,
+            $name,
+            $level,
+            $this->nextColor($workspaceId, $workflowId),
+            $position,
+        );
         $this->issueTypes->add($issueType);
 
         return $issueType;
+    }
+
+    private function nextColor(WorkspaceId $workspaceId, WorkflowId $workflowId): IssueTypeColor
+    {
+        $used = array_map(
+            static fn(IssueType $issueType): IssueTypeColor => $issueType->color(),
+            $this->issueTypes->forWorkflow($workspaceId, $workflowId),
+        );
+
+        return IssueTypePalette::next($used);
     }
 }

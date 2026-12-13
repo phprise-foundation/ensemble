@@ -10,10 +10,16 @@ use App\Domain\Kanban\IssueId;
 use App\Domain\Kanban\IssueKey;
 use App\Domain\Kanban\StatusId;
 use App\Domain\Kanban\StatusIds;
+use App\Domain\Kanban\StatusType;
+use App\Domain\Kanban\WorkflowId;
 use App\Domain\Tenancy\WorkspaceId;
 use App\Infrastructure\Persistence\Doctrine\Entity\IssueRecord;
+use App\Infrastructure\Persistence\Doctrine\Entity\IssueTypeRecord;
+use App\Infrastructure\Persistence\Doctrine\Entity\StatusRecord;
+use App\Infrastructure\Persistence\Doctrine\Entity\WorkflowRecord;
 use App\Infrastructure\Persistence\Doctrine\Mapper\IssueRecordMapper;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Query\Expr\Join;
 use Override;
 
 final readonly class DoctrineIssueRepository implements IssueRepository
@@ -130,12 +136,85 @@ final readonly class DoctrineIssueRepository implements IssueRepository
             ->andWhere('i.statusId IN (:statusIds)')
             ->setParameter('workspaceId', $workspaceId->value())
             ->setParameter('statusIds', $ids)
-            ->orderBy('i.position', 'ASC')
+            ->orderBy('i.rank', 'ASC')
             ->addOrderBy('i.createdAt', 'ASC')
             ->getQuery()
             ->getResult();
 
         return array_map(fn(IssueRecord $record): Issue => $this->mapper->toDomain($record), $records);
+    }
+
+    #[Override]
+    public function forWorkspaceByPriority(WorkspaceId $workspaceId): array
+    {
+        /** @var list<IssueRecord> $records */
+        $records = $this->entityManager
+            ->createQueryBuilder()
+            ->select('i')
+            ->from(IssueRecord::class, 'i')
+            ->join(IssueTypeRecord::class, 't', Join::WITH, 't.id = i.issueTypeId')
+            ->join(WorkflowRecord::class, 'w', Join::WITH, 'w.id = t.workflowId')
+            ->join(StatusRecord::class, 's', Join::WITH, 's.id = i.statusId')
+            ->where('i.workspaceId = :workspaceId')
+            ->setParameter('workspaceId', $workspaceId->value())
+            ->orderBy('w.priority', 'ASC')
+            ->addOrderBy('s.position', 'DESC')
+            ->addOrderBy('i.rank', 'ASC')
+            ->getQuery()
+            ->getResult();
+
+        return array_map(fn(IssueRecord $record): Issue => $this->mapper->toDomain($record), $records);
+    }
+
+    #[Override]
+    public function maxRank(WorkspaceId $workspaceId, WorkflowId $workflowId): int
+    {
+        return (int) $this->entityManager
+            ->createQueryBuilder()
+            ->select('MAX(i.rank)')
+            ->from(IssueRecord::class, 'i')
+            ->where('i.workspaceId = :workspaceId')
+            ->andWhere('i.workflowId = :workflowId')
+            ->setParameter('workspaceId', $workspaceId->value())
+            ->setParameter('workflowId', $workflowId->value())
+            ->getQuery()
+            ->getSingleScalarResult();
+    }
+
+    #[Override]
+    public function countInStatus(WorkspaceId $workspaceId, StatusId $statusId): int
+    {
+        return (int) $this->entityManager
+            ->createQueryBuilder()
+            ->select('COUNT(i.id)')
+            ->from(IssueRecord::class, 'i')
+            ->where('i.workspaceId = :workspaceId')
+            ->andWhere('i.statusId = :statusId')
+            ->andWhere('i.archivedAt IS NULL')
+            ->setParameter('workspaceId', $workspaceId->value())
+            ->setParameter('statusId', $statusId->value())
+            ->getQuery()
+            ->getSingleScalarResult();
+    }
+
+    #[Override]
+    public function countTransitional(WorkspaceId $workspaceId, WorkflowId $workflowId): int
+    {
+        return (int) $this->entityManager
+            ->createQueryBuilder()
+            ->select('COUNT(i.id)')
+            ->from(IssueRecord::class, 'i')
+            ->join(IssueTypeRecord::class, 't', Join::WITH, 't.id = i.issueTypeId')
+            ->join(StatusRecord::class, 's', Join::WITH, 's.id = i.statusId')
+            ->where('i.workspaceId = :workspaceId')
+            ->andWhere('t.workflowId = :workflowId')
+            ->andWhere('s.type = :transitional')
+            ->andWhere('i.archivedAt IS NULL')
+            ->setParameter('workspaceId', $workspaceId->value())
+            ->setParameter('workflowId', $workflowId->value())
+            ->setParameter('transitional', StatusType::Transitional->value)
+            ->getQuery()
+            ->getSingleScalarResult();
     }
 
     #[Override]
@@ -148,7 +227,7 @@ final readonly class DoctrineIssueRepository implements IssueRepository
             ->from(IssueRecord::class, 'i')
             ->where('i.workspaceId = :workspaceId')
             ->setParameter('workspaceId', $workspaceId->value())
-            ->orderBy('i.position', 'ASC')
+            ->orderBy('i.rank', 'ASC')
             ->addOrderBy('i.createdAt', 'ASC')
             ->getQuery()
             ->getResult();

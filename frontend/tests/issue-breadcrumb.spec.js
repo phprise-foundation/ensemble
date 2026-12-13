@@ -1,6 +1,12 @@
-import { beforeEach, describe, expect, it } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
-import { createMemoryHistory, createRouter } from 'vue-router'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { mount } from '@vue/test-utils'
+
+const { openIssue } = vi.hoisted(() => ({ openIssue: vi.fn() }))
+
+vi.mock('../src/store/board.js', () => ({
+  boardStore: { openIssue: (...args) => openIssue(...args) },
+}))
+
 import IssueBreadcrumb from '../src/components/IssueBreadcrumb.vue'
 
 const ancestors = [
@@ -9,34 +15,15 @@ const ancestors = [
   { id: 'TASK-3', key: 'TASK-3', summary: 'Task' },
 ]
 
-const Blank = { template: '<div />' }
-
-let router
-
-function buildRouter() {
-  return createRouter({
-    history: createMemoryHistory(),
-    routes: [
-      { path: '/', name: 'home', component: Blank },
-      { path: '/issues/:issueId', name: 'issue', component: Blank },
-    ],
-  })
-}
-
-async function mountBreadcrumb(props = { ancestors }) {
-  router = buildRouter()
-  await router.push('/')
-  await router.isReady()
-  return mount(IssueBreadcrumb, { props, global: { plugins: [router] } })
-}
+const mountBreadcrumb = (props = { ancestors }) => mount(IssueBreadcrumb, { props })
 
 beforeEach(() => {
-  router = null
+  openIssue.mockReset()
 })
 
 describe('IssueBreadcrumb', () => {
-  it('renders every ancestor from root to direct parent in order', async () => {
-    const wrapper = await mountBreadcrumb()
+  it('renders every ancestor from root to direct parent in order', () => {
+    const wrapper = mountBreadcrumb()
 
     expect(wrapper.get('nav').attributes('aria-label')).toBe('Issue hierarchy')
     expect(wrapper.findAll('ol > li')).toHaveLength(3)
@@ -52,8 +39,8 @@ describe('IssueBreadcrumb', () => {
     ])
   })
 
-  it('separates ancestors with a visual chevron hidden from assistive tech', async () => {
-    const wrapper = await mountBreadcrumb()
+  it('separates ancestors with a visual chevron hidden from assistive tech', () => {
+    const wrapper = mountBreadcrumb()
     const separators = wrapper.findAll('.issue-breadcrumb-separator')
 
     expect(separators).toHaveLength(2)
@@ -61,42 +48,40 @@ describe('IssueBreadcrumb', () => {
     expect(separators.every((separator) => separator.attributes('aria-hidden') === 'true')).toBe(true)
   })
 
-  it('shows the full summary as title and accessible name while the visible text truncates', async () => {
-    const wrapper = await mountBreadcrumb()
-    const link = wrapper.findAll('.issue-breadcrumb-link')[1]
+  it('shows the full summary as title and accessible name while the visible text truncates', () => {
+    const wrapper = mountBreadcrumb()
+    const button = wrapper.findAll('.issue-breadcrumb-link')[1]
 
-    expect(link.attributes('title')).toBe(ancestors[1].summary)
-    expect(link.attributes('aria-label')).toBe(`STORY-2: ${ancestors[1].summary}`)
+    expect(button.attributes('title')).toBe(ancestors[1].summary)
+    expect(button.attributes('aria-label')).toBe(`STORY-2: ${ancestors[1].summary}`)
   })
 
-  it('renders nothing for a root issue', async () => {
-    const wrapper = await mountBreadcrumb({ ancestors: [] })
+  it('renders nothing for a root issue', () => {
+    const wrapper = mountBreadcrumb({ ancestors: [] })
 
     expect(wrapper.find('nav').exists()).toBe(false)
   })
 
-  it('opens the clicked ancestor on its dedicated page', async () => {
-    const wrapper = await mountBreadcrumb()
+  it('opens the clicked ancestor', async () => {
+    const wrapper = mountBreadcrumb()
 
     await wrapper.findAll('.issue-breadcrumb-link')[1].trigger('click')
-    await flushPromises()
 
-    expect(router.currentRoute.value.name).toBe('issue')
-    expect(router.currentRoute.value.params.issueId).toBe('STORY-2')
+    expect(openIssue).toHaveBeenCalledExactlyOnceWith('STORY-2')
   })
 
-  it('navigates from Enter and Space exactly once', async () => {
-    const wrapper = await mountBreadcrumb()
+  it('activates the native button click that Enter and Space dispatch, exactly once', async () => {
+    const wrapper = mountBreadcrumb()
     const [first, , last] = wrapper.findAll('.issue-breadcrumb-link')
 
-    expect(first.element.tagName).toBe('A')
+    expect(first.element.tagName).toBe('BUTTON')
+    expect(first.attributes('type')).toBe('button')
 
     await first.trigger('keydown', { key: 'Enter' })
-    await flushPromises()
-    await router.push('/')
+    first.element.click()
     await last.trigger('keydown', { key: ' ' })
-    await flushPromises()
+    last.element.click()
 
-    expect(router.currentRoute.value.params.issueId).toBe('TASK-3')
+    expect(openIssue.mock.calls).toEqual([['EPIC-1'], ['TASK-3']])
   })
 })

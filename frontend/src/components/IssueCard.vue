@@ -44,39 +44,39 @@ function select(event) {
     class="card"
     :class="{ dragging, 'drop-target': dropTarget, overdue }"
     :style="{ '--status-color': status?.color }"
+    role="button"
+    tabindex="0"
+    :aria-label="issue.summary"
     :data-issue-id="issue.id"
     draggable="true"
-    @click="select"
     @dragstart="onDragStart"
     @dragend="emit('dragend')"
     @dragover.prevent.stop="emit('over')"
     @drop.prevent.stop="emit('drop')"
+    @click="select"
+    @keydown.enter.prevent="select"
+    @keydown.space.prevent="select"
   >
-    <button type="button" class="card-open" :aria-label="issue.summary" @click.stop="select"></button>
-    <div class="card-content">
-      <div class="card-top">
-        <Avatar
-          size="sm"
-          :name="agent?.name ?? '?'"
-          :image="agent?.portrait ?? null"
-          :color="agent?.avatarColor ?? 'var(--text)'"
-          :title="agent?.name ?? 'Unassigned'"
-        />
-        <IssueKeyLink class="card-id muted" :issue-id="issue.id" />
-        <span class="spacer"></span>
-        <AppIcon v-if="overdue" name="warning" size="14" class="overdue-flag" />
-      </div>
-      <p class="card-summary">{{ issue.summary }}</p>
-      <div class="card-flags">
-        <StatusBadge :status="status" />
-        <span v-if="overdue" class="flag overdue">aging</span>
-        <span v-if="running" class="card-running" :title="`${runningAgent?.name ?? 'agent'} está executando`">
-          <span class="card-running-dot" aria-hidden="true"></span>
-          {{ runningAgent?.name ?? 'agent' }}
-        </span>
-      </div>
+    <div class="card-top">
+      <Avatar
+        size="sm"
+        :name="agent?.name ?? '?'"
+        :image="agent?.portrait ?? null"
+        :color="agent?.avatarColor ?? 'var(--text)'"
+        :title="agent?.name ?? 'Unassigned'"
+      />
+      <IssueKeyLink class="card-id" :issue="issue" colored />
+      <span class="spacer"></span>
+      <AppIcon v-if="overdue" name="warning" size="14" class="overdue-flag" />
+    </div>
+    <p class="card-summary">{{ issue.summary }}</p>
+    <div class="card-flags">
+      <StatusBadge :status="status" />
+      <span v-if="overdue" class="flag overdue">aging</span>
+      <span v-if="running" class="card-running" :title="`${runningAgent?.name ?? 'agent'} está executando`">
+        <span class="card-running-dot" aria-hidden="true"></span>
+        {{ runningAgent?.name ?? 'agent' }}
+      </span>
     </div>
   </article>
 </template>
-
-

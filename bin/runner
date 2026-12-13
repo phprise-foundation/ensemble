@@ -16,6 +16,7 @@ use App\Application\Kanban\CreateChildIssue;
 use App\Application\Kanban\ReclaimDependencies;
 use App\Application\Kanban\CreateIssue;
 use App\Application\Kanban\ValidateFieldValues;
+use App\Application\Kanban\WipGuard;
 use App\Application\Tenancy\WorkspaceGuard;
 use App\Infrastructure\Persistence\Doctrine\DoctrineIssueKeyGenerator;
 use App\Infrastructure\Persistence\Doctrine\Mapper\FieldDefinitionRecordMapper;
@@ -38,6 +39,7 @@ use App\Infrastructure\Persistence\Doctrine\Mapper\TransitionRecordMapper;
 use App\Infrastructure\Persistence\Doctrine\Mapper\WorkdirRecordMapper;
 use App\Infrastructure\Persistence\Doctrine\Mapper\WorkspaceRecordMapper;
 use App\Infrastructure\Persistence\Doctrine\Mapper\WorkspaceSecretRecordMapper;
+use App\Infrastructure\Persistence\Doctrine\Mapper\WorkflowRecordMapper;
 use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineAgentRepository;
 use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineGitRepositories;
 use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineIssueCommentRepository;
@@ -53,6 +55,7 @@ use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineTransitionReposit
 use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineWorkdirRepository;
 use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineWorkspaceRepository;
 use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineWorkspaceSecretRepository;
+use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineWorkflowRepository;
 use App\Infrastructure\Model\YamlModelCatalog;
 use App\Infrastructure\Runner\GitClient;
 use App\Infrastructure\Runner\GitWorkdirVcs;
@@ -69,6 +72,7 @@ $entityManager = DoctrineEntityManagerFactory::fromEnvironment()->create();
 $workdirs = new DoctrineWorkdirRepository($entityManager, new WorkdirRecordMapper());
 $issues = new DoctrineIssueRepository($entityManager, new IssueRecordMapper());
 $statuses = new DoctrineStatusRepository($entityManager, new StatusRecordMapper());
+$workflows = new DoctrineWorkflowRepository($entityManager, new WorkflowRecordMapper());
 $runs = new DoctrineRunRepository($entityManager, new RunRecordMapper());
 $usageLedger = new DoctrineRunUsageRepository($entityManager, new RunUsageRecordMapper());
 $agents = new DoctrineAgentRepository($entityManager, new AgentRecordMapper());
@@ -122,6 +126,7 @@ $createIssue = new CreateIssue(
 $createChildIssue = new CreateChildIssue($issueTypes, $workspaces, $fields, $createIssue);
 $storage = new WorkspaceStorage($workdirs, $workdirPaths);
 $reclaim = new ReclaimDependencies($workdirs, $issues, $runs, $workdirPaths);
+$wip = new WipGuard($issues, $statuses, $workflows);
 
 $sweep = new ExecuteSweep(
     $workspaces,
@@ -140,6 +145,7 @@ $sweep = new ExecuteSweep(
         $statuses,
         new DoctrineTransitionRepository($entityManager, new TransitionRecordMapper()),
         $events,
+        $wip,
         new ArchiveDeliveredTree($issues, $statuses),
     ),
     $pullRequests,
@@ -153,6 +159,7 @@ $sweep = new ExecuteSweep(
     $issueTypes,
     $createChildIssue,
     $reclaim,
+    $wip,
 );
 $sweep->execute();
 

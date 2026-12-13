@@ -1,51 +1,66 @@
 <script setup>
 import { computed } from 'vue'
-import { RouterLink } from 'vue-router'
+import IssueIdLabel from './IssueIdLabel.vue'
 
 const props = defineProps({
-  issueId: { type: String, required: true },
+  issue: { type: Object, default: null },
+  issueId: { type: String, default: '' },
+  current: { type: Boolean, default: false },
+  colored: { type: Boolean, default: false },
 })
 
-const target = computed(() => ({ name: 'issue', params: { issueId: props.issueId } }))
-
-function activate(event) {
-  event.preventDefault()
-  event.currentTarget.click()
-}
+const key = computed(() => props.issue?.key ?? props.issue?.id ?? props.issueId ?? '')
+const typeId = computed(() => props.issue?.issueTypeId ?? '')
+const target = computed(() => `/issues/${encodeURIComponent(key.value)}`)
+const label = computed(() =>
+  props.issue?.summary ? `${key.value}: ${props.issue.summary}` : key.value,
+)
 </script>
 
 <template>
-  <RouterLink
-    :to="target"
-    class="issue-key-link card-id"
-    draggable="false"
-    @click.stop
-    @keydown.enter="activate"
-    @keydown.space="activate"
+  <span
+    v-if="current"
+    class="issue-key-link current"
+    :title="issue?.summary"
+    aria-current="page"
+    data-issue-key
   >
-    <slot>{{ props.issueId }}</slot>
+    <slot v-if="$slots.default" />
+    <IssueIdLabel v-else-if="colored" :issue-key="key" :issue-type-id="typeId" />
+    <template v-else>{{ key }}</template>
+  </span>
+  <RouterLink
+    v-else
+    class="issue-key-link"
+    :to="target"
+    :title="issue?.summary"
+    :aria-label="label"
+    data-issue-key
+    @click.stop
+  >
+    <slot v-if="$slots.default" />
+    <IssueIdLabel v-else-if="colored" :issue-key="key" :issue-type-id="typeId" />
+    <template v-else>{{ key }}</template>
   </RouterLink>
 </template>
 
 <style scoped>
 .issue-key-link {
-  pointer-events: auto;
-  color: inherit;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
   text-decoration: none;
+  white-space: nowrap;
 }
 
-.issue-key-link.muted {
-  color: var(--muted);
-}
-
-.issue-key-link:hover {
+a.issue-key-link:hover,
+a.issue-key-link:focus-visible {
   color: var(--accent);
   text-decoration: underline;
 }
 
-.issue-key-link:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-  border-radius: 2px;
+.issue-key-link.current {
+  color: var(--muted);
 }
 </style>

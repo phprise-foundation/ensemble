@@ -1,0 +1,53 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+use App\Interface\Http\Api\OpenApiSpec;
+use App\Interface\Http\Api\RouteCatalog;
+use Symfony\Component\Yaml\Yaml;
+
+require __DIR__ . '/../vendor/autoload.php';
+
+$options = getopt('', ['output:', 'json:', 'check']);
+$version = getenv('ENSEMBLE_VERSION');
+$version = is_string($version) && $version !== '' ? $version : 'dev';
+$spec = (new OpenApiSpec(RouteCatalog::all()))->build($version);
+$yaml = Yaml::dump($spec, 30, 2, Yaml::DUMP_OBJECT_AS_MAP);
+$json = json_encode(
+    $spec,
+    JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
+) . "\n";
+$output = isset($options['output']) && is_string($options['output'])
+    ? $options['output']
+    : dirname(__DIR__) . '/var/api/openapi.yaml';
+$jsonOutput = isset($options['json']) && is_string($options['json'])
+    ? $options['json']
+    : dirname(__DIR__) . '/var/api/openapi.json';
+
+if (isset($options['check'])) {
+    foreach ([[$output, $yaml], [$jsonOutput, $json]] as [$file, $expected]) {
+        $actual = is_file($file) ? file_get_contents($file) : false;
+        if ($actual !== $expected) {
+            fwrite(STDERR, 'OpenAPI spec is out of date: ' . $file . "\n");
+            exit(1);
+        }
+    }
+    echo "OpenAPI spec is up to date.\n";
+    exit(0);
+}
+
+foreach ([[$output, $yaml], [$jsonOutput, $json]] as [$file, $content]) {
+    $directory = dirname($file);
+    if (!is_dir($directory) && !mkdir($directory, 0775, true) && !is_dir($directory)) {
+        fwrite(STDERR, 'Cannot create directory: ' . $directory . "\n");
+        exit(1);
+    }
+    if (file_put_contents($file, $content) === false) {
+        fwrite(STDERR, 'Cannot write: ' . $file . "\n");
+        exit(1);
+    }
+}
+
+echo 'openapi: ' . $output . "\n";
+echo 'openapi: ' . $jsonOutput . "\n";

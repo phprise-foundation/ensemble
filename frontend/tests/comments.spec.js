@@ -1,6 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
-import { createMemoryHistory, createRouter } from 'vue-router'
 
 import IssueCard from '../src/components/IssueCard.vue'
 import IssuePanel from '../src/components/IssuePanel.vue'
@@ -8,15 +7,6 @@ import { session } from '../src/store/session.js'
 import { api } from '../src/api/index.js'
 
 const timestampPattern = /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/
-
-const Blank = { template: '<div />' }
-const router = createRouter({
-  history: createMemoryHistory(),
-  routes: [
-    { path: '/', name: 'home', component: Blank },
-    { path: '/issues/:issueId', name: 'issue', component: Blank },
-  ],
-})
 
 const client = vi.hoisted(() => ({ tokenValue: 't', request: vi.fn() }))
 
@@ -66,7 +56,7 @@ vi.mock('../src/store/board.js', async () => {
 
 describe('IssuePanel: comentarios com autor e avatares (KAN-128)', () => {
   it('[RED] cada comentario tem miniatura do autor, legenda com nome e timestamp absoluto', () => {
-    const panel = mount(IssuePanel, { global: { plugins: [router] } })
+    const panel = mount(IssuePanel)
     const rows = panel.findAll('.comment')
     expect(rows.length).toBe(2)
 
@@ -81,7 +71,7 @@ describe('IssuePanel: comentarios com autor e avatares (KAN-128)', () => {
   })
 
   it('[RED] agente resolve o nome pelo id e o autor legado cai no fallback com a string original', () => {
-    const panel = mount(IssuePanel, { global: { plugins: [router] } })
+    const panel = mount(IssuePanel)
     const rows = panel.findAll('.comment')
     expect(rows[0].get('.comment-author').text()).toBe('Vivy', `o author "vivy" resolve para o agente; obtido: ${rows[0].text()}`)
     expect(rows[1].get('.comment-author').text()).toBe('user', 'o author legado "user" mantem a string original e cai no fallback')
@@ -94,7 +84,7 @@ describe('IssueCard: assignee renderiza via Avatar (KAN-128)', () => {
   const issue = { id: 'KANB-2', statusId: 'in-progress', assigneeId: 'vivy', summary: 'Card com agente' }
 
   it('[RED] assignee atribuido renderiza o Avatar circular com tooltip do nome do agente', () => {
-    const card = mount(IssueCard, { props: { issue }, global: { plugins: [router] } })
+    const card = mount(IssueCard, { props: { issue } })
     const avatar = card.find('.avatar')
     expect(avatar.exists(), 'o card deve renderizar o assignee via componente Avatar').toBe(true)
     expect(avatar.classes()).toContain('sm')
@@ -103,14 +93,14 @@ describe('IssueCard: assignee renderiza via Avatar (KAN-128)', () => {
   })
 
   it('[RED] card sem assignee cai no fallback neutro com tooltip Unassigned', () => {
-    const card = mount(IssueCard, { props: { issue: { ...issue, id: 'KANB-3', assigneeId: null } }, global: { plugins: [router] } })
+    const card = mount(IssueCard, { props: { issue: { ...issue, id: 'KANB-3', assigneeId: null } } })
     const avatar = card.find('.avatar')
     expect(avatar.attributes('title'), 'sem agente, o tooltip e o termo do painel').toBe('Unassigned')
     expect(avatar.text(), 'o fallback neutro mostra "?" como conteudo').toBe('?')
   })
 
   it('renders the shared StatusBadge for the card status', () => {
-    const card = mount(IssueCard, { props: { issue }, global: { plugins: [router] } })
+    const card = mount(IssueCard, { props: { issue } })
     const badge = card.find('.card-flags .status-badge')
 
     expect(badge.exists(), 'card status uses the shared StatusBadge').toBe(true)

@@ -1,14 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
-import { nextTick } from 'vue'
+import { computed, nextTick } from 'vue'
 
 const ctx = await vi.hoisted(async () => {
-  const { reactive } = await import('vue')
+  const { computed, reactive } = await import('vue')
   return {
     route: reactive({ params: { issueId: 'KANB-2' } }),
     router: { push: vi.fn() },
     session: reactive({ workspaceId: 'w1' }),
-    state: reactive({ loading: false, boardId: 'b1', boards: [{ id: 'b1' }] }),
+    state: reactive({ loading: false, boardId: 'b1', boards: [{ id: 'b1' }], selectedIssue: null }),
     boardStore: {
       readIssue: vi.fn(),
       clearSelection: vi.fn(),
@@ -17,6 +17,7 @@ const ctx = await vi.hoisted(async () => {
 })
 
 ctx.boardStore.state = ctx.state
+ctx.boardStore.selectedIssue = computed(() => ctx.state.selectedIssue)
 
 vi.mock('vue-router', () => ({
   useRoute: () => ctx.route,
@@ -34,6 +35,12 @@ const panelStub = {
   template: '<aside class="issue-panel-stub" :class="{ standalone }"></aside>',
 }
 
+const hierarchyStub = {
+  name: 'IssueHierarchy',
+  props: { issue: Object, parent: Object, children: Array },
+  template: '<section class="issue-hierarchy-stub" :data-parent="parent?.key ?? parent?.id ?? \'\'" :data-children="children.length"></section>',
+}
+
 const settle = async () => {
   await flushPromises()
   await nextTick()
@@ -42,7 +49,7 @@ const settle = async () => {
 
 function mountPage() {
   return mount(IssuePage, {
-    global: { stubs: { IssuePanel: panelStub, AppIcon: true } },
+    global: { stubs: { IssuePanel: panelStub, IssueHierarchy: hierarchyStub, AppIcon: true } },
   })
 }
 
@@ -52,6 +59,7 @@ beforeEach(() => {
   ctx.state.loading = false
   ctx.state.boardId = 'b1'
   ctx.state.boards = [{ id: 'b1' }]
+  ctx.state.selectedIssue = null
   ctx.boardStore.readIssue.mockReset()
   ctx.boardStore.clearSelection.mockReset()
   ctx.router.push.mockReset()
@@ -97,6 +105,47 @@ describe('IssuePage loading and data', () => {
 
     expect(wrapper.find('.issue-panel-stub').exists()).toBe(true)
     expect(wrapper.find('.issue-panel-stub').classes()).toContain('standalone')
+
+    wrapper.unmount()
+  })
+
+  it('renders the hierarchy from the issue payload above the panel', async () => {
+    ctx.state.selectedIssue = { id: 'KANB-2', summary: 'Child' }
+    ctx.boardStore.readIssue.mockResolvedValue({
+      issue: { id: 'KANB-2', summary: 'Child' },
+      parent: { id: 'KANB-1', summary: 'Parent' },
+      children: [{ id: 'KANB-3' }, { id: 'KANB-4', archived: true }],
+    })
+    const wrapper = mountPage()
+
+    await settle()
+
+    const hierarchy = wrapper.find('.issue-hierarchy-stub')
+    expect(hierarchy.exists()).toBe(true)
+    expect(hierarchy.attributes('data-parent')).toBe('KANB-1')
+    expect(hierarchy.attributes('data-children')).toBe('2')
+    expect(hierarchy.element.nextElementSibling.classList.contains('issue-panel-stub')).toBe(true)
+
+    wrapper.unmount()
+  })
+
+  it('derives the parent from the last ancestor of the API payload', async () => {
+    ctx.state.selectedIssue = { id: 'KANB-2', key: 'KANB-2', summary: 'Child' }
+    ctx.boardStore.readIssue.mockResolvedValue({
+      issue: { id: 'KANB-2', key: 'KANB-2', summary: 'Child' },
+      ancestors: [
+        { key: 'KANB-1', summary: 'Epic' },
+        { key: 'KANB-5', summary: 'Parent' },
+      ],
+      children: [{ key: 'KANB-3' }],
+    })
+    const wrapper = mountPage()
+
+    await settle()
+
+    const hierarchy = wrapper.find('.issue-hierarchy-stub')
+    expect(hierarchy.attributes('data-parent')).toBe('KANB-5')
+    expect(hierarchy.attributes('data-children')).toBe('1')
 
     wrapper.unmount()
   })
@@ -195,12 +244,57 @@ describe('IssuePage route changes', () => {
     wrapper.unmount()
   })
 
+  it('replaces the hierarchy when another issue is opened on the page', async () => {
+    ctx.state.selectedIssue = { id: 'KANB-2', summary: 'Parent' }
+    ctx.boardStore.readIssue
+      .mockResolvedValueOnce({
+        issue: { id: 'KANB-2', summary: 'Parent' },
+        parent: null,
+        children: [{ id: 'KANB-3' }, { id: 'KANB-4', archived: true }],
+      })
+      .mockResolvedValueOnce({
+        issue: { id: 'KANB-3', summary: 'Child' },
+        parent: { id: 'KANB-2', summary: 'Parent' },
+        children: [],
+      })
+    const wrapper = mountPage()
+
+    await settle()
+    expect(wrapper.get('.issue-hierarchy-stub').attributes('data-children')).toBe('2')
+
+    ctx.route.params.issueId = 'KANB-3'
+    await settle()
+
+    const hierarchy = wrapper.get('.issue-hierarchy-stub')
+    expect(hierarchy.attributes('data-parent')).toBe('KANB-2')
+    expect(hierarchy.attributes('data-children')).toBe('0')
+
+    wrapper.unmount()
+  })
+
   it('clears the selection when the page is left', async () => {
     ctx.boardStore.readIssue.mockResolvedValue({ issue: { id: 'KANB-2' } })
     const wrapper = mountPage()
 
     await settle()
     wrapper.unmount()
+
+    expect(ctx.boardStore.clearSelection).toHaveBeenCalled()
+  })
+
+  it('clears a selection that resolves after the page is left', async () => {
+    let resolveLate
+    ctx.boardStore.readIssue.mockReturnValue(new Promise((resolve) => {
+      resolveLate = resolve
+    }))
+    const wrapper = mountPage()
+
+    await settle()
+    wrapper.unmount()
+    ctx.boardStore.clearSelection.mockClear()
+
+    resolveLate({ issue: { id: 'KANB-2' } })
+    await settle()
 
     expect(ctx.boardStore.clearSelection).toHaveBeenCalled()
   })
