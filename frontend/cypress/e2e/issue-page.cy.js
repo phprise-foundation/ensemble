@@ -26,6 +26,39 @@ describe('dedicated issue page', () => {
     cy.location('hash').should('eq', `#/issues/${issueKey}`)
   })
 
+  it('opens the dedicated page when a card id is clicked', () => {
+    cy.visitApp('/')
+    cy.get('.card .card-id').first().then(($link) => {
+      const issueKey = $link.text().trim()
+      cy.wrap($link).click()
+      cy.location('hash').should('eq', `#/issues/${issueKey}`)
+      cy.get('.issue-panel .card-id').should('have.text', issueKey)
+    })
+  })
+
+  it('opens the dedicated page from a card id with the keyboard', () => {
+    cy.visitApp('/')
+    cy.get('.card .card-id').first().then(($link) => {
+      const issueKey = $link.text().trim()
+      cy.wrap($link).focus().type('{enter}')
+      cy.location('hash').should('eq', `#/issues/${issueKey}`)
+    })
+  })
+
+  it('opens the panel from the card body without navigating', () => {
+    cy.visitApp('/')
+    cy.get('.card .card-summary').first().click()
+    cy.get('.issue-panel').should('be.visible')
+    cy.location('hash').should('not.contain', '/issues/')
+  })
+
+  it('opens the panel from the card keyboard target', () => {
+    cy.visitApp('/')
+    cy.get('.card .card-open').first().focus().type('{enter}')
+    cy.get('.issue-panel').should('be.visible')
+    cy.location('hash').should('not.contain', '/issues/')
+  })
+
   it('shows only the not-found state and the way back for an unknown key', () => {
     cy.visitApp('/#/issues/KANB-999999')
 

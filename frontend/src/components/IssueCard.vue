@@ -79,29 +79,4 @@ function select(event) {
   </article>
 </template>
 
-<style scoped>
-.card {
-  position: relative;
-}
 
-.card-open {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  width: 100%;
-  border: 0;
-  border-radius: inherit;
-  background: transparent;
-  cursor: pointer;
-}
-
-.card-open:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-
-.card-content {
-  position: relative;
-  z-index: 0;
-}
-</style>

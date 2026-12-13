@@ -7,6 +7,7 @@ const { select } = vi.hoisted(() => ({ select: vi.fn() }))
 vi.mock('../src/store/board.js', () => ({
   boardStore: {
     select,
+    status: (id) => ({ id, name: 'Todo', color: '#0052cc' }),
     agent: () => null,
     isOverdue: () => false,
     activityRunFor: () => null,
@@ -31,6 +32,7 @@ async function mountCard() {
   await router.isReady()
   const wrapper = mount(IssueCard, {
     props: { issue },
+    attachTo: document.body,
     global: { plugins: [router] },
   })
   return { router, wrapper }

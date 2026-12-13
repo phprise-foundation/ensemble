@@ -34,6 +34,10 @@ function activate(event) {
   text-decoration: none;
 }
 
+.issue-key-link.muted {
+  color: var(--muted);
+}
+
 .issue-key-link:hover {
   color: var(--accent);
   text-decoration: underline;

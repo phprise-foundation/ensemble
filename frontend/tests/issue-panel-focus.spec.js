@@ -1,5 +1,5 @@
 import { afterEach, describe, it, expect, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
@@ -126,6 +126,26 @@ describe('IssuePanel focus', () => {
     expect(standalonePanel.find('[aria-label="Close"]').exists()).toBe(false)
     standalonePanel.unmount()
 
+    state.issues = []
+    state.selectedIssueId = null
+  })
+
+  it('links the header id to the dedicated issue page', async () => {
+    state.issues = [issue]
+    state.selectedIssueId = issue.id
+    const wrapper = mountPanel()
+    await flush()
+
+    const link = wrapper.get('.panel-header .card-id')
+    expect(link.element.tagName).toBe('A')
+    expect(link.attributes('href')).toBe(`/issues/${issue.id}`)
+
+    await link.trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.params.issueId).toBe(issue.id)
+
+    wrapper.unmount()
+    await router.push('/')
     state.issues = []
     state.selectedIssueId = null
   })
