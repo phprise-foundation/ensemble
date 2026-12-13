@@ -6,6 +6,7 @@ const scoped = (path) => `/api/workspaces/${session.workspaceId}${path}`
 const issueOf = (issueId) => state.issues.find((issue) => issue.id === issueId)
 const presented = (payload) => normalizeEntity('issues', payload?.issue ?? payload ?? null)
 const orderKeyOf = (issue) => issue.position ?? Date.parse(issue.enteredAt ?? '') ?? 0
+let latestRead = 0
 
 const REAL_ROUTES = {
   workspaces: { key: 'workspace', path: () => '/api/workspaces', editPath: (data) => `/api/workspaces/${data.id}` },
@@ -383,6 +384,7 @@ export const boardStore = {
   },
 
   async readIssue(issueKey) {
+    const read = ++latestRead
     try {
       const payload = await request('GET', scoped(`/issues/${encodeURIComponent(issueKey)}`))
       const issue = presented(payload)
@@ -390,7 +392,9 @@ export const boardStore = {
         return { issue: null, parent: null, children: [] }
       }
       upsertIssue(issue)
-      state.selectedIssueId = issue.id
+      if (latestRead === read) {
+        state.selectedIssueId = issue.id
+      }
       await hydrateIssue(issueOf(issue.id))
       return {
         issue: issueOf(issue.id),
