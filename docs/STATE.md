@@ -1,5 +1,30 @@
 # STATE
 
+## Esteira no fechamento da Onda 1 (2026-12-13)
+
+**Produção em v0.70.1; a v0.70.2 sobe a quota Lite para 400k.**
+
+- **open-warden v0.12.0 + engine 2.5.1** (v0.69.1): compactação de tool-output,
+  context store, GC e Code Mode (off). `doctor` ok.
+- **P0a** (v0.70.0): Lite 64K / Flash 128K / Plus 256K / Pro 512K / Max 1M;
+  prompt anti-releitura, leitura por faixa, testes e diff mínimo.
+- **P0a.1** (v0.70.1): `safe.directory=*` no git (root × www-data) e feedback
+  do review injetado no prompt do fixer (verificado no KAN-55).
+- **Quota Lite 200k → 400k** (v0.70.2): KAN-52/53/55 gastaram ~205k em runs
+  legítimos e ficaram bloqueados; o trabalho está preservado no workdir e o
+  retry com 400k deve concluir.
+- **Entregues nesta onda:** KAN-38 (reparent), KAN-50 (página dedicada),
+  KAN-51 (tipo/hierarquia), KAN-54 (label com cor), KAN-56 (cor do tipo:
+  domínio/API/backfill). KAN-50/51/56 via PRs #306/#308/#310.
+- **Pendentes:** KAN-52/53/55 (desbloquear após o deploy da v0.70.2),
+  KAN-57 (Epic conceptualizing), KAN-33/35/37 (Epics/Stories).
+- **Medição:** KAN-50 coding 46 req / 36.824 input / US$ 0,0175; KAN-56 coding
+  90 req / 789k / US$ 0,15; KAN-52/53/55 bateram o teto antigo de 200k
+  (~1,2M input) — tarefas grandes, não loop.
+- Bar: **352 PHPUnit / 3480 assertions**, Psalm 1, **543 frontend**.
+- Próximo: concluir KAN-52/53/55, fechar a Onda 1 e então P0b/P1 (plano
+  pré-analisado + `ens check`, mapa `.ens`, perfis de stack, métricas).
+
 ## P0a.1 — publish seguro e primeira medição (2026-12-13)
 
 **Release v0.70.1.**
