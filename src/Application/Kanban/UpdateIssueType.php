@@ -30,6 +30,7 @@ final readonly class UpdateIssueType
         ?string $name,
         ?Level $level,
         ?Position $position,
+        ?string $color,
     ): IssueType {
         $this->guard->assertManager($actor, $workspaceId);
         $issueType = $this->issueTypes->find($workspaceId, $id) ?? throw NotFoundException::issueType();
@@ -41,6 +42,9 @@ final readonly class UpdateIssueType
         }
         if ($position !== null) {
             $issueType->placeAt($position);
+        }
+        if ($color !== null) {
+            $issueType->recolor($color);
         }
         $issueType->touch(new DateTimeImmutable());
         $this->issueTypes->update($issueType);
