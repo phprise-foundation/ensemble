@@ -57,6 +57,13 @@ describe('IssueIdLabel', () => {
     expect(label.element.style.color).toBe(rgb(readableInk(TYPE.color)))
   })
 
+  it('uses an explicit color instead of the stored type color', () => {
+    const label = render({ color: '#e5484d' })
+
+    expect(label.element.style.backgroundColor).toBe(rgb('#e5484d'))
+    expect(label.element.style.color).toBe(rgb(readableInk('#e5484d')))
+  })
+
   it('keeps an unknown type visible with the neutral fallback color', () => {
     const label = render({ issueTypeId: 'ghost' })
 

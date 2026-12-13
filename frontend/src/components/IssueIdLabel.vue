@@ -10,13 +10,14 @@ const props = defineProps({
   issueKey: { type: String, required: true },
   issueTypeId: { type: String, default: '' },
   issueTypeName: { type: String, default: '' },
+  color: { type: String, default: '' },
 })
 
 const issueType = computed(() =>
   typeof boardStore.issueType === 'function' ? boardStore.issueType(props.issueTypeId) : null,
 )
 const typeName = computed(() => props.issueTypeName || issueType.value?.name || FALLBACK_NAME)
-const background = computed(() => issueType.value?.color || FALLBACK_COLOR)
+const background = computed(() => props.color || issueType.value?.color || FALLBACK_COLOR)
 const ink = computed(() => readableInk(background.value))
 const style = computed(() => ({ backgroundColor: background.value, color: ink.value }))
 const label = computed(() => `${props.issueKey}, ${typeName.value}`)
