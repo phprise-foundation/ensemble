@@ -3,8 +3,10 @@ import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { boardStore } from '../store/board.js'
 import { dialog } from '../store/dialog.js'
+import { session } from '../store/session.js'
 import { toast } from '../store/toast.js'
 import AppIcon from './../components/AppIcon.vue'
+import IssueIdLabel from './../components/IssueIdLabel.vue'
 import ToggleSwitch from './../components/ToggleSwitch.vue'
 import { useDialogFocus } from '../composables/useDialogFocus.js'
 
@@ -37,11 +39,14 @@ const FIELD_TYPES = [
 
 const hasOptions = (type) => type === 'single_select' || type === 'multi_select'
 
+const previewName = computed(() => draft.value.name || 'Type preview')
+
 function openCreate() {
   draft.value = {
     workflowId: route.params.workflowId,
     name: '',
     level: 1,
+    color: '',
     fields: [],
   }
   error.value = ''
@@ -53,6 +58,7 @@ let originalFields = []
 function openEdit(type) {
   originalFields = JSON.parse(JSON.stringify(type.fields ?? []))
   draft.value = JSON.parse(JSON.stringify(type))
+  draft.value.color = draft.value.color ?? ''
   draft.value.__existing = true
   draft.value.fields = (draft.value.fields ?? []).map((field) => ({
     ...field,
@@ -111,6 +117,14 @@ async function saveFields(typeId) {
   }
 }
 
+function issueTypePayload() {
+  const payload = { ...draft.value }
+  if (!session.isAdmin || !draft.value.color) {
+    delete payload.color
+  }
+  return payload
+}
+
 async function save() {
   error.value = ''
   if (!draft.value.name) {
@@ -129,7 +143,7 @@ async function save() {
     }
   }
   try {
-    const saved = await boardStore.saveEntity('issueTypes', draft.value)
+    const saved = await boardStore.saveEntity('issueTypes', issueTypePayload())
     await saveFields(saved.id)
     editing.value = false
     toast.success(`${draft.value.name} saved.`)
@@ -170,7 +184,10 @@ async function remove(type) {
     <div class="crud-cards">
       <article v-for="type in types" :key="type.id" class="crud-card table-row">
         <header class="crud-card-head">
-          <h3 class="crud-card-title">{{ type.name }}</h3>
+          <h3 class="crud-card-title">
+            <span v-if="type.color" class="swatch" :style="{ background: type.color }" aria-hidden="true"></span>
+            {{ type.name }}
+          </h3>
           <span class="actions">
             <button class="icon-btn" title="Edit" aria-label="Edit" @click="openEdit(type)"><AppIcon name="edit" size="14" /></button>
             <button class="icon-btn" title="Delete" aria-label="Delete" @click="remove(type)"><AppIcon name="delete" size="14" /></button>
@@ -197,6 +214,26 @@ async function remove(type) {
           <label class="field">
             <span>Level (0 = epic, 1 = task, 2 = subtask)</span>
             <select v-model.number="draft.level"><option :value="0">0</option><option :value="1">1</option><option :value="2">2</option></select>
+          </label>
+
+          <label v-if="session.isAdmin" class="field color-field" data-color-field>
+            <span>Color</span>
+            <div class="color-controls">
+              <input type="color" v-model="draft.color" aria-label="Color" />
+              <input
+                type="text"
+                class="color-hex"
+                :value="draft.color"
+                readonly
+                aria-label="Color hex"
+                data-color-hex
+              />
+              <IssueIdLabel
+                :issue-key="previewName"
+                :issue-type-name="draft.name || previewName"
+                :color="draft.color"
+              />
+            </div>
           </label>
 
           <h4 class="field-label">Fields</h4>
@@ -227,3 +264,20 @@ async function remove(type) {
     </div>
   </div>
 </template>
+
+<style scoped>
+.color-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.color-hex {
+  width: 9ch;
+  font-family: var(--font-mono);
+}
+
+.crud-card-title .swatch {
+  margin-right: 6px;
+}
+</style>
