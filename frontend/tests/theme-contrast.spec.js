@@ -182,3 +182,22 @@ describe('contrast utility', () => {
     expect(layered.alpha).toBeCloseTo(1, 5)
   })
 })
+
+function statusBadgeRule() {
+  return css.match(/\.status-badge\s*\{([^}]*)\}/)?.[1] ?? ''
+}
+
+describe.each(Object.entries(THEMES))('%s status badge contrast guard', (theme, selector) => {
+  const tokens = extractThemeTokens(css, selector)
+
+  it('keeps the badge ink and surface on the AA tokens', () => {
+    const rule = statusBadgeRule()
+    const tier = SURFACE_TIERS.find((entry) => entry.name === '--surface-2 on --surface on --bg')
+
+    expect(rule).toContain('color: var(--text)')
+    expect(rule).toContain('background: var(--surface-2)')
+    expect(contrastRatio(tokenValue(tokens, '--text'), surfaceColor(tokens, tier))).toBeGreaterThanOrEqual(
+      MIN_AA,
+    )
+  })
+})

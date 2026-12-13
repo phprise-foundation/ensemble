@@ -43,6 +43,7 @@ use App\Application\Kanban\ReorderColumns;
 use App\Application\Kanban\MoveIssue;
 use App\Application\Kanban\ReadFieldDefinition;
 use App\Application\Kanban\ReadIssue;
+use App\Application\Kanban\ReadIssueHierarchy;
 use App\Application\Kanban\ReadStatus;
 use App\Application\Kanban\ReadTransition;
 use App\Application\Kanban\ReadIssueType;
@@ -435,7 +436,7 @@ final readonly class TenancyBootstrap
                 new ReadWorkspace($guard),
                 new ListIssues($issueRepository, $boards, $boardColumns, $guard),
                 new CreateIssue($issueRepository, $issueTypes, $statuses, $fields, $issueEvents, $issueKeys, $workdirs, $gitRepositories, $validateFieldValues, $guard),
-                new ReadIssue($issueRepository, $guard),
+                new ReadIssueHierarchy(new ReadIssue($issueRepository, $guard), $issueRepository),
                 new UpdateIssue($issueRepository, $fields, $validateFieldValues, $issueEvents, $agents, $guard),
                 new MoveIssue($issueRepository, $issueTypes, $statuses, $transitions, $issueEvents, $guard, new ArchiveDeliveredTree($issueRepository, $statuses)),
                 new CommentIssue($issueRepository, $issueComments, $issueEvents, $guard),

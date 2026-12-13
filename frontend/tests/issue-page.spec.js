@@ -12,6 +12,7 @@ const ctx = await vi.hoisted(async () => {
     boardStore: {
       readIssue: vi.fn(),
       clearSelection: vi.fn(),
+      issueType: vi.fn(),
     },
   }
 })
@@ -54,6 +55,7 @@ beforeEach(() => {
   ctx.state.boards = [{ id: 'b1' }]
   ctx.boardStore.readIssue.mockReset()
   ctx.boardStore.clearSelection.mockReset()
+  ctx.boardStore.issueType.mockReset()
   ctx.router.push.mockReset()
 })
 
@@ -100,6 +102,27 @@ describe('IssuePage loading and data', () => {
 
     wrapper.unmount()
   })
+
+  it('shows the type, the parent and the children from the shared issue read', async () => {
+    ctx.boardStore.issueType.mockReturnValue({ id: 'task', name: 'Task' })
+    ctx.boardStore.readIssue.mockResolvedValue({
+      issue: { id: 'KANB-2', key: 'KANB-2', issueTypeId: 'task', summary: 'Stable page' },
+      parent: { id: 'KANB-1', key: 'KANB-1', summary: 'Parent story' },
+      children: [{ id: 'KANB-3', key: 'KANB-3', summary: 'Child task' }],
+    })
+    const wrapper = mountPage()
+
+    await settle()
+
+    expect(ctx.boardStore.issueType).toHaveBeenCalledWith('task')
+    expect(wrapper.find('[data-issue-type]').text()).toContain('Task')
+    expect(wrapper.find('[data-issue-parent]').text()).toContain('KANB-1')
+    expect(wrapper.find('[data-issue-parent] a').attributes('href')).toBe('#/issues/KANB-1')
+    expect(wrapper.find('[data-issue-children]').text()).toContain('KANB-3')
+    expect(wrapper.find('[data-issue-children] a').attributes('href')).toBe('#/issues/KANB-3')
+
+    wrapper.unmount()
+  })
 })
 
 describe('IssuePage missing state', () => {
@@ -114,6 +137,9 @@ describe('IssuePage missing state', () => {
     expect(wrapper.text()).toContain('Back to board')
     expect(wrapper.text()).not.toContain('Description')
     expect(wrapper.text()).not.toContain('Comments')
+    expect(wrapper.find('[data-issue-type]').exists()).toBe(false)
+    expect(wrapper.find('[data-issue-parent]').exists()).toBe(false)
+    expect(wrapper.find('[data-issue-children]').exists()).toBe(false)
 
     wrapper.unmount()
   })

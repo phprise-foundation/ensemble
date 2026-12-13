@@ -258,10 +258,16 @@ function normalized(wrapper) {
 
 function capabilities(wrapper) {
   const panel = wrapper.find('.issue-panel')
+  const statusSelect = panel
+    .findAll('select')
+    .find((select) => select.element.closest('label')?.textContent.includes('Status'))
   return {
     summary: panel.find('.panel-title').text(),
     description: panel.find('[aria-label="Edit description"]').text(),
     status: panel.find('.field-status .status-badge').text(),
+    statusOptions: statusSelect
+      ? statusSelect.findAll('option').map((option) => option.text())
+      : panel.findAll('.status-actions .status-action').map((button) => button.text()),
     assignee: panel.find('.assignee-name').text(),
     role: panel.find('.panel-meta .muted.small').text(),
     fieldCount: panel.findAll('.panel-fields .field-value').length,
@@ -269,6 +275,9 @@ function capabilities(wrapper) {
     archive: panel.find('.panel-archive button').text(),
     merge: panel.find('.panel-ready button').exists()
       ? panel.find('.panel-ready button').text()
+      : '',
+    unblock: panel.find('.panel-blocked button').exists()
+      ? panel.find('.panel-blocked button').text()
       : '',
     blocked: panel.find('.panel-blocked').exists(),
     overdue: panel.find('.panel-flag').exists(),
@@ -294,12 +303,14 @@ describe('issue page parity with the board panel', () => {
       summary: 'Preserve the page parity',
       description: 'Rich description with repository and runs.',
       status: 'Doing',
+      statusOptions: ['Todo', 'Doing', 'Review', 'Done'],
       assignee: 'Vivy',
       role: 'Engineer',
       fieldCount: 2,
       runCount: 1,
       archive: 'Archive issue',
       merge: 'Merge PR',
+      unblock: '',
       blocked: false,
       overdue: true,
       comments: 'Comments (1)',
@@ -318,6 +329,62 @@ describe('issue page parity with the board panel', () => {
     expect(result.parent.key).toBe('KANB-10')
     expect(result.children.map((child) => child.key)).toEqual(['KANB-43'])
     expect(boardStore.state.fields.map((field) => field.key)).toEqual(['customer', 'size'])
+  })
+
+  it('shows the type and the hierarchy on the page and keeps them off the board panel', async () => {
+    const page = await renderPage()
+    const boardPanel = await renderBoardPanel()
+
+    expect(page.find('[data-issue-type]').text()).toContain('Task')
+    expect(page.find('[data-issue-parent]').text()).toContain('KANB-10')
+    expect(page.find('[data-issue-parent] a').attributes('href')).toBe('#/issues/KANB-10')
+    expect(page.find('[data-issue-children]').text()).toContain('KANB-43')
+    expect(page.find('[data-issue-children] a').attributes('href')).toBe('#/issues/KANB-43')
+    expect(boardPanel.find('[data-issue-type]').exists()).toBe(false)
+    expect(boardPanel.find('[data-issue-parent]').exists()).toBe(false)
+    expect(boardPanel.find('[data-issue-children]').exists()).toBe(false)
+  })
+
+  it('renders the status actions instead of the select when the workflow has few transitions', async () => {
+    const page = await renderPage({ statusId: 'todo' })
+    boardStore.state.transitions = [TRANSITIONS[0]]
+    await settle()
+    const boardPanel = await renderBoardPanel()
+
+    expect(normalized(page)).toBe(normalized(boardPanel))
+    expect(capabilities(page).statusOptions).toEqual(['Start'])
+    expect(page.find('.status-actions .status-action').text()).toBe('Start')
+  })
+
+  it('archives and restores on the page and the board panel follows the shared store', async () => {
+    const page = await renderPage()
+    const boardPanel = await renderBoardPanel()
+
+    await page.find('.panel-archive button').trigger('click')
+    await settle()
+    expect(page.find('.panel-archived').exists()).toBe(true)
+    expect(page.find('.panel-archive button').text()).toBe('Restore issue')
+    expect(boardPanel.find('.panel-archive button').text()).toBe('Restore issue')
+
+    await page.find('.panel-archive button').trigger('click')
+    await settle()
+    expect(page.find('.panel-archived').exists()).toBe(false)
+    expect(page.find('.panel-archive button').text()).toBe('Archive issue')
+    expect(boardPanel.find('.panel-archive button').text()).toBe('Archive issue')
+  })
+
+  it('unblocks on the page and the board panel follows the shared store', async () => {
+    const page = await renderPage({ blocked: true })
+    const boardPanel = await renderBoardPanel()
+
+    expect(capabilities(page).unblock).toBe('Unblock')
+
+    await page.find('.panel-blocked button').trigger('click')
+    await settle()
+
+    expect(page.find('.panel-blocked').exists()).toBe(false)
+    expect(boardPanel.find('.panel-blocked').exists()).toBe(false)
+    expect(boardStore.state.issues[0].blocked).toBe(false)
   })
 
   it.each([
@@ -358,14 +425,14 @@ describe('issue page parity with the board panel', () => {
   })
 
   it.each([
-    { name: 'archived issue', overrides: { archivedAt: '2026-01-01T00:00:00Z' }, archive: 'Restore issue', blocked: false, merge: 'Merge PR' },
-    { name: 'blocked issue', overrides: { blocked: true }, archive: 'Archive issue', blocked: true, merge: '' },
-  ])('mirrors the panel for a $name', async ({ overrides, archive, blocked, merge }) => {
+    { name: 'archived issue', overrides: { archivedAt: '2026-01-01T00:00:00Z' }, archive: 'Restore issue', blocked: false, merge: 'Merge PR', unblock: '' },
+    { name: 'blocked issue', overrides: { blocked: true }, archive: 'Archive issue', blocked: true, merge: '', unblock: 'Unblock' },
+  ])('mirrors the panel for a $name', async ({ overrides, archive, blocked, merge, unblock }) => {
     const page = await renderPage(overrides)
     const boardPanel = await renderBoardPanel()
 
     expect(normalized(page)).toBe(normalized(boardPanel))
-    expect(capabilities(page)).toMatchObject({ archive, blocked, merge })
+    expect(capabilities(page)).toMatchObject({ archive, blocked, merge, unblock })
     if (blocked) {
       expect(page.find('.panel-ready').exists()).toBe(false)
     }
