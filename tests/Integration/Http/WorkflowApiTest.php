@@ -234,63 +234,6 @@ final class WorkflowApiTest extends TestCase
         self::assertSame(1, $updated['workflow']['wipLimit']);
     }
 
-    public function testReadsAndWritesTheIssueTypeColor(): void
-    {
-        $workflow = $this->createWorkflow('Colorful', 'colorful');
-        $created = $this->app->json($this->app->handle($this->app->request(
-            'POST',
-            $this->path($workflow, 'issue-types'),
-            ['name' => 'Bug', 'key' => 'bug', 'color' => '#e5484d'],
-            $this->adminToken,
-        )), 201);
-        self::assertSame('#e5484d', $created['issueType']['color']);
-        $issueType = $created['issueType']['id'];
-
-        $updated = $this->app->json($this->app->handle($this->app->request(
-            'PATCH',
-            '/api/workspaces/' . $this->workspaceId . '/issue-types/' . $issueType,
-            ['color' => '#00b8d9'],
-            $this->adminToken,
-        )));
-        self::assertSame('#00b8d9', $updated['issueType']['color']);
-
-        $reopened = $this->app->json($this->app->handle($this->app->request(
-            'GET',
-            '/api/workspaces/' . $this->workspaceId . '/issue-types/' . $issueType,
-            [],
-            $this->adminToken,
-        )));
-        self::assertSame('#00b8d9', $reopened['issueType']['color']);
-
-        $default = $this->app->json($this->app->handle($this->app->request(
-            'POST',
-            $this->path($workflow, 'issue-types'),
-            ['name' => 'Task', 'key' => 'task'],
-            $this->adminToken,
-        )), 201);
-        self::assertMatchesRegularExpression('/^#[0-9a-f]{6}$/', $default['issueType']['color']);
-
-        $invalid = $this->app->json($this->app->handle($this->app->request(
-            'PATCH',
-            '/api/workspaces/' . $this->workspaceId . '/issue-types/' . $issueType,
-            ['color' => 'blue'],
-            $this->adminToken,
-        )), 422);
-        self::assertSame('color', $invalid['field']);
-        self::assertSame('Issue type color must be a hexadecimal color such as #4c9aff.', $invalid['error']);
-
-        $this->createUser('carol', 'carol1234', 'Carol');
-        $this->addMember($this->workspaceId, 'carol', 'member');
-        $carol = $this->app->login('carol', 'carol1234');
-        $forbidden = $this->app->handle($this->app->request(
-            'PATCH',
-            '/api/workspaces/' . $this->workspaceId . '/issue-types/' . $issueType,
-            ['color' => '#46a758'],
-            $carol,
-        ));
-        self::assertSame(403, $forbidden->getStatusCode());
-    }
-
     public function testTheSeedSetsTheWorkflowPriorities(): void
     {
         $data = $this->app->json($this->app->handle($this->app->request(

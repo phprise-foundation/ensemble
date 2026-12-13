@@ -71,7 +71,7 @@ final class OpenWardenExecutorTest extends TestCase
             $arguments = file($capture, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
             self::assertIsArray($arguments);
             self::assertSame('balanced', $arguments[array_search('--economy', $arguments, true) + 1]);
-            self::assertSame('64000', $arguments[array_search('--context-window', $arguments, true) + 1]);
+            self::assertSame('128000', $arguments[array_search('--context-window', $arguments, true) + 1]);
             self::assertSame('32000', $arguments[array_search('--max-output', $arguments, true) + 1]);
         } finally {
             putenv('PATH=' . $previous);

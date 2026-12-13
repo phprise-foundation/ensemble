@@ -12,6 +12,7 @@ use App\Domain\Exception\NotFoundException;
 use App\Domain\Kanban\IssueType;
 use App\Domain\Kanban\IssueTypeColor;
 use App\Domain\Kanban\IssueTypeId;
+use App\Domain\Kanban\IssueTypePalette;
 use App\Domain\Kanban\Level;
 use App\Domain\Kanban\Position;
 use App\Domain\Kanban\Slug;
@@ -38,7 +39,6 @@ final readonly class CreateIssueType
         string $name,
         Level $level,
         Position $position,
-        ?IssueTypeColor $color = null,
     ): IssueType {
         $this->guard->assertManager($actor, $workspaceId);
         $this->workflows->find($workspaceId, $workflowId) ?? throw NotFoundException::workflow();
@@ -49,10 +49,28 @@ final readonly class CreateIssueType
             throw ConflictException::duplicateKey();
         }
 
-        $color ??= IssueTypeColor::at($this->issueTypes->countForWorkflow($workflowId));
-        $issueType = new IssueType(IssueTypeId::generate(), $workspaceId, $workflowId, $key, $name, $level, $position, $color);
+        $issueType = new IssueType(
+            IssueTypeId::generate(),
+            $workspaceId,
+            $workflowId,
+            $key,
+            $name,
+            $level,
+            $this->nextColor($workspaceId, $workflowId),
+            $position,
+        );
         $this->issueTypes->add($issueType);
 
         return $issueType;
+    }
+
+    private function nextColor(WorkspaceId $workspaceId, WorkflowId $workflowId): IssueTypeColor
+    {
+        $used = array_map(
+            static fn(IssueType $issueType): IssueTypeColor => $issueType->color(),
+            $this->issueTypes->forWorkflow($workspaceId, $workflowId),
+        );
+
+        return IssueTypePalette::next($used);
     }
 }

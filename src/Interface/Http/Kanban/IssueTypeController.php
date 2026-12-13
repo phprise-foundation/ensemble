@@ -10,7 +10,6 @@ use App\Application\Kanban\ListIssueTypes;
 use App\Application\Kanban\ReadIssueType;
 use App\Application\Kanban\UpdateIssueType;
 use App\Application\Security\ReadCurrentUser;
-use App\Domain\Kanban\IssueTypeColor;
 use App\Domain\Kanban\IssueTypeId;
 use App\Domain\Kanban\Level;
 use App\Domain\Kanban\Position;
@@ -66,7 +65,6 @@ final readonly class IssueTypeController
             $name,
             new Level(JsonBody::integer($body, 'level') ?? 1),
             new Position(JsonBody::integer($body, 'position') ?? 0),
-            $this->colorFrom($body),
         );
 
         return $this->responder->respond(['issueType' => $this->presenter->present($issueType)], 201);
@@ -102,7 +100,7 @@ final readonly class IssueTypeController
                 JsonBody::string($body, 'name'),
                 $level === null ? null : new Level($level),
                 $position === null ? null : new Position($position),
-                $this->colorFrom($body),
+                JsonBody::string($body, 'color'),
             )),
         ]);
     }
@@ -116,13 +114,5 @@ final readonly class IssueTypeController
         $this->deleteIssueType->execute($user, $workspaceId, $id);
 
         return $this->responder->respond(['deleted' => true]);
-    }
-
-    /** @param array<array-key, mixed> $body */
-    private function colorFrom(array $body): ?IssueTypeColor
-    {
-        $color = JsonBody::string($body, 'color');
-
-        return $color === null || $color === '' ? null : new IssueTypeColor($color);
     }
 }

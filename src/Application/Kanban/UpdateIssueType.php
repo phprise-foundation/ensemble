@@ -8,7 +8,6 @@ use App\Application\Tenancy\WorkspaceGuard;
 use App\Domain\Contract\Kanban\IssueTypeRepository;
 use App\Domain\Exception\NotFoundException;
 use App\Domain\Kanban\IssueType;
-use App\Domain\Kanban\IssueTypeColor;
 use App\Domain\Kanban\IssueTypeId;
 use App\Domain\Kanban\Level;
 use App\Domain\Kanban\Position;
@@ -31,7 +30,7 @@ final readonly class UpdateIssueType
         ?string $name,
         ?Level $level,
         ?Position $position,
-        ?IssueTypeColor $color,
+        ?string $color,
     ): IssueType {
         $this->guard->assertManager($actor, $workspaceId);
         $issueType = $this->issueTypes->find($workspaceId, $id) ?? throw NotFoundException::issueType();

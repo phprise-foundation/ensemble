@@ -462,7 +462,7 @@ final readonly class TenancyBootstrap
                 new CreateIssue($issueRepository, $issueTypes, $statuses, $fields, $issueEvents, $issueKeys, $workdirs, $gitRepositories, $validateFieldValues, $guard),
                 new ReadIssue($issueRepository, $guard),
                 new ReadIssueHierarchy($issueRepository),
-                new UpdateIssue($issueRepository, $fields, $validateFieldValues, $issueEvents, $agents, $guard),
+                new UpdateIssue($issueRepository, $issueTypes, $fields, $validateFieldValues, $issueEvents, $agents, $guard),
                 new MoveIssue($issueRepository, $issueTypes, $statuses, $transitions, $issueEvents, $guard, new WipGuard($issueRepository, $statuses, $workflows), new ArchiveDeliveredTree($issueRepository, $statuses)),
                 new CommentIssue($issueRepository, $issueComments, $issueEvents, $guard),
                 new ListIssueComments($issueRepository, $issueComments, $guard),

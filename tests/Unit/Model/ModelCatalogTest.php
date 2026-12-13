@@ -32,11 +32,16 @@ final class ModelCatalogTest extends TestCase
         self::assertSame('deepseek/deepseek-flash#none', $flash->internal()->fallbackSubagent());
         self::assertSame(0.30, $flash->internal()->budgetFactor());
         self::assertSame('balanced', $flash->internal()->economy());
-        self::assertSame(64_000, $flash->internal()->contextWindow());
+        self::assertSame(128_000, $flash->internal()->contextWindow());
         self::assertSame(32_000, $flash->internal()->maxOutputTokens());
         self::assertSame(300_000, $flash->internal()->runBudgetMicros());
         self::assertSame(64, $flash->limits()->requestsPerMinute());
         self::assertSame(4_000_000, $flash->limits()->tokensPerMinute());
+
+        self::assertSame(64_000, $catalog->resolve('ens26.1-lite')->internal()->contextWindow());
+        self::assertSame(400_000, $catalog->resolve('ens26.1-lite')->internal()->runBudgetMicros());
+        self::assertSame(256_000, $catalog->resolve('ens26.1-plus')->internal()->contextWindow());
+        self::assertSame(512_000, $catalog->resolve('ens26.1-pro')->internal()->contextWindow());
 
         $max = $catalog->resolve('ens26.1-max');
         self::assertSame('generous', $max->internal()->economy());

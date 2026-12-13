@@ -11,6 +11,7 @@ use App\Domain\Contract\Team\RoleRepository;
 use App\Domain\Exception\ConflictException;
 use App\Domain\Exception\NotFoundException;
 use App\Domain\Exception\ValidationException;
+use App\Domain\Kanban\CanceledStatus;
 use App\Domain\Kanban\Position;
 use App\Domain\Kanban\Slug;
 use App\Domain\Kanban\Status;
@@ -40,7 +41,7 @@ final readonly class CreateStatus
         Slug $key,
         string $name,
         StatusType $type,
-        string $color,
+        ?string $color,
         Position $position,
         RoleIds $roleIds,
         bool $decomposes = false,
@@ -59,6 +60,7 @@ final readonly class CreateStatus
         $this->guardFlags($type, $decomposes, $archivesOnEntry);
         $this->guardRoles($workspaceId, $roleIds);
 
+        $color = $color ?? $this->defaultColor($key);
         $status = new Status(
             StatusId::generate(),
             $workspaceId,
@@ -76,6 +78,11 @@ final readonly class CreateStatus
         $this->statuses->add($status);
 
         return $status;
+    }
+
+    private function defaultColor(Slug $key): string
+    {
+        return $key->value() === CanceledStatus::KEY ? CanceledStatus::COLOR : '#6b7280';
     }
 
     private function guardFlags(StatusType $type, bool $decomposes, bool $archivesOnEntry): void

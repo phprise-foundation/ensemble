@@ -43,7 +43,7 @@ final class ModelApiTest extends TestCase
         self::assertSame(64, $flash['limits']['requestsPerMinute']);
         self::assertSame(4_000_000, $flash['limits']['tokensPerMinute']);
         self::assertSame('balanced', $flash['economy']);
-        self::assertSame(64_000, $flash['contextWindow']);
+        self::assertSame(128_000, $flash['contextWindow']);
         self::assertSame(32_000, $flash['maxOutputTokens']);
         self::assertArrayNotHasKey('dailyBudgetMicros', $flash['limits']);
         self::assertArrayNotHasKey('internal', $flash);

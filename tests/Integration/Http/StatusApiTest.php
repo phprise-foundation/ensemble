@@ -317,6 +317,37 @@ final class StatusApiTest extends TestCase
         self::assertTrue($delivered['status']['archivesOnEntry']);
     }
 
+    public function testCanceledStatusDefaultsToRedAndPreservesExplicitColor(): void
+    {
+        $task = $this->createIssueType('Task', 'task');
+        $this->createStatus($task, 'Inbox', 'initial');
+
+        $canceled = $this->app->json($this->app->handle($this->app->request(
+            'POST',
+            $this->statusPath(),
+            ['name' => 'Canceled', 'type' => 'final'],
+            $this->adminToken,
+        )), 201);
+        self::assertSame('#e5484d', $canceled['status']['color']);
+        $id = $canceled['status']['id'];
+
+        $renamed = $this->app->json($this->app->handle($this->app->request(
+            'PATCH',
+            '/api/workspaces/' . $this->workspaceId . '/statuses/' . $id,
+            ['name' => 'Abandoned'],
+            $this->adminToken,
+        )));
+        self::assertSame('#e5484d', $renamed['status']['color']);
+
+        $custom = $this->app->json($this->app->handle($this->app->request(
+            'POST',
+            $this->statusPath(),
+            ['key' => 'canceled-custom', 'name' => 'Canceled custom', 'type' => 'final', 'color' => '#123456'],
+            $this->adminToken,
+        )), 201);
+        self::assertSame('#123456', $custom['status']['color']);
+    }
+
     private function createStatus(string $issueTypeId, string $name, string $type): string
     {
         $data = $this->app->json($this->app->handle($this->app->request(

@@ -1,5 +1,197 @@
 # STATE
 
+## Esteira no fechamento da Onda 1 (2026-12-13)
+
+**Produção em v0.70.1; a v0.70.2 sobe a quota Lite para 400k.**
+
+- **open-warden v0.12.0 + engine 2.5.1** (v0.69.1): compactação de tool-output,
+  context store, GC e Code Mode (off). `doctor` ok.
+- **P0a** (v0.70.0): Lite 64K / Flash 128K / Plus 256K / Pro 512K / Max 1M;
+  prompt anti-releitura, leitura por faixa, testes e diff mínimo.
+- **P0a.1** (v0.70.1): `safe.directory=*` no git (root × www-data) e feedback
+  do review injetado no prompt do fixer (verificado no KAN-55).
+- **Quota Lite 200k → 400k** (v0.70.2): KAN-52/53/55 gastaram ~205k em runs
+  legítimos e ficaram bloqueados; o trabalho está preservado no workdir e o
+  retry com 400k deve concluir.
+- **Entregues nesta onda:** KAN-38 (reparent), KAN-50 (página dedicada),
+  KAN-51 (tipo/hierarquia), KAN-54 (label com cor), KAN-56 (cor do tipo:
+  domínio/API/backfill). KAN-50/51/56 via PRs #306/#308/#310.
+- **Pendentes:** KAN-52/53/55 (desbloquear após o deploy da v0.70.2),
+  KAN-57 (Epic conceptualizing), KAN-33/35/37 (Epics/Stories).
+- **Medição:** KAN-50 coding 46 req / 36.824 input / US$ 0,0175; KAN-56 coding
+  90 req / 789k / US$ 0,15; KAN-52/53/55 bateram o teto antigo de 200k
+  (~1,2M input) — tarefas grandes, não loop.
+- Bar: **352 PHPUnit / 3480 assertions**, Psalm 1, **543 frontend**.
+- Próximo: concluir KAN-52/53/55, fechar a Onda 1 e então P0b/P1 (plano
+  pré-analisado + `ens check`, mapa `.ens`, perfis de stack, métricas).
+
+## P0a.1 — publish seguro e primeira medição (2026-12-13)
+
+**Release v0.70.1.**
+
+- O runner roda como root e os workdirs pertencem a `www-data`; o publish do
+  KAN-50 falhou com `detected dubious ownership`. O `GitClient` agora passa
+  `-c safe.directory=*` em todo comando git e o entrypoint registra
+  `safe.directory=*` global no boot. No container em produção o ajuste também
+  foi aplicado ao vivo para não travar os runs em andamento.
+- **Primeira medição com open-warden v0.12.0 + Lite 64K + prompt anti-releitura
+  (KAN-50, coding): 46 requests, 36.824 input tokens, US$ 0,0175.** Antes, os
+  mesmos cards gastavam 193–288 requests, ~1M input e US$ 0,20. A compactação
+  e o contexto maior cortaram o custo em ~10×.
+- O stage `reviewing` do KAN-50 rodou com o **Tech Lead** (Kento) e pediu
+  mudanças, movendo para `fixing` — o fix de review do #302 está funcionando
+  em produção.
+- O fixer não via o "Blocking" do review: o prompt não incluía comentários, e
+  o KAN-50 entrou em loop `fixing ↔ reviewing`. O `ReportStage::feedback`
+  agora injeta os 3 comentários mais recentes (até 2.400 chars) no prompt do
+  implementador.
+- O PR #306 do KAN-50 está `CONFLICTING` com a `main`; o fixing run está
+  tratando. Bar: **331 PHPUnit / 3390 assertions**, Psalm 1.
+
+## P0a — contextos maiores e anti-releitura (2026-12-13)
+
+**Release v0.70.0. P-1 (open-warden v0.12.0) já em produção.**
+
+- Contextos: **Lite 64K, Flash 128K, Plus 256K, Pro 512K, Max 1M**. Os outputs
+  continuam 16K/32K/32K/32K/64K; as quotas de segurança não mudaram.
+- O prompt do stage de implementação agora:
+  - lê `.ens/plans/<KEY>.md` se existir (pré-análise da issue);
+  - proíbe reler arquivo já lido e manda usar `grep -n`/`rg` e `sed -n 'a,bp'`;
+  - exige rodar os testes relevantes antes de encerrar;
+  - exige diff mínimo, sem reformatar código alheio.
+- A compactação do open-warden v0.12.0 (proxy-side tool-output) já está ativa;
+  o próximo run de KAN-51/52 deve mostrar `input_bytes_before/after` e
+  `input_tokens_saved` no relatório.
+- Testes: catálogo de modelos, API pública, comando do executor e um teste
+  dedicado do `PromptComposer`. Bar: **331 PHPUnit / 3390 assertions**,
+  Psalm 1.
+- **Pendente P0b**: plano pré-analisado gravado pelo arquiteto e `ens check`
+  (complexidade/diff) antes do publish.
+- Próximo: **P1** — `ens map`/`ens find` + `.ens/`, perfis por stack,
+  escalonamento de budget e métricas de eficiência.
+
+## open-warden v0.12.0 + engine 2.5.1 (2026-12-13)
+
+**P-1 do plano de economia de tokens. Release v0.69.1.**
+
+- O `Dockerfile` passou a pinar **open-warden v0.12.0** e **opencode 2.5.1**.
+  O engine agora vem do pacote `@opencode/cli-linux-x64@2.5.1` (mesmo método
+  do Dockerfile do warden), copiado para `/opt/engine` e symlinkado em
+  `/usr/local/bin/opencode`. O workflow de release passa as duas versões nos
+  `build-args` para rastreabilidade; o build local das stages `warden` e
+  `engine` e da imagem completa passou (`open-warden v0.12.0`,
+  `opencode v2.5.1`, `doctor` com engine 2.5.1).
+- A v0.12.0 traz a **compactação de tool-output no gateway** (0.9.1: ANSI,
+  JSON, summaries, head/tail, side-file recall; benchmark de ~80% menos bytes
+  e 7 → 3 requests), **context store** (0.10.0), **GC** (0.10.1) e **Code
+  Mode** (0.12.0, default `off` no `run`).
+- O entrypoint do runner roda `open-warden gc --older-than 7d` no boot e a
+  cada 24h para podar side files e sessões antigas do engine.
+- **Code Mode fica off** por enquanto; será avaliado em um card controlado
+  depois da compactação, porque muda a interface de ferramentas do agente.
+- Próximo: **P0** — contextos Lite 64K, Flash 128K, Plus 256K, Pro 512K,
+  Max 1M; prompt anti-releitura; plano pré-analisado; `ens check` mínimo.
+- Bar inalterada: **330 PHPUnit / 3383 assertions**, Psalm 1, **514 frontend**.
+
+## Review espera o merge do board e KAN-38 entregue (2026-12-12)
+
+**PRs #300, #301 e #302 → release v0.69.0.**
+
+- **#300 / KAN-38:** o reparent com validação de nível e ciclo entrou na
+  `main`; conflito com a `main` resolvido (`parentKey` mutável + `rank`,
+  `ReadIssueHierarchy`/`WipGuard` no bootstrap e helpers de teste).
+  O card KAN-38 foi para `implemented`.
+- **KAN-54 falso-merged:** o card foi para `merged` com o PR #301 ainda aberto.
+  Causa: no stage `reviewing` (Coder + Tech Lead) o runner escolhia o Coder
+  atribuído, o run tomava o caminho de implementação e `AdvanceIssue` escolhia
+  a transição de maior posição (`reviewing -> merged`). Correções no **#302**:
+  o stage prefere agente com a capability de review/test; aprovação de review
+  marca `readyToMerge` e **espera o merge do board**; `changes_requested`
+  volta para `fixing` em vez de bloquear.
+- **#301 / KAN-54:** label de ID com a cor do tipo em todas as superfícies.
+  O branch passava `issue.id` (UUID interno) para o label; agora usa
+  `issue.key`. O conflito com a `main` foi resolvido preservando
+  `data-issue-id`.
+- **KAN-51/52** ficaram parados porque o último run falhou 5 vezes antes do
+  desbloqueio manual; `entered_at` foi resetado para liberar o retry.
+- **Quota de segurança:** KAN-50/53/55/56 estão bloqueados por
+  `Run safety quota reached` (comportamento previsto). Precisam de decisão:
+  subir a quota do tier ou esperar o reset diário.
+- Bar: **330 PHPUnit / 3383 assertions**, Psalm 1, **514 frontend**.
+- Produção: **v0.69.0**.
+
+## Família EWS-2 entregue e stage misto corrigido (2026-12-12)
+
+**PRs #297 e #298 → release v0.67.0.**
+
+- **#297 / família EWS-2:** o trabalho de UI que estava no branch único do Epic
+  (contraste 4.5:1, balance levels, `StatusBadge` em todas as superfícies,
+  foco visível/route focus/fallback, mono, skeleton) entrou na `main`. Esse
+  branch é anterior à separação por Story; foi mergeado como unidade, com o
+  conflito de `IssuePanel.vue` resolvido a favor do merge-state da `main`.
+  O guard novo de contraste (`theme-contrast`) reprovou dois labels da sidebar
+  com `opacity`; a opacidade foi removida para manter AA.
+- **#298 / stage misto:** o runner usava a **união** das capabilities do stage.
+  No status `reviewing` (Coder + Tech Lead) o Tech Lead caía no caminho de
+  implementação e `review_approved` era rejeitado ("stage result is not
+  allowed"), bloqueando KAN-13/14/24. Agora o run usa a capability do **papel do
+  agente dentro do stage**; a união fica só para admissão e decisões do stage.
+- **Cards finalizados no Default/KAN:** Epic **KAN-2 → delivered**; Stories
+  KAN-4..11 → `implemented`; Feats KAN-13/14/22/23/24/25/26/31/32 → `merged`;
+  **KAN-34** → `implemented` (entrega já estava no #265). KAN-38/50/51 e
+  KAN-52..56 foram desbloqueados (rate limit antigo e resultado inválido).
+- **Branch por Story:** v0.66.1 faz Epic (0) e Story (1) criarem workdir; Feat
+  (2) herda o da Story. As famílias novas já nascem com um branch por Story.
+- Ainda abertos: **KAN-33** (Epic, delivering), **KAN-37/35** (Stories,
+  developing), **KAN-50/51** (Feats, coding), **KAN-52..56** (Feats, coding),
+  **KAN-38** (testing), **KAN-57** (Epic, conceptualizing).
+- Bar: **327 PHPUnit / 3221 assertions**, Psalm 1, **483 frontend**.
+
+## Branch por Story no runner (2026-12-12)
+
+**Branch `fix/story-workdir-inheritance` → release v0.66.1.**
+
+- `CreateIssue::resolveWorkdir` deixou de usar o menor nível **do workflow do
+  pai** (`rootLevel`) e passou a herdar quando o pai não é o nível 0 (Epic).
+  Agora: **Epic (0) cria**, **Story/Bug (1) cria** e **Feat/Fix (2) herdam o
+  workdir/branch da Story**; um Filho genérico também herda o pai.
+- O teste `IssueWorkdirApiTest` foi atualizado para os níveis reais
+  Epic 0 / Story 1 / Feat 2; novo teste em `IssueApiTest` garante que duas
+  Stories têm workdirs distintos e cada Feat herda o da sua Story.
+- As Stories legadas da família **KAN-2** (KAN-4..11) ainda compartilham o
+  workdir do Epic KAN-2; a migração de workdir/branch por Story fica pendente,
+  junto com KAN-38 (re-QA) e KAN-50/51.
+- Bar: **326 PHPUnit / 3217 assertions**, Psalm 1, **456 frontend**.
+
+## Canceled vermelho, EmptyState e merge dos PRs (2026-12-12)
+
+**PRs #265–#268 mesclados → release v0.66.0. #269 conflita.**
+
+- **#265 / EWS-45 (KAN-45):** canceled vermelho nas seeds, API e workspaces
+  existentes. `CanceledStatus` + `CanceledStatusColorMigration`; a migração
+  roda no boot e corrige o Default novo e o Esdras. O Default recriado tinha
+  herdado o verde (`#36b37e`) do seeder antigo; agora fica vermelho
+  (`#d64c4c` Epic, `#b53636` Story/Subtask).
+- **#266–#268:** componente `EmptyState`, estados vazios do board/colunas/
+  backlog e das listas de cadastro.
+- **#269 / EWS-49:** fechada como **supersedida** pela EWS-36/PR #270. A
+  `main` já expõe `Domain/Kanban/IssueHierarchy` + `ReadIssueHierarchy`
+  (ancestrais + filhos) em `GET /issues/{key}` com testes; a branch era uma
+  implementação paralela em `Application/` e conflitava add/add. KAN-50/51
+  usam a API já mergeada.
+- **Merge UI:** o botão existe (v0.65.x), mas no Default não há card elegível:
+  KAN-6/11 estão ready, porém são filhas do workdir do Epic KAN-2; KAN-45
+  estava blocked/not ready; KAN-2/33 não estão ready; KAN-38 blocked. O merge
+  dos PRs foi feito via `gh --admin` (o check antigo do E2E estava UNSTABLE).
+  A correção de branch por Story na família KAN-2 continua pendente.
+- O PR **#245** já estava mergeado. **KAN-6/11** foram finalizadas
+  (`implemented`) e **KAN-13/14/22/23/24/25/26/31/32** foram desbloqueadas
+  para o runner retomar. O Epic **KAN-2** e as Stories KAN-4..10 continuam
+  em desenvolvimento; a separação branch por Story segue pendente.
+- **KAN-45** foi finalizada após o merge; o canceled do Default ficou
+  `#e5484d` e o Esdras `#d64c4c`/`#b53636` após o boot da v0.66.0.
+- Bar: **325 PHPUnit / 3194 assertions**, Psalm 1, **456 frontend**.
+
 ## Migração Esdras -> Default/KAN (2026-12-12)
 
 **Operação de produção; código em `v0.65.1`. Sem release novo de código.**

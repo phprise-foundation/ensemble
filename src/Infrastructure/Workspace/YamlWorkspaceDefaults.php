@@ -21,9 +21,11 @@ use App\Domain\Kanban\BoardColumn;
 use App\Domain\Kanban\BoardColumnId;
 use App\Domain\Kanban\BoardFilters;
 use App\Domain\Kanban\BoardId;
+use App\Domain\Kanban\CanceledStatus;
 use App\Domain\Kanban\IssueType;
 use App\Domain\Kanban\IssueTypeColor;
 use App\Domain\Kanban\IssueTypeId;
+use App\Domain\Kanban\IssueTypePalette;
 use App\Domain\Kanban\Level;
 use App\Domain\Kanban\Position;
 use App\Domain\Kanban\Slug;
@@ -239,8 +241,10 @@ final class YamlWorkspaceDefaults implements WorkspaceDefaults
             $this->workflows->add($workflow);
 
             $issueTypes = [];
+            $usedColors = [];
             foreach ($this->listOfMaps($item['issue_types'] ?? null, 'workflows.issue_types') as $position => $typeData) {
                 $typeKey = $this->text($typeData, 'key', 'workflows.issue_types.key');
+                $color = $this->issueTypeColor($typeData, $usedColors);
                 $issueType = new IssueType(
                     IssueTypeId::generate(),
                     $workspaceId,
@@ -248,11 +252,12 @@ final class YamlWorkspaceDefaults implements WorkspaceDefaults
                     new Slug($typeKey),
                     $this->text($typeData, 'name', 'workflows.issue_types.name'),
                     new Level($this->int($typeData, 'level', 'workflows.issue_types.level')),
+                    $color,
                     new Position($position),
-                    IssueTypeColor::at($position),
                 );
                 $this->issueTypes->add($issueType);
                 $issueTypes[$typeKey] = $issueType;
+                $usedColors[] = $color;
             }
 
             $statuses = $this->seedStatuses($workspaceId, $workflow, $roles, $this->listOfMaps($item['statuses'] ?? null, 'workflows.statuses'));
@@ -277,11 +282,7 @@ final class YamlWorkspaceDefaults implements WorkspaceDefaults
             $key = $this->text($item, 'key', 'workflows.statuses.key');
             $type = StatusType::fromString($this->text($item, 'type', 'workflows.statuses.type'));
             $color = $this->optionalText($item, 'color');
-            $color = $color !== '' ? $color : match ($type) {
-                StatusType::Initial => '#6b7280',
-                StatusType::Transitional => '#4c9aff',
-                StatusType::Final => '#36b37e',
-            };
+            $color = $color !== '' ? $color : $this->defaultStatusColor($key, $type);
             $status = new Status(
                 StatusId::generate(),
                 $workspaceId,
@@ -302,6 +303,19 @@ final class YamlWorkspaceDefaults implements WorkspaceDefaults
         }
 
         return $map;
+    }
+
+    private function defaultStatusColor(string $key, StatusType $type): string
+    {
+        if ($key === CanceledStatus::KEY) {
+            return CanceledStatus::COLOR;
+        }
+
+        return match ($type) {
+            StatusType::Initial => '#6b7280',
+            StatusType::Transitional => '#4c9aff',
+            StatusType::Final => '#36b37e',
+        };
     }
 
     /**
@@ -519,6 +533,17 @@ final class YamlWorkspaceDefaults implements WorkspaceDefaults
         }
 
         return trim($data[$key]);
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     * @param list<IssueTypeColor> $used
+     */
+    private function issueTypeColor(array $data, array &$used): IssueTypeColor
+    {
+        $configured = $this->optionalText($data, 'color');
+
+        return $configured === '' ? IssueTypePalette::next($used) : new IssueTypeColor($configured);
     }
 
     /** @param array<string, mixed> $data */

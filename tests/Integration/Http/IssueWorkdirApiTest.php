@@ -70,9 +70,9 @@ final class IssueWorkdirApiTest extends TestCase
     public function testStoryOwnsItsWorkdirAndSubtasksShareIt(): void
     {
         $workflowId = $this->createWorkflow('Hierarchy', 'hierarchy');
-        $epicType = $this->createIssueType($workflowId, 'Epic', 'epic', 1);
-        $storyType = $this->createIssueType($workflowId, 'Story', 'story', 2);
-        $featType = $this->createIssueType($workflowId, 'Feat', 'feat', 3);
+        $epicType = $this->createIssueType($workflowId, 'Epic', 'epic', 0);
+        $storyType = $this->createIssueType($workflowId, 'Story', 'story', 1);
+        $featType = $this->createIssueType($workflowId, 'Feat', 'feat', 2);
         $this->createStatus($workflowId, 'Refining', 'initial', $epicType);
 
         $repository = $this->createRepository('App');

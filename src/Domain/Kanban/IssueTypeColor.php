@@ -6,30 +6,20 @@ namespace App\Domain\Kanban;
 
 use App\Domain\Exception\ValidationException;
 
-final class IssueTypeColor
+final readonly class IssueTypeColor
 {
-    public const PALETTE = ['#4c9aff', '#00b8d9', '#8777d9', '#ff991f', '#e5484d', '#46a758', '#c95dd8', '#8a7249'];
-    private const FALLBACK = '#6b7280';
-
-    public function __construct(private readonly string $value)
+    public function __construct(private string $value)
     {
         if (preg_match('/^#[0-9a-fA-F]{6}$/', $value) !== 1) {
-            throw new ValidationException('color', 'Issue type color must be a hexadecimal color such as #4c9aff.');
+            throw new ValidationException(
+                'color',
+                'Issue type color is not a usable color; use a hexadecimal color such as #57d9a3.',
+            );
         }
-    }
-
-    public static function fallback(): self
-    {
-        return new self(self::FALLBACK);
-    }
-
-    public static function at(int $index): self
-    {
-        return new self(self::PALETTE[abs($index) % count(self::PALETTE)]);
     }
 
     public function value(): string
     {
-        return $this->value;
+        return strtolower($this->value);
     }
 }

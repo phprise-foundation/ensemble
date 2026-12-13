@@ -18,7 +18,7 @@ export function createSeed() {
       { id: 'in-review', workflowId: 'standard', name: 'In Review', type: 'transitional', color: '#8777d9', roleIds: ['tech-lead'] },
       { id: 'in-test', workflowId: 'standard', name: 'In Test', type: 'transitional', color: '#00b8d9', roleIds: ['quality-assurance'] },
       { id: 'done', workflowId: 'standard', name: 'Done', type: 'final', color: '#57d9a3', roleIds: [] },
-      { id: 'canceled', workflowId: 'standard', name: 'Canceled', type: 'final', color: '#97a0af', roleIds: [] },
+      { id: 'canceled', workflowId: 'standard', name: 'Canceled', type: 'final', color: '#e5484d', roleIds: [] },
     ],
 
     transitions: [

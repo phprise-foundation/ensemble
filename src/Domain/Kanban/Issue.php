@@ -22,6 +22,7 @@ final class Issue
     private StatusId $statusId;
     private int $rank;
     private ?WorkdirId $workdirId;
+    private ?IssueKey $parentKey;
     private DateTimeImmutable $updatedAt;
     private DateTimeImmutable $enteredAt;
     private ?DateTimeImmutable $archivedAt;
@@ -39,7 +40,7 @@ final class Issue
         FieldValues $fieldValues = new FieldValues(),
         private readonly ?DateTimeImmutable $createdAt = null,
         ?WorkdirId $workdirId = null,
-        private readonly ?IssueKey $parentKey = null,
+        ?IssueKey $parentKey = null,
         int $rank = 0,
         ?DateTimeImmutable $archivedAt = null,
         private readonly ?WorkflowId $workflowId = null,
@@ -56,6 +57,7 @@ final class Issue
         $this->statusId = $statusId;
         $this->rank = $rank;
         $this->workdirId = $workdirId;
+        $this->parentKey = $parentKey;
         $this->updatedAt = $this->createdAt();
         $this->enteredAt = $this->createdAt();
         $this->archivedAt = $archivedAt;
@@ -159,6 +161,11 @@ final class Issue
     public function assignWorkdir(WorkdirId $workdirId): void
     {
         $this->workdirId = $workdirId;
+    }
+
+    public function changeParent(?IssueKey $parentKey): void
+    {
+        $this->parentKey = $parentKey;
     }
 
     public function summary(): string

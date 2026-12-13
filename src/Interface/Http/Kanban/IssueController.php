@@ -145,6 +145,8 @@ final readonly class IssueController
             $this->fieldValues($body),
             array_key_exists('readyToMerge', $body),
             JsonBody::boolean($body, 'readyToMerge'),
+            array_key_exists('parentKey', $body),
+            $this->parentKeyFrom($body),
         );
 
         return $this->responder->respond([

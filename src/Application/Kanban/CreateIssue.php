@@ -146,7 +146,7 @@ final readonly class CreateIssue
         }
         if ($parentWorkdir !== null && $parent !== null) {
             $parentType = $this->issueTypes->find($workspaceId, $parent->issueTypeId());
-            if ($parentType !== null && $parentType->level()->value() > $this->rootLevel($workspaceId, $parentType->workflowId())) {
+            if ($parentType !== null && $parentType->level()->value() > 0) {
                 return $parentWorkdir->id();
             }
         }
@@ -157,18 +157,6 @@ final readonly class CreateIssue
         $this->workdirs->add($workdir);
 
         return $workdir->id();
-    }
-
-    private function rootLevel(WorkspaceId $workspaceId, WorkflowId $workflowId): int
-    {
-        $level = PHP_INT_MAX;
-        foreach ($this->issueTypes->forWorkspace($workspaceId) as $type) {
-            if ($type->workflowId()->value() === $workflowId->value()) {
-                $level = min($level, $type->level()->value());
-            }
-        }
-
-        return $level === PHP_INT_MAX ? 0 : $level;
     }
 
     private function repositoryWorkdir(

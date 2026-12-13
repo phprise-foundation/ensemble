@@ -31,6 +31,21 @@ final readonly class ReportStage
     ) {
     }
 
+    public function feedback(Issue $issue, int $limit = 3, int $bytes = 2400): string
+    {
+        $comments = $this->comments->forIssue($issue->workspaceId(), $issue->id());
+        usort(
+            $comments,
+            static fn(IssueComment $left, IssueComment $right): int => $right->createdAt() <=> $left->createdAt(),
+        );
+        $lines = [];
+        foreach (array_slice($comments, 0, $limit) as $comment) {
+            $lines[] = $comment->author() . ': ' . $comment->body();
+        }
+
+        return mb_substr(implode("\n", $lines), 0, $bytes);
+    }
+
     public function failed(Issue $issue, string $summary, string $detail): void
     {
         $unblocker = $this->unblockerOf($issue->workspaceId());
@@ -114,17 +129,31 @@ final readonly class ReportStage
 
     public function readyToMerge(Issue $issue, string $branch): void
     {
+        $this->markReady(
+            $issue,
+            'QA passed on ' . $branch . '. Ready to merge; the branch stays until the merge.',
+            'QA passed',
+        );
+    }
+
+    public function reviewApproved(Issue $issue, string $branch): void
+    {
+        $this->markReady(
+            $issue,
+            'Review approved on ' . $branch . '. Ready to merge; the branch stays until the merge.',
+            'Review approved',
+        );
+    }
+
+    private function markReady(Issue $issue, string $body, string $summary): void
+    {
         $issue->markReadyToMerge();
         $mergeAgent = $this->mergeAgentOf($issue->workspaceId());
         if ($mergeAgent !== null) {
             $issue->assign($mergeAgent);
         }
         $this->issues->update($issue);
-        $this->comment(
-            $issue,
-            'QA passed on ' . $branch . '. Ready to merge; the branch stays until the merge.',
-            'QA passed',
-        );
+        $this->comment($issue, $body, $summary);
     }
 
     private function comment(Issue $issue, string $body, string $summary): void

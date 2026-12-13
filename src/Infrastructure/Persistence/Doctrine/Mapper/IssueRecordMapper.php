@@ -87,6 +87,7 @@ final class IssueRecordMapper
             $issue->blocked(),
             $issue->fieldValues()->all(),
             $issue->workdirId()?->value(),
+            $issue->parentKey()?->value(),
             $issue->updatedAt(),
             $issue->enteredAt(),
             $issue->rank(),

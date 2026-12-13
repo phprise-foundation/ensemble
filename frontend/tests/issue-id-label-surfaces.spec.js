@@ -14,7 +14,8 @@ vi.mock('vue-router', () => ({
 const TYPE = { id: 'task', workflowId: 'wf1', name: 'Task', color: '#4c9aff' }
 const STATUS = { id: 'todo', workflowId: 'wf1', name: 'Todo', type: 'initial', color: '#0052cc' }
 const ISSUE = {
-  id: 'KANB-1',
+  id: 'issue-uuid-1',
+  key: 'KANB-1',
   issueTypeId: TYPE.id,
   statusId: STATUS.id,
   summary: 'Colored issue id',

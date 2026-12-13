@@ -18,10 +18,13 @@ use App\Domain\Runner\BranchSyncStrategy;
 use App\Domain\Runner\CommitMessage;
 use App\Domain\Kanban\FieldValues;
 use App\Domain\Kanban\Issue;
+use App\Domain\Kanban\IssueComment;
+use App\Domain\Kanban\IssueCommentId;
 use App\Domain\Kanban\IssueEventType;
 use App\Domain\Kanban\IssueId;
 use App\Domain\Kanban\IssueTypeRepository;
 use App\Domain\Kanban\IssueType;
+use App\Domain\Kanban\IssueTypeColor;
 use App\Domain\Kanban\IssueTypeId;
 use App\Domain\Kanban\IssueKey;
 use App\Domain\Kanban\Level;
@@ -201,6 +204,7 @@ final class RunnerSweepTest extends TestCase
             Slug::fromName('Task'),
             'Task',
             new Level(1),
+            new IssueTypeColor('#57d9a3'),
         );
         $issueTypes->add($issueType);
         $this->workflowId = $workflow->id();
@@ -1260,6 +1264,22 @@ final class RunnerSweepTest extends TestCase
         self::assertStringContainsString('Definition of done', $prompt);
     }
 
+    public function testThePromptCarriesTheLatestFeedbackForTheImplementer(): void
+    {
+        $this->comments->add(new IssueComment(
+            IssueCommentId::generate(),
+            $this->workspaceId,
+            $this->issue->id(),
+            'Kento Nanami',
+            'Blocking: fix the race in readIssue.',
+        ));
+        $this->attachPending();
+        $this->sweep();
+
+        $prompt = $this->executor->prompts[0] ?? self::fail('prompt was not composed');
+        self::assertStringContainsString('Blocking: fix the race in readIssue.', $prompt);
+    }
+
     public function testAgentCommentsAreStoredWithTheAgentIdentity(): void
     {
         $this->attachPending();
@@ -1327,9 +1347,10 @@ final class RunnerSweepTest extends TestCase
         self::assertSame($this->inboxId->value(), $stored->statusId()->value());
     }
 
-    public function testReviewApprovalAdvancesWithoutPublishing(): void
+    public function testReviewApprovalMarksReadyForMergeWithoutPublishing(): void
     {
         [$reviewId] = $this->addStage('Reviewer', ['review' => true]);
+        $merger = $this->addMerger('Merger');
         $this->seedTransition($reviewId, $this->testingId, TransitionActor::Agent);
         $this->moveIssueTo($reviewId);
         $this->attachPending();
@@ -1341,9 +1362,76 @@ final class RunnerSweepTest extends TestCase
         self::assertCount(1, $runs);
         self::assertSame('succeeded', $runs[0]->state()->value);
         $stored = $this->issues->find($this->workspaceId, $this->issue->key()) ?? self::fail('issue vanished');
-        self::assertSame($this->testingId->value(), $stored->statusId()->value());
+        self::assertSame($reviewId->value(), $stored->statusId()->value());
+        self::assertTrue($stored->readyToMerge());
+        self::assertSame($merger->id()->value(), $stored->assigneeId());
         self::assertSame([], $this->vcs->published);
         self::assertCount(1, $this->vcs->discarded);
+    }
+
+    public function testChangesRequestedMovesTheIssueToFixing(): void
+    {
+        [$reviewId] = $this->addStage('Reviewer', ['review' => true]);
+        [$fixId] = $this->addStage('Fixing', ['implement' => true]);
+        $this->seedTransition($reviewId, $fixId, TransitionActor::Agent);
+        $this->moveIssueTo($reviewId);
+        $this->attachPending();
+        $this->executor->outcome = ['outcome' => 'changes_requested', 'reason' => 'needs a test'];
+
+        $this->sweep();
+
+        $runs = $this->runs->forIssue($this->workspaceId, $this->issue->id());
+        self::assertCount(1, $runs);
+        self::assertSame('succeeded', $runs[0]->state()->value);
+        $stored = $this->issues->find($this->workspaceId, $this->issue->key()) ?? self::fail('issue vanished');
+        self::assertSame($fixId->value(), $stored->statusId()->value());
+        self::assertFalse($stored->blocked());
+    }
+
+    public function testReviewStageRunsTheReviewerAndWaitsForMerge(): void
+    {
+        $teamId = new TeamId($this->teamId);
+        $coderRole = new Role(RoleId::generate(), $this->workspaceId, $teamId, 'Coder', '', false, false, implement: true);
+        $reviewRole = new Role(RoleId::generate(), $this->workspaceId, $teamId, 'Tech Lead', '', false, false, review: true);
+        $this->roleRepository->add($coderRole);
+        $this->roleRepository->add($reviewRole);
+        $reviewer = new Agent(AgentId::generate(), $this->workspaceId, $teamId, 'Reviewer', 'A teammate.');
+        $reviewer->assignRoles(new RoleIds([$reviewRole->id()]));
+        $this->agents->add($reviewer);
+        $coder = new Agent(AgentId::generate(), $this->workspaceId, $teamId, 'Coder', 'A teammate.');
+        $coder->assignRoles(new RoleIds([$coderRole->id()]));
+        $this->agents->add($coder);
+        $reviewId = StatusId::generate();
+        $this->statuses->add(new Status(
+            $reviewId,
+            $this->workspaceId,
+            $this->workflowId,
+            Slug::fromName('Review'),
+            'Review',
+            StatusType::Transitional,
+            '#4c9aff',
+            new Position(100),
+            null,
+            null,
+            new RoleIds([$coderRole->id(), $reviewRole->id()]),
+        ));
+        $this->seedTransition($reviewId, $this->testingId, TransitionActor::Agent);
+        $this->issue->assign($coder->id()->value());
+        $this->issues->update($this->issue);
+        $this->moveIssueTo($reviewId);
+        $this->attachPending();
+        $this->executor->outcome = ['outcome' => 'review_approved', 'reason' => 'looks good'];
+
+        $this->sweep();
+
+        $runs = $this->runs->forIssue($this->workspaceId, $this->issue->id());
+        self::assertCount(1, $runs);
+        self::assertSame('succeeded', $runs[0]->state()->value);
+        self::assertSame($reviewer->id()->value(), $runs[0]->agentId()->value());
+        $stored = $this->issues->find($this->workspaceId, $this->issue->key()) ?? self::fail('issue vanished');
+        self::assertSame($reviewId->value(), $stored->statusId()->value());
+        self::assertTrue($stored->readyToMerge());
+        self::assertSame([], $this->vcs->published);
     }
 
     public function testQaPassKeepsTheIssueForMerge(): void
