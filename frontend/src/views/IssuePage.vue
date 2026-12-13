@@ -3,11 +3,14 @@ import { computed, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { boardStore } from '../store/board.js'
 import { session } from '../store/session.js'
+import IssueHierarchy from '../components/IssueHierarchy.vue'
 import IssuePanel from '../components/IssuePanel.vue'
 
 const route = useRoute()
 const router = useRouter()
 const state = ref('loading')
+const hierarchy = ref({ parent: null, children: [] })
+const issue = boardStore.selectedIssue
 let latestRequest = 0
 let mounted = true
 
@@ -29,6 +32,7 @@ function releaseStaleSelection() {
 async function loadIssue(key) {
   const request = ++latestRequest
   boardStore.clearSelection()
+  hierarchy.value = { parent: null, children: [] }
   state.value = 'loading'
   if (!key) {
     state.value = 'missing'
@@ -39,6 +43,11 @@ async function loadIssue(key) {
     if (latestRequest !== request) {
       releaseStaleSelection()
       return
+    }
+    const ancestors = Array.isArray(result?.ancestors) ? result.ancestors : []
+    hierarchy.value = {
+      parent: result?.parent ?? ancestors[ancestors.length - 1] ?? null,
+      children: result?.children ?? [],
     }
     state.value = result?.issue ? 'ready' : 'missing'
   } catch (failure) {
@@ -91,6 +100,14 @@ function goBack() {
       <button type="button" class="button" @click="goBack">Back to board</button>
     </section>
 
-    <IssuePanel v-else standalone />
+    <template v-else>
+      <IssueHierarchy
+        v-if="issue"
+        :issue="issue"
+        :parent="hierarchy.parent"
+        :children="hierarchy.children"
+      />
+      <IssuePanel standalone />
+    </template>
   </div>
 </template>
