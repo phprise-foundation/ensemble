@@ -31,6 +31,21 @@ final readonly class ReportStage
     ) {
     }
 
+    public function feedback(Issue $issue, int $limit = 3, int $bytes = 2400): string
+    {
+        $comments = $this->comments->forIssue($issue->workspaceId(), $issue->id());
+        usort(
+            $comments,
+            static fn(IssueComment $left, IssueComment $right): int => $right->createdAt() <=> $left->createdAt(),
+        );
+        $lines = [];
+        foreach (array_slice($comments, 0, $limit) as $comment) {
+            $lines[] = $comment->author() . ': ' . $comment->body();
+        }
+
+        return mb_substr(implode("\n", $lines), 0, $bytes);
+    }
+
     public function failed(Issue $issue, string $summary, string $detail): void
     {
         $unblocker = $this->unblockerOf($issue->workspaceId());
