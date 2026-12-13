@@ -11,6 +11,7 @@ use App\Domain\Tenancy\WorkspaceId;
 use App\Infrastructure\Persistence\Doctrine\Entity\MembershipRecord;
 use App\Infrastructure\Persistence\Doctrine\Entity\WorkspaceRecord;
 use App\Infrastructure\Persistence\Doctrine\Mapper\WorkspaceRecordMapper;
+use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Override;
 
@@ -47,6 +48,23 @@ final readonly class DoctrineWorkspaceRepository implements WorkspaceRepository
         $record = $this->entityManager->find(WorkspaceRecord::class, $id->value());
 
         return $record === null ? null : $this->mapper->toDomain($record);
+    }
+
+    #[Override]
+    public function findForUpdate(WorkspaceId $id): ?Workspace
+    {
+        /** @var WorkspaceRecord|null $record */
+        $record = $this->entityManager
+            ->createQueryBuilder()
+            ->select('w')
+            ->from(WorkspaceRecord::class, 'w')
+            ->where('w.id = :id')
+            ->setParameter('id', $id->value())
+            ->getQuery()
+            ->setLockMode(LockMode::PESSIMISTIC_WRITE)
+            ->getOneOrNullResult();
+
+        return $record instanceof WorkspaceRecord ? $this->mapper->toDomain($record) : null;
     }
 
     #[Override]

@@ -6,6 +6,7 @@ import { toast } from '../store/toast.js'
 import { useFocusFallback } from '../composables/useFocusFallback.js'
 import { useDialogFocus } from '../composables/useDialogFocus.js'
 import AppIcon from './AppIcon.vue'
+import EmptyState from './EmptyState.vue'
 import ToggleSwitch from './ToggleSwitch.vue'
 import MarkdownTextarea from './MarkdownTextarea.vue'
 import ProfileAdvancedEditor from './ProfileAdvancedEditor.vue'
@@ -30,6 +31,9 @@ const items = computed(() => {
   const base = props.schema.items ? props.schema.items() : boardStore.state[props.schema.collection] || []
   return props.schema.filter ? base.filter(props.schema.filter) : base
 })
+const empty = computed(() => props.schema.empty ?? {})
+const emptyMessage = computed(() => empty.value.message ?? `No ${props.schema.title.toLowerCase()} yet.`)
+const emptyActionLabel = computed(() => empty.value.actionLabel ?? `New ${props.schema.singular}`)
 const editing = ref(false)
 const draft = ref({})
 const error = ref('')
@@ -246,7 +250,12 @@ async function remove(row) {
           <span v-for="flag in trueFlags(row)" :key="flag.key" class="chip">{{ flag.label }}</span>
         </div>
       </article>
-      <p v-if="!items.length" class="muted pad">Nothing here yet.</p>
+      <EmptyState
+        v-if="!items.length"
+        :message="emptyMessage"
+        :action-label="emptyActionLabel"
+        @action="openCreate"
+      />
     </div>
 
     <div v-if="editing" class="modal" @click.self="editing = false">

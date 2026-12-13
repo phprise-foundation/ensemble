@@ -53,6 +53,8 @@ final readonly class WorkflowController
             $workspaceId,
             $key === null || $key === '' ? Slug::fromName($name) : new Slug($key),
             $name,
+            JsonBody::integer($body, 'priority') ?? 10,
+            JsonBody::integer($body, 'wipLimit'),
         );
 
         return $this->responder->respond(['workflow' => $this->presenter->present($workflow)], 201);
@@ -78,6 +80,9 @@ final readonly class WorkflowController
                 $workspaceId,
                 $id,
                 JsonBody::string($body, 'name'),
+                JsonBody::integer($body, 'priority'),
+                JsonBody::integer($body, 'wipLimit'),
+                array_key_exists('wipLimit', $body),
             )),
         ]);
     }

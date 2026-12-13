@@ -10,6 +10,7 @@ final readonly class Outcome
         public readonly bool $ok,
         public readonly string $message,
         public readonly ?UsageReport $usage = null,
+        public readonly bool $budgetReached = false,
     ) {
     }
 
@@ -21,5 +22,10 @@ final readonly class Outcome
     public static function failed(string $message, ?UsageReport $usage = null): self
     {
         return new self(false, $message, $usage);
+    }
+
+    public static function budgetReached(string $message, ?UsageReport $usage = null): self
+    {
+        return new self(false, $message, $usage, true);
     }
 }

@@ -164,7 +164,8 @@ watch([sidebarCollapsed, copilotOpen, consoleOpen, consoleHeight], ([collapsed, 
 </script>
 
 <template>
-  <div class="app" v-if="session.signedIn">
+  <RouterView v-if="route.meta.public" />
+  <div class="app" v-else-if="session.signedIn">
     <AppSidebar :open="sidebarOpen" :is-mobile="isMobile" :narrow="isNarrow" :collapsed="sidebarCollapsed" @close="sidebarOpen = false" />
     <div v-if="sidebarOpen && isMobile" class="scrim" @click="sidebarOpen = false"></div>
 

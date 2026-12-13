@@ -21,6 +21,8 @@ interface PullRequests
         ?string $commitMessage = null,
     ): MergeResult;
 
+    public function state(Workdir $workdir, string $url): PullRequestState;
+
     public function deleteBranch(Workdir $workdir, string $branch): Outcome;
 
     public function comment(Workdir $workdir, int $number, string $body): Outcome;

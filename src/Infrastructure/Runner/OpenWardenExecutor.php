@@ -71,7 +71,7 @@ final readonly class OpenWardenExecutor implements AgentExecutor
             return Outcome::succeeded($this->trim($result['output']), $result['usage']);
         }
         if ($result['exit'] === 3) {
-            return Outcome::failed('the run reached its cost budget', $result['usage']);
+            return Outcome::budgetReached('the run reached its cost budget', $result['usage']);
         }
 
         return Outcome::failed('open-warden failed: ' . $this->trim($result['output']), $result['usage']);

@@ -219,6 +219,66 @@ bootstrap. Development PostgreSQL is provisioned by `docker-compose.dev.yml`
 (never used in production). The legacy SQLite board remains isolated and will
 be removed when the workspace workflow API and the frontend cutover land.
 
+## Invitations (self-service bootstrap)
+
+Until public self-service exists, an admin bootstraps a client with a
+single-use invitation. `Domain/Tenancy/Invitation` stores the SHA-256 hash of
+the token (never the token), the trial credit, the expiry (24h by default) and,
+after use, the user and workspace it created. `DoctrineInvitationRepository`
+locks the token row with `PESSIMISTIC_WRITE`, so two concurrent acceptances
+cannot both succeed; a failed acceptance (for example a duplicate login) rolls
+the provision back and leaves the invitation usable.
+
+The endpoints are `POST /api/invites` (global admin only) and the public
+`GET /api/invites/{token}` + `POST /api/invites/{token}/accept`. Acceptance
+creates the user, the workspace with the guest as owner, the trial bonus for
+`creditMicros` (`grantBonus`, 30 days) and seeds the workspace defaults, then
+returns a session token so the guest lands signed in. `ProvisionWorkspace`
+holds the shared creation rules for `CreateWorkspace` and the invitation flow.
+The returned URL is built from `ENSEMBLE_APP_URL` (falling back to the request
+host) and targets the SPA route `/app/#/invite/{token}`.
+
+## Admin impersonation
+
+Until a user-management panel exists, an admin can sign in as another user by
+sending `<user_login>/<admin_login>` as the login and the admin password to
+`POST /api/auth/login`. `ImpersonateUser` validates that the second login is an
+admin and that the password matches that admin, then issues a session for the
+target user. Unknown targets, non-admin impersonators and wrong passwords all
+return the same `401`; a malformed value (not exactly one slash) is `422`. The
+session records the admin in `sessions.impersonator_id` and expires in 8 hours;
+normal logins keep their 30-day session.
+
+## API route catalog and OpenAPI
+
+`RouteCatalog` is the single list of HTTP routes (method, path, handler, auth,
+summary, tag) for the tenancy API and the legacy board API. `bin/routes` reads it
+directly, with `--json`, `--method` and `--path` filters, so discovery never
+depends on a generated artifact. A contract test compares the catalog with the
+actions dispatched by `TenancyRouter` and reflects every handler, which makes a
+new route without a catalog entry fail the suite.
+
+`OpenApiSpec` turns the catalog into an OpenAPI 3.1 document (bearer and legacy
+board security schemes, path parameters and generic error responses).
+`bin/openapi` writes `var/api/openapi.yaml` and `.json` at build time; the files
+stay outside the web root. The runtime document is served only to admins at
+`GET /api/docs/openapi.json`, and the SPA exposes it at `/api-reference` with
+Scalar. Scalar is configured with `hiddenClients` for every stack and
+`defaultHttpClient: http/http1.1`, so only the REST/HTTP example is rendered.
+
+## Trial credit adjustments
+
+`Workspace` trial credit remains a single bonus with one `bonusExpiresAt`.
+`POST /api/workspaces/{workspace}/credits/trial` (admin only) adds to
+`bonusMicros` without touching the expiry; `.../trial/remove` subtracts from the
+remaining balance and rejects an over-removal with `409`. Paid workspaces and
+expired trials return `409`; normal removal never reduces below zero. The
+`credit_adjustments` ledger records the actor, kind (`trial_grant`, `trial_add`,
+`trial_remove`), amount, optional reason and the resulting bonus snapshot in the
+same transaction as the workspace update, which is locked with
+`PESSIMISTIC_WRITE`. The initial grant written by `ProvisionWorkspace` is
+recorded too.
+
 ## Kanban workflow model (P1)
 
 The product workflow lives in `Domain/Kanban`: `Workflow`, `IssueType`,
@@ -250,6 +310,26 @@ sequence (`PREFIX-N`), validate custom field values against the issue type's
 definitions, and append status history on every move. Comments are separate
 records; the issue detail returns both. `DoctrineIssueKeyGenerator` locks the
 workspace sequence row before issuing the next key.
+
+Workflows carry an explicit `priority` (lower runs first), editable in the
+workflow editors. Issues carry a per-workflow `rank`, unique in
+`(workflow_id, rank)`, which is only the tie-break **within the same status**:
+the display and the runner order by workflow priority, `status.position`
+descending, then `rank` ascending. Dragging across columns changes only the
+status; dragging inside a column reorders the rank. The ordering migration
+renames the old per-status `position` to `rank`, adds `workflow_id` and
+backfills both preserving the previous visual order; the runner query joins the
+workflow through the issue type so legacy rows still participate until the
+backfill runs.
+
+Workflow WIP (`workflows.wip_limit`) counts issues in transitional statuses and
+only blocks an issue **entering** that set from initial/final; an issue already
+in a transitional status can keep advancing. Status WIP
+(`statuses.wip_limit`) is optional and counts the target status on entry. The
+board rejects a violating move with `409`; the runner leaves the card in place,
+stores `issues.pending_status_id` and retries only the transition (never the
+agent) until the limit frees. Tasks in another workflow (for example hotfix
+subtasks in the subtask workflow) are not counted.
 
 ## Teams, roles and profiles (P2a)
 
@@ -510,6 +590,21 @@ the charged cost since midnight and the requests/tokens of the last minute from
 run (the same reason is deduplicated). Below the budget, the remaining USD is
 sent to open-warden as `--budget`, so a single run cannot overshoot the daily
 limit.
+
+Each model also declares `internal.run_budget_micros`, a **provider-cost
+safety quota** for one agent + issue + status + day. It is intentionally not
+exposed by `/api/models` or the UI. The run budget is the minimum of the
+remaining quota, the available workspace credit converted by `budget_factor`,
+and the remaining agent daily budget. The run records the status it started in
+so the ledger can sum actual cost per agent/issue/status/day. The workspace
+reservation stays on the expected run cost (not the quota), so a large quota
+does not freeze the balance.
+
+When the quota is exhausted, the runner blocks the issue (`blocked` flag),
+assigns the unblocker and writes a generic comment; blocked issues are skipped
+by the sweep, so the run is not retried. A budget exit caused by the workspace
+balance or the agent daily budget is **not** a quota overflow and keeps the
+normal retry/skip behavior.
 
 ## Workspace defaults
 

@@ -11,6 +11,12 @@ describe('StatusBadge', () => {
     expect(wrapper.find('.status-badge-name').text()).toBe('Active')
   })
 
+  it('exposes the full name as the title', () => {
+    const wrapper = render({ id: 'review', name: 'In review', color: '#f0b429' })
+
+    expect(wrapper.attributes('title')).toBe('In review')
+  })
+
   it('exposes the status color as a CSS variable', () => {
     const wrapper = render({ id: 'active', name: 'Active', color: '#2fbf71' })
 

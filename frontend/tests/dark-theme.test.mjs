@@ -84,7 +84,7 @@ const frozenLight = {
   '--surface-3': '#e9ecf1',
   '--border': '#dfe1e6',
   '--text': '#172b4d',
-  '--muted': '#576279',
+  '--muted': '#5c6a80',
   '--accent': '#0052cc',
   '--accent-contrast': '#ffffff',
 }
