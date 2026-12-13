@@ -8,6 +8,7 @@ import FieldLimit from './FieldLimit.vue'
 import FieldValueInput from './FieldValueInput.vue'
 import MarkdownText from './MarkdownText.vue'
 import MarkdownTextarea from './MarkdownTextarea.vue'
+import IssueBreadcrumb from './IssueBreadcrumb.vue'
 import IssueChildren from './IssueChildren.vue'
 import IssueHistory from './IssueHistory.vue'
 import StatusBadge from './StatusBadge.vue'
@@ -646,6 +647,8 @@ async function submitComment() {
         <AppIcon name="close" size="20" />
       </button>
     </header>
+
+    <IssueBreadcrumb :ancestors="issue.ancestors ?? []" />
 
     <div v-if="issue.archived" class="panel-archived">
       <AppIcon name="warning" size="16" />
