@@ -7,6 +7,7 @@ const issueOf = (issueId) => state.issues.find((issue) => issue.id === issueId)
 const presented = (payload) => normalizeEntity('issues', payload?.issue ?? payload ?? null)
 const orderKeyOf = (issue) => issue.rank ?? 0
 const statusPositionOf = (issue) => boardStore.status(issue.statusId)?.position ?? 0
+let latestRead = 0
 
 const REAL_ROUTES = {
   workspaces: { key: 'workspace', path: () => '/api/workspaces', editPath: (data) => `/api/workspaces/${data.id}` },
@@ -77,6 +78,15 @@ function normalizeEntity(collection, entity) {
 
 function entityById(collection, id) {
   return (state[collection] ?? []).find((item) => item.id === id) ?? null
+}
+
+function upsertIssue(issue) {
+  const index = state.issues.findIndex((candidate) => candidate.id === issue.id)
+  if (index < 0) {
+    state.issues.push(issue)
+    return
+  }
+  state.issues.splice(index, 1, { ...state.issues[index], ...issue })
 }
 
 function realPayload(collection, data) {
@@ -398,6 +408,32 @@ export const boardStore = {
     const issue = presented(payload)
     await boardStore.selectFound(issue, payload)
     return issueOf(issue.id)
+  },
+
+  async readIssue(issueKey) {
+    const read = ++latestRead
+    try {
+      const payload = await request('GET', scoped(`/issues/${encodeURIComponent(issueKey)}`))
+      const issue = presented(payload)
+      if (!issue) {
+        return { issue: null, parent: null, children: [] }
+      }
+      upsertIssue(issue)
+      if (latestRead === read) {
+        state.selectedIssueId = issue.id
+      }
+      await hydrateIssue(issueOf(issue.id))
+      return {
+        issue: issueOf(issue.id),
+        parent: normalizeEntity('issues', payload?.parent ?? null),
+        children: (payload?.children ?? []).map((child) => normalizeEntity('issues', child)),
+      }
+    } catch (failure) {
+      if (failure?.status !== 404 && failure?.status !== 403) {
+        throw failure
+      }
+      return { issue: null, parent: null, children: [] }
+    }
   },
 
   async loadBacklog(boardId) {

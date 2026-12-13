@@ -53,8 +53,9 @@ const flush = async () => {
   await nextTick()
 }
 
-function mountPanel() {
+function mountPanel(props = {}) {
   return mount(IssuePanel, {
+    props,
     global: { stubs: { AppIcon: true } },
     attachTo: document.body,
   })
@@ -82,6 +83,39 @@ describe('IssuePanel focus', () => {
 
     expect(document.activeElement).toBe(wrapper.find('.issue-panel').element)
     wrapper.unmount()
+    state.issues = []
+    state.selectedIssueId = null
+  })
+
+  it('keeps the archived banner and restore action for an archived issue', async () => {
+    state.issues = [{ ...issue, archived: true, archivedAt: '2026-12-08T10:00:00+00:00' }]
+    state.selectedIssueId = issue.id
+    const wrapper = mountPanel()
+    await flush()
+
+    expect(wrapper.find('.panel-archived').exists()).toBe(true)
+    expect(wrapper.find('.panel-archived').text()).toContain('Archived')
+    expect(wrapper.find('.panel-archive').text()).toContain('Restore issue')
+
+    wrapper.unmount()
+    state.issues = []
+    state.selectedIssueId = null
+  })
+
+  it('hides the close control only in standalone mode', async () => {
+    state.issues = [issue]
+    state.selectedIssueId = issue.id
+    const boardPanel = mountPanel()
+    await flush()
+    expect(boardPanel.find('[aria-label="Close"]').exists()).toBe(true)
+    boardPanel.unmount()
+
+    const standalonePanel = mountPanel({ standalone: true })
+    await flush()
+    expect(standalonePanel.find('.issue-panel').classes()).toContain('standalone')
+    expect(standalonePanel.find('[aria-label="Close"]').exists()).toBe(false)
+    standalonePanel.unmount()
+
     state.issues = []
     state.selectedIssueId = null
   })
