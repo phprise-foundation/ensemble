@@ -1,5 +1,24 @@
 # STATE
 
+## P0a.1 — publish seguro e primeira medição (2026-12-13)
+
+**Release v0.70.1.**
+
+- O runner roda como root e os workdirs pertencem a `www-data`; o publish do
+  KAN-50 falhou com `detected dubious ownership`. O `GitClient` agora passa
+  `-c safe.directory=*` em todo comando git e o entrypoint registra
+  `safe.directory=*` global no boot. No container em produção o ajuste também
+  foi aplicado ao vivo para não travar os runs em andamento.
+- **Primeira medição com open-warden v0.12.0 + Lite 64K + prompt anti-releitura
+  (KAN-50, coding): 46 requests, 36.824 input tokens, US$ 0,0175.** Antes, os
+  mesmos cards gastavam 193–288 requests, ~1M input e US$ 0,20. A compactação
+  e o contexto maior cortaram o custo em ~10×.
+- O stage `reviewing` do KAN-50 rodou com o **Tech Lead** (Kento) e pediu
+  mudanças, movendo para `fixing` — o fix de review do #302 está funcionando
+  em produção.
+- O PR #306 do KAN-50 está `CONFLICTING` com a `main`; o fixing run está
+  tratando. Bar: **331 PHPUnit / 3390 assertions**, Psalm 1.
+
 ## P0a — contextos maiores e anti-releitura (2026-12-13)
 
 **Release v0.70.0. P-1 (open-warden v0.12.0) já em produção.**
