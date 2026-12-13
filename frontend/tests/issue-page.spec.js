@@ -204,4 +204,21 @@ describe('IssuePage route changes', () => {
 
     expect(ctx.boardStore.clearSelection).toHaveBeenCalled()
   })
+
+  it('clears a selection that resolves after the page is left', async () => {
+    let resolveLate
+    ctx.boardStore.readIssue.mockReturnValue(new Promise((resolve) => {
+      resolveLate = resolve
+    }))
+    const wrapper = mountPage()
+
+    await settle()
+    wrapper.unmount()
+    ctx.boardStore.clearSelection.mockClear()
+
+    resolveLate({ issue: { id: 'KANB-2' } })
+    await settle()
+
+    expect(ctx.boardStore.clearSelection).toHaveBeenCalled()
+  })
 })

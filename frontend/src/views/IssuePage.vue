@@ -9,6 +9,7 @@ const route = useRoute()
 const router = useRouter()
 const state = ref('loading')
 let latestRequest = 0
+let mounted = true
 
 const issueKey = computed(() =>
   typeof route.params.issueId === 'string' ? route.params.issueId : '',
@@ -18,6 +19,12 @@ const backToBoard = computed(() => {
   const boardId = boardStore.state.boardId || boardStore.state.boards?.[0]?.id
   return boardId ? `/boards/${boardId}` : '/boards'
 })
+
+function releaseStaleSelection() {
+  if (!mounted) {
+    boardStore.clearSelection()
+  }
+}
 
 async function loadIssue(key) {
   const request = ++latestRequest
@@ -30,11 +37,13 @@ async function loadIssue(key) {
   try {
     const result = await boardStore.readIssue(key)
     if (latestRequest !== request) {
+      releaseStaleSelection()
       return
     }
     state.value = result?.issue ? 'ready' : 'missing'
   } catch (failure) {
     if (latestRequest !== request) {
+      releaseStaleSelection()
       return
     }
     state.value = failure?.status === 404 || failure?.status === 403 ? 'missing' : 'error'
@@ -56,6 +65,7 @@ watch(
 )
 
 onUnmounted(() => {
+  mounted = false
   latestRequest++
   boardStore.clearSelection()
 })
