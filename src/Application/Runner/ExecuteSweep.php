@@ -601,7 +601,7 @@ final readonly class ExecuteSweep
             ? RoleCapabilities::fromRoles([$role])
             : RoleCapabilities::fromRoles($roles);
         $childTypes = $this->childTypeKeys($workspaceId, $issue);
-        $prompt = $this->prompts->compose($workspaceId, $agent, $issue, $status, $role, $capabilities, $childTypes);
+        $prompt = $this->prompts->compose($workspaceId, $agent, $issue, $status, $role, $capabilities, $childTypes, $this->report->feedback($issue));
         $profile = $this->profiles->execute($workspaceId, $agent->profileId());
         $profilePath = $this->profileFile($agent, $profile);
         $run = $requested ?? new Run(

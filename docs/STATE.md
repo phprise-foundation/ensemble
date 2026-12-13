@@ -16,6 +16,10 @@
 - O stage `reviewing` do KAN-50 rodou com o **Tech Lead** (Kento) e pediu
   mudanças, movendo para `fixing` — o fix de review do #302 está funcionando
   em produção.
+- O fixer não via o "Blocking" do review: o prompt não incluía comentários, e
+  o KAN-50 entrou em loop `fixing ↔ reviewing`. O `ReportStage::feedback`
+  agora injeta os 3 comentários mais recentes (até 2.400 chars) no prompt do
+  implementador.
 - O PR #306 do KAN-50 está `CONFLICTING` com a `main`; o fixing run está
   tratando. Bar: **331 PHPUnit / 3390 assertions**, Psalm 1.
 

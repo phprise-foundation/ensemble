@@ -22,6 +22,7 @@ final readonly class PromptComposer
         Role $role,
         RoleCapabilities $capabilities,
         array $childTypes = [],
+        string $feedback = '',
     ): string {
         return rtrim(implode("\n", array_filter([
             '# ' . $issue->key()->value() . ' — ' . $issue->summary(),
@@ -31,12 +32,19 @@ final readonly class PromptComposer
             'Always write user-facing comments, notes and messages in ' . $agent->language() . '.',
             'Install dependencies with dist/offline modes (for example composer install --prefer-dist and npm ci) and do not leave vendor, node_modules or build artifacts behind; the runner reclaims them after the run.',
             'For questions about your appearance or personal details, run `ens profile physical` (or `communication`, `personality`, `interests`). Do not load your profile for technical work; user-facing comments and descriptions are stylized by the platform.',
-            $this->stageBlock($issue, $status, $role, $capabilities, $childTypes),
+            $this->stageBlock($issue, $status, $role, $capabilities, $childTypes, $feedback),
         ])));
     }
 
     /** @param list<string> $childTypes */
-    private function stageBlock(Issue $issue, Status $status, Role $role, RoleCapabilities $capabilities, array $childTypes): string
+    private function stageBlock(
+        Issue $issue,
+        Status $status,
+        Role $role,
+        RoleCapabilities $capabilities,
+        array $childTypes,
+        string $feedback,
+    ): string
     {
         $lines = [
             '## Your stage',
@@ -57,6 +65,10 @@ final readonly class PromptComposer
             $lines[] = 'Do not re-read a file you already read in this run; use `grep -n`/`rg` and `sed -n \'1,40p\'` to load only the needed region.';
             $lines[] = 'Run the relevant tests before you finish; the definition of done includes passing checks.';
             $lines[] = 'Keep the diff minimal: change only what the issue requires and do not reformat or rewrite unrelated code.';
+            if ($feedback !== '') {
+                $lines[] = '## Recent feedback';
+                $lines[] = $feedback;
+            }
             $lines[] = 'Definition of done: the requested change is implemented and the relevant checks pass.';
         } elseif ($capabilities->review()) {
             $lines[] = 'Review the current branch/PR. You may read the diff and run read-only commands. Do not edit files, commit, push, merge or deploy.';

@@ -18,6 +18,8 @@ use App\Domain\Runner\BranchSyncStrategy;
 use App\Domain\Runner\CommitMessage;
 use App\Domain\Kanban\FieldValues;
 use App\Domain\Kanban\Issue;
+use App\Domain\Kanban\IssueComment;
+use App\Domain\Kanban\IssueCommentId;
 use App\Domain\Kanban\IssueEventType;
 use App\Domain\Kanban\IssueId;
 use App\Domain\Kanban\IssueTypeRepository;
@@ -1258,6 +1260,22 @@ final class RunnerSweepTest extends TestCase
         self::assertStringContainsString('ens comment --body', $prompt);
         self::assertStringContainsString('in en', $prompt);
         self::assertStringContainsString('Definition of done', $prompt);
+    }
+
+    public function testThePromptCarriesTheLatestFeedbackForTheImplementer(): void
+    {
+        $this->comments->add(new IssueComment(
+            IssueCommentId::generate(),
+            $this->workspaceId,
+            $this->issue->id(),
+            'Kento Nanami',
+            'Blocking: fix the race in readIssue.',
+        ));
+        $this->attachPending();
+        $this->sweep();
+
+        $prompt = $this->executor->prompts[0] ?? self::fail('prompt was not composed');
+        self::assertStringContainsString('Blocking: fix the race in readIssue.', $prompt);
     }
 
     public function testAgentCommentsAreStoredWithTheAgentIdentity(): void

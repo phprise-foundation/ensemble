@@ -29,6 +29,24 @@ final class PromptComposerTest extends TestCase
 {
     public function testTheImplementStageReadsThePlanAndAvoidsReReading(): void
     {
+        $prompt = $this->compose();
+
+        self::assertStringContainsString('.ens/plans/KAN-1.md', $prompt);
+        self::assertStringContainsString('Do not re-read a file', $prompt);
+        self::assertStringContainsString('Run the relevant tests', $prompt);
+        self::assertStringContainsString('Keep the diff minimal', $prompt);
+    }
+
+    public function testTheImplementStageIncludesTheLatestFeedback(): void
+    {
+        $prompt = $this->compose('Kento Nanami: Blocking: fix the race in readIssue.');
+
+        self::assertStringContainsString('## Recent feedback', $prompt);
+        self::assertStringContainsString('Blocking: fix the race in readIssue.', $prompt);
+    }
+
+    private function compose(string $feedback = ''): string
+    {
         $workspaceId = new WorkspaceId(bin2hex(random_bytes(16)));
         $teamId = new TeamId(bin2hex(random_bytes(16)));
         $role = new Role(RoleId::generate(), $workspaceId, $teamId, 'Coder', '', false, false, implement: true);
@@ -55,18 +73,14 @@ final class PromptComposerTest extends TestCase
             'admin',
         );
 
-        $prompt = (new PromptComposer())->compose(
+        return (new PromptComposer())->compose(
             $workspaceId,
             $agent,
             $issue,
             $status,
             $role,
             RoleCapabilities::fromRoles([$role]),
+            feedback: $feedback,
         );
-
-        self::assertStringContainsString('.ens/plans/KAN-1.md', $prompt);
-        self::assertStringContainsString('Do not re-read a file', $prompt);
-        self::assertStringContainsString('Run the relevant tests', $prompt);
-        self::assertStringContainsString('Keep the diff minimal', $prompt);
     }
 }
