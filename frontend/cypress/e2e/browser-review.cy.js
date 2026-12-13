@@ -299,7 +299,7 @@ describe('browser review: editors, columns and history', () => {
     cy.then(() => {
       cy.wsRequest('GET', '/issues').then((response) => {
         const moved = response.body.issues.find((issue) => issue.key === movedKey)
-        expect(moved.position, JSON.stringify(moved)).to.eq(0)
+        expect(moved.rank, JSON.stringify(moved)).to.eq(1)
       })
     })
   })

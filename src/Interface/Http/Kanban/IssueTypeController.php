@@ -100,6 +100,7 @@ final readonly class IssueTypeController
                 JsonBody::string($body, 'name'),
                 $level === null ? null : new Level($level),
                 $position === null ? null : new Position($position),
+                JsonBody::string($body, 'color'),
             )),
         ]);
     }

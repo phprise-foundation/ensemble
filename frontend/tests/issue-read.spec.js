@@ -87,4 +87,29 @@ describe('boardStore.readIssue', () => {
 
     await expect(boardStore.readIssue('KANB-2')).rejects.toThrow('Boom')
   })
+
+  it('keeps the latest selection when an older read resolves late', async () => {
+    let resolveOlder
+    const older = new Promise((resolve) => {
+      resolveOlder = resolve
+    })
+    mocks.request.mockImplementation(async (method, path) => {
+      if (path === '/api/workspaces/w1/issues/KANB-2') {
+        return older
+      }
+      if (path === '/api/workspaces/w1/issues/KANB-3') {
+        return { issue: { id: 'uuid-3', key: 'KANB-3', summary: 'Latest' } }
+      }
+      return emptyDetails(path)
+    })
+
+    const olderRead = boardStore.readIssue('KANB-2')
+    await boardStore.readIssue('KANB-3')
+    expect(boardStore.state.selectedIssueId).toBe('KANB-3')
+
+    resolveOlder({ issue: { ...ISSUE, summary: 'Older' } })
+    await olderRead
+
+    expect(boardStore.state.selectedIssueId).toBe('KANB-3')
+  })
 })

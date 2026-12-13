@@ -68,7 +68,7 @@ final readonly class CreateAgent
         }
         $this->guardRoles($workspaceId, $roleIds);
         $this->guardProfile($workspaceId, $profileId);
-        $this->guardLimits($model, $dailyBudgetMicros, $requestsPerMinute, $tokensPerMinute);
+        $this->guardLimits($model, $requestsPerMinute, $tokensPerMinute);
 
         $agent = new Agent(
             AgentId::generate(),
@@ -97,14 +97,13 @@ final readonly class CreateAgent
         return $agent;
     }
 
-    private function guardLimits(string $model, int $dailyBudgetMicros, int $requestsPerMinute, int $tokensPerMinute): void
+    private function guardLimits(string $model, int $requestsPerMinute, int $tokensPerMinute): void
     {
         $limits = $this->catalog->resolve($model)->limits();
-        $exceeds = ($dailyBudgetMicros > 0 && $dailyBudgetMicros > $limits->dailyBudgetMicros())
-            || ($requestsPerMinute > 0 && $requestsPerMinute > $limits->requestsPerMinute())
+        $exceeds = ($requestsPerMinute > 0 && $requestsPerMinute > $limits->requestsPerMinute())
             || ($tokensPerMinute > 0 && $tokensPerMinute > $limits->tokensPerMinute());
         if ($exceeds) {
-            throw new ValidationException('limits', 'The agent limits must not exceed the model limits.');
+            throw new ValidationException('limits', 'The agent rate limits must not exceed the model limits.');
         }
     }
 

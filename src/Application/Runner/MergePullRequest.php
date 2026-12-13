@@ -26,6 +26,7 @@ use App\Domain\Tenancy\User;
 use App\Domain\Tenancy\WorkspaceId;
 use App\Domain\Vcs\MergeResult;
 use App\Domain\Vcs\PullRequests;
+use App\Domain\Vcs\PullRequestState;
 
 final readonly class MergePullRequest
 {
@@ -69,11 +70,14 @@ final readonly class MergePullRequest
 
         [$url, $implementerId] = $this->pullRequest($workspaceId, $issue, $workdir);
         $number = $this->pullRequestNumber($url);
+        $state = $this->pullRequests->state($workdir, $url);
+        if (! $state->ready()) {
+            throw new ConflictException($this->stateFailure($state, $url));
+        }
         $implementer = $this->agents->find($workspaceId, $implementerId);
         $implementerName = $implementer?->name() ?? 'agent';
 
         $target = $this->doneStatus($workspaceId, $issue);
-        $this->moveIssue->assertCanMove($issue, $target);
 
         $branch = $workdir->branch()?->value() ?? '';
         $mergeTitle = $this->mergeCommitTitle($issue, $implementerName, $branch, $number);
@@ -87,7 +91,7 @@ final readonly class MergePullRequest
             throw new ConflictException($this->mergeFailure($merge, $url));
         }
 
-        $moved = $this->moveIssue->execute($actor, $workspaceId, $key, $target->id());
+        $moved = $this->moveIssue->complete($actor, $workspaceId, $key, $target->id());
         $branchDeleted = false;
         $branchNote = '';
         if ($branch !== '') {
@@ -115,6 +119,70 @@ final readonly class MergePullRequest
                 'branchDeleted' => $branchDeleted,
             ],
         ];
+    }
+
+    /** @return array<string, mixed> */
+    public function state(User $actor, WorkspaceId $workspaceId, IssueKey $key): array
+    {
+        $this->guard->assertManager($actor, $workspaceId);
+        $issue = $this->readIssue->execute($actor, $workspaceId, $key);
+        $workdirId = $issue->workdirId();
+        $workdir = $workdirId === null ? null : $this->workdirs->find($workspaceId, $workdirId);
+        if ($workdir === null) {
+            return $this->stateResponse(false, null, null, 'The issue has no workdir.');
+        }
+        if ($workdir->ownerIssueId()->value() !== $issue->id()->value()) {
+            return $this->stateResponse(false, null, null, 'This issue shares the work branch of its parent; merge the Story that owns the branch.');
+        }
+        if (! $issue->readyToMerge()) {
+            return $this->stateResponse(false, null, null, 'The issue is not ready to merge.');
+        }
+        $url = $this->existingPullRequest($workspaceId, $issue);
+        if ($url === null) {
+            return $this->stateResponse(false, null, null, 'The pull request is not open yet.');
+        }
+        $state = $this->pullRequests->state($workdir, $url);
+
+        return $this->stateResponse(true, $url, $state, '');
+    }
+
+    /** @return array<string, mixed> */
+    private function stateResponse(bool $canMerge, ?string $url, ?PullRequestState $state, string $reason): array
+    {
+        $state ??= PullRequestState::unknown((string) $url, $reason === '' ? 'The pull request is not ready.' : $reason);
+
+        return [
+            'canMerge' => $canMerge,
+            'url' => $url,
+            'state' => $state->state(),
+            'mergeable' => $state->mergeable(),
+            'mergeStateStatus' => $state->mergeStateStatus(),
+            'conflicts' => $state->conflicts(),
+            'ready' => $canMerge && $state->ready(),
+            'reason' => $reason !== '' ? $reason : $state->reason(),
+        ];
+    }
+
+    private function existingPullRequest(WorkspaceId $workspaceId, Issue $issue): ?string
+    {
+        foreach (array_reverse($this->runs->forIssue($workspaceId, $issue->id())) as $run) {
+            $url = $run->pullRequestUrl();
+            if ($url !== null) {
+                return $url;
+            }
+        }
+
+        return null;
+    }
+
+    private function stateFailure(PullRequestState $state, string $url): string
+    {
+        $reason = rtrim($state->reason(), " \t\n\r.") . '.';
+        if ($state->conflicts()) {
+            return $reason . ' Resolve them at ' . $url . ' and try again.';
+        }
+
+        return $reason . ' Pull request: ' . $url;
     }
 
     private function mergeFailure(MergeResult $merge, string $url): string

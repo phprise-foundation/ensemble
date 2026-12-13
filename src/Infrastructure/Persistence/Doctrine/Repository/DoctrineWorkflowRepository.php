@@ -99,7 +99,7 @@ final readonly class DoctrineWorkflowRepository implements WorkflowRepository
             ->from(WorkflowRecord::class, 'w')
             ->where('w.workspaceId = :workspaceId')
             ->setParameter('workspaceId', $workspaceId->value())
-            ->orderBy('w.name', 'ASC')
+            ->orderBy('w.priority', 'ASC')->addOrderBy('w.name', 'ASC')
             ->getQuery()
             ->getResult();
 

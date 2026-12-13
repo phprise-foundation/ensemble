@@ -79,6 +79,16 @@ describe('Avatar', () => {
     decorative.unmount()
   })
 
+  it('accepts an explicit accessible label while keeping the default', () => {
+    const custom = mount(Avatar, { props: { name: '?', label: 'Unassigned' } })
+    expect(custom.attributes('aria-label')).toBe('Unassigned')
+    custom.unmount()
+
+    const fallback = mount(Avatar, { props: { name: 'Vivy' } })
+    expect(fallback.attributes('aria-label')).toBe('Avatar de Vivy')
+    fallback.unmount()
+  })
+
   it('cai no fallback quando a imagem falha e volta ao trocar a foto', async () => {
     const wrapper = mount(Avatar, { props: { name: 'Vivy', image: IMAGE } })
     expect(wrapper.find('img').exists()).toBe(true)

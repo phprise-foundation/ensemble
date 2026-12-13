@@ -26,16 +26,21 @@ final class SessionRecord
     #[ORM\Column(name: 'created_at', type: 'datetime_immutable')]
     private DateTimeImmutable $createdAt;
 
+    #[ORM\Column(name: 'impersonator_id', type: 'string', length: 32, nullable: true)]
+    private ?string $impersonatorId;
+
     public function __construct(
         string $tokenHash,
         string $userId,
         DateTimeImmutable $expiresAt,
         DateTimeImmutable $createdAt,
+        ?string $impersonatorId = null,
     ) {
         $this->tokenHash = $tokenHash;
         $this->userId = $userId;
         $this->expiresAt = $expiresAt;
         $this->createdAt = $createdAt;
+        $this->impersonatorId = $impersonatorId;
     }
 
     public function tokenHash(): string
@@ -56,5 +61,10 @@ final class SessionRecord
     public function createdAt(): DateTimeImmutable
     {
         return $this->createdAt;
+    }
+
+    public function impersonatorId(): ?string
+    {
+        return $this->impersonatorId;
     }
 }

@@ -14,6 +14,7 @@ final readonly class Session
         private UserId $userId,
         private DateTimeImmutable $expiresAt,
         private DateTimeImmutable $createdAt,
+        private ?UserId $impersonatorId = null,
     ) {
     }
 
@@ -35,6 +36,11 @@ final readonly class Session
     public function createdAt(): DateTimeImmutable
     {
         return $this->createdAt;
+    }
+
+    public function impersonatorId(): ?UserId
+    {
+        return $this->impersonatorId;
     }
 
     public function isActive(DateTimeImmutable $now): bool

@@ -13,19 +13,19 @@ COPY frontend/ ./
 RUN npm run build
 
 FROM golang:1.27 AS warden
-ARG OPEN_WARDEN_VERSION=v0.7.2
+ARG OPEN_WARDEN_VERSION=v0.12.0
 RUN CGO_ENABLED=0 go install -trimpath \
+    -ldflags="-s -w -X main.version=${OPEN_WARDEN_VERSION}" \
     github.com/esdras-schonevald/open-warden/cmd/open-warden@${OPEN_WARDEN_VERSION}
 
-FROM debian:bookworm-slim AS engine
-ARG OPENCODE_VERSION=2.0.29
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends curl ca-certificates unzip \
-    && rm -rf /var/lib/apt/lists/* \
-    && curl -fsSL https://opencode.ai/v2/install | bash -s -- \
-        --version "${OPENCODE_VERSION}" --no-modify-path
+FROM node:22-bookworm-slim AS engine
+ARG OPENCODE_VERSION=2.5.1
+RUN npm install -g --no-audit --no-fund "@opencode/cli-linux-x64@${OPENCODE_VERSION}" \
+    && npm cache clean --force
 
 FROM php:8.4-apache
+ARG ENSEMBLE_VERSION=dev
+ENV ENSEMBLE_VERSION=${ENSEMBLE_VERSION}
 RUN apt-get update \
     && apt-get install -y --no-install-recommends git libpq-dev libcurl4-openssl-dev \
     && rm -rf /var/lib/apt/lists/* \
@@ -45,10 +45,12 @@ COPY public/ public/
 COPY --from=frontend /public/app/ public/app/
 COPY bin/ bin/
 RUN chmod -R a+x bin/ \
+    && ENSEMBLE_VERSION="${ENSEMBLE_VERSION}" php bin/openapi \
     && mkdir -p var /var/lib/ensemble/workdirs \
     && chown -R www-data:www-data var /var/lib/ensemble
 COPY --from=warden /go/bin/open-warden /usr/local/bin/open-warden
-COPY --from=engine /root/.opencode/bin/opencode /usr/local/bin/opencode
+COPY --from=engine /usr/local/lib/node_modules/@opencode/cli-linux-x64 /opt/engine
+RUN ln -sf /opt/engine/bin/opencode /usr/local/bin/opencode
 
 ENV APP_ENV=production
 ENV ENSEMBLE_WORKDIR_ROOT=/var/lib/ensemble/workdirs

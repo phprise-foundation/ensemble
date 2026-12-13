@@ -18,6 +18,7 @@ final class SessionRecordMapper
             new UserId($record->userId()),
             $record->expiresAt(),
             $record->createdAt(),
+            $record->impersonatorId() === null ? null : new UserId($record->impersonatorId()),
         );
     }
 
@@ -28,6 +29,7 @@ final class SessionRecordMapper
             $session->userId()->value(),
             $session->expiresAt(),
             $session->createdAt(),
+            $session->impersonatorId()?->value(),
         );
     }
 }

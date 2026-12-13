@@ -4,6 +4,7 @@ import { boardStore } from '../store/board.js'
 import { statusOf } from '../lib/status.js'
 import AppIcon from './AppIcon.vue'
 import Avatar from './Avatar.vue'
+import IssueKeyLink from './IssueKeyLink.vue'
 import StatusBadge from './StatusBadge.vue'
 
 const props = defineProps({
@@ -18,7 +19,6 @@ const status = computed(() => statusOf(props.issue.statusId))
 const agent = computed(() => boardStore.agent(props.issue.assigneeId))
 const overdue = computed(() => boardStore.isOverdue(props.issue))
 const running = computed(() => boardStore.activityRunFor?.(props.issue.id) ?? null)
-const issueHref = computed(() => `#/issues/${encodeURIComponent(props.issue.key ?? props.issue.id)}`)
 const runningAgent = computed(() =>
   running.value
     ? boardStore.activityAgent?.(running.value.agentId) ?? boardStore.agent(running.value.agentId)
@@ -65,13 +65,7 @@ function select(event) {
         :color="agent?.avatarColor ?? 'var(--text)'"
         :title="agent?.name ?? 'Unassigned'"
       />
-      <a
-        class="card-id card-id-link muted"
-        :href="issueHref"
-        :aria-label="`Open ${issue.id}`"
-        @click.stop
-        @keydown.stop
-      >{{ issue.id }}</a>
+      <IssueKeyLink class="card-id" :issue="issue" colored />
       <span class="spacer"></span>
       <AppIcon v-if="overdue" name="warning" size="14" class="overdue-flag" />
     </div>

@@ -25,7 +25,14 @@ const ISSUE = {
 }
 
 function render() {
-  return mount(IssueCard, { props: { issue: ISSUE } })
+  return mount(IssueCard, {
+    props: { issue: ISSUE },
+    global: {
+      stubs: {
+        RouterLink: { props: ['to'], template: '<a :href="to" v-bind="$attrs"><slot /></a>' },
+      },
+    },
+  })
 }
 
 beforeEach(() => {
@@ -37,8 +44,8 @@ describe('IssueCard displayed id', () => {
     const card = render()
     const link = card.find('a.card-id')
 
-    expect(link.attributes('href')).toBe('#/issues/KANB-42')
-    expect(link.attributes('aria-label')).toBe('Open KANB-42')
+    expect(link.attributes('href')).toBe('/issues/KANB-42')
+    expect(link.attributes('aria-label')).toBe('KANB-42: Card body')
 
     await link.trigger('click')
 
