@@ -357,14 +357,12 @@ describe('browser review: editors, columns and history', () => {
 
     cy.wsSnapshot().then((snapshot) => {
       const workflow = snapshot.workflows[0]
-      const task = snapshot.issueTypes.find((type) => type.workflowId === workflow.id)
       const from = snapshot.statuses.find((status) => status.workflowId === workflow.id && status.name === 'In Test')
       const to = snapshot.statuses.find((status) => status.workflowId === workflow.id && status.name === 'In Development')
 
       cy.visitApp(`/#/workflows/${workflow.id}/statuses`)
       cy.contains('button', 'New status').click()
       cy.get('.modal-card').contains('.field', 'Name').find('input').type(statusName)
-      cy.get('.modal-card').contains('.field', 'Issue type').find('select').select(task.id)
       cy.get('.modal-card .button:not(.ghost)').click()
       cy.wait('@createStatus').then((call) => {
         expect(call.response.statusCode, JSON.stringify(call.response.body)).to.eq(201)
@@ -441,7 +439,7 @@ describe('browser review: editors, columns and history', () => {
     cy.intercept('PATCH', '**/api/workspaces/*/issues/KANB-1').as('patchIssue')
     cy.visitApp('/')
     cy.contains('.card', 'KANB-1').find('.card-summary').click()
-    cy.get('.issue-panel select').should('have.length', 1)
+    cy.get('.issue-panel .assignee-picker').should('have.length', 1)
     cy.get('.issue-panel .field-status .status-badge').should('have.length', 1)
 
     cy.get('.issue-panel [aria-label="Change assignee"]').click()
@@ -584,17 +582,6 @@ describe('browser review: editors, columns and history', () => {
         required: true,
       }).then((fieldResponse) => {
         created.fields.push(fieldResponse.body.field.id)
-      })
-      cy.wsRequest('POST', `/workflows/${workflowId}/statuses`, {
-        name: `${typeName} todo`,
-        type: 'initial',
-        issueTypeId: typeId,
-      }).then((statusResponse) => {
-        const statusId = statusResponse.body.status.id
-        created.statuses.push(statusId)
-        cy.wsRequest('PATCH', `/columns/${todo.id}`, {
-          statusIds: [...todo.statusIds, statusId],
-        })
       })
     })
 

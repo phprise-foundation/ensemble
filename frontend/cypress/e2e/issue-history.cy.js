@@ -10,7 +10,7 @@ const collectErrors = (win, errors) => {
 }
 
 const openIssue = (issueKey) => {
-  cy.get('.card').contains('.card-summary', issueKey).click()
+  cy.get('.card').contains('.card-id', issueKey).parents('.card').find('.card-summary').click()
   cy.get('.issue-panel').should('be.visible')
   cy.get('.issue-panel .panel-title').should('not.be.empty')
 }

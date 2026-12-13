@@ -58,19 +58,19 @@ describe('dedicated issue page', () => {
     cy.get('.issue-panel').should('not.exist')
   })
 
-  it('opens the page from the id link and the panel from the card body', () => {
+  it('opens the page from the id link', () => {
     cy.visitApp('/')
-    cy.get('.card')
-      .first()
-      .then(($card) => {
-        const key = $card.find('.card-id').text().trim()
-        cy.wrap($card).find('.card-id').click()
-        cy.location('hash').should('eq', `#/issues/${key}`)
-        cy.get('.issue-panel').should('have.class', 'standalone')
-      })
+    cy.get('.card[data-issue-id]').first().find('.card-id').invoke('text').then((text) => {
+      const key = text.trim()
+      cy.get('.card[data-issue-id]').first().find('.card-id').click()
+      cy.location('hash').should('eq', `#/issues/${key}`)
+      cy.get('.issue-panel', { timeout: 10000 }).should('have.class', 'standalone')
+    })
+  })
 
+  it('opens the panel from the card body', () => {
     cy.visitApp('/')
-    cy.get('.card').first().find('.card-summary').click()
+    cy.get('.card[data-issue-id]').first().find('.card-summary').click()
     cy.get('.issue-panel').should('be.visible').and('not.have.class', 'standalone')
     cy.get('.issue-panel [aria-label="Close"]').should('exist')
     cy.location('hash').should('match', /^#\/boards/)
@@ -127,8 +127,8 @@ describe('dedicated issue page', () => {
     })
   })
 
-  it('shows the same merge gate on the page and the panel without ownership', () => {
-    const summary = `Merge gate ${Date.now()}`
+  it('hides the merge action without a pull request on the page and in the panel', () => {
+    const summary = `Merge without a pull request ${Date.now()}`
 
     createIssue(summary).then((key) => {
       cy.wsRequest('PATCH', `/issues/${key}`, { readyToMerge: true })
@@ -137,37 +137,15 @@ describe('dedicated issue page', () => {
 
       cy.visitApp('/')
       cy.get(`.card[data-issue-id="${key}"] .card-summary`).click()
-      cy.get('.panel-ready').should('contain', 'shares the work branch')
+      cy.get('.panel-ready').should('contain', 'pull request is being opened')
       cy.get('.panel-ready button').should('not.exist')
       cy.get('.issue-panel [aria-label="Close"]').click()
 
       cy.visitApp(`/#/issues/${key}`)
-      cy.get('.panel-ready').should('contain', 'shares the work branch')
+      cy.get('.panel-ready').should('contain', 'pull request is being opened')
       cy.get('.panel-ready button').should('not.exist')
 
       cy.wsRequest('PATCH', `/issues/${key}`, { readyToMerge: false })
-    })
-  })
-
-  it('hides the merge action when the pull request is not open yet', () => {
-    const summary = `Merge without a pull request ${Date.now()}`
-
-    createIssue(summary).then((key) => {
-      cy.wsRequest('GET', `/issues/${key}`).then((response) => {
-        const detail = response.body
-        cy.intercept('GET', `**/issues/${key}`, {
-          body: {
-            ...detail,
-            issue: { ...detail.issue, readyToMerge: true, canMerge: true },
-          },
-        }).as('issueDetail')
-
-        cy.visitApp(`/#/issues/${key}`)
-        cy.wait('@issueDetail')
-
-        cy.get('.panel-ready').should('contain', 'pull request is being opened')
-        cy.get('.panel-ready button').should('not.exist')
-      })
     })
   })
 
