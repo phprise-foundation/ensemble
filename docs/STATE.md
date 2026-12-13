@@ -1,5 +1,26 @@
 # STATE
 
+## Onda 1: 7 de 8 cards entregues (2026-12-13)
+
+**Produção em v0.70.2.**
+
+- **open-warden v0.12.0 + engine 2.5.1**; compactação de tool-output ativa.
+- **Entregues:** KAN-38, KAN-50, KAN-51, KAN-52, KAN-54, KAN-55 e KAN-56
+  (PRs #300, #306, #308, #310, #312, #309 e o merge da hierarquia).
+- **KAN-53** (provar paridade/não regressão): o run Lite estourou 400k; o card
+  foi escalado para **Kento (Plus, 256K, 400k)**, que concluiu o coding. O
+  review final está rodando os E2E (`issue-page`/`issue-history`); falta
+  aprovar e mergear o PR #313 (conflitante com a main).
+- **Quota Lite 400k** (v0.70.2) e contextos 64K/128K/256K/512K/1M (v0.70.0).
+- **Fixes de produção:** `safe.directory=*` (root × www-data) e feedback do
+  review no prompt do fixer (verificado no KAN-55).
+- **Pendências:** merge do KAN-53; KAN-57, KAN-33/35/37 (Epics/Stories).
+- **Próximos passos pequenos:** timeout real no executor/open-warden (o
+  `stream_get_contents` bloqueante anula o timeout atual) e prompt para
+  evitar E2E longo no coding; depois P0b/P1 e escalonamento automático de
+  modelo.
+- Bar: **352 PHPUnit / 3481 assertions**, Psalm 1, **551 frontend**.
+
 ## Esteira no fechamento da Onda 1 (2026-12-13)
 
 **Produção em v0.70.1; a v0.70.2 sobe a quota Lite para 400k.**
