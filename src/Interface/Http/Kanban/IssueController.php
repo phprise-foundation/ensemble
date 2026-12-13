@@ -12,6 +12,7 @@ use App\Application\Kanban\ListIssueComments;
 use App\Application\Kanban\ListIssueEvents;
 use App\Application\Kanban\ListIssues;
 use App\Application\Kanban\MoveIssue;
+use App\Application\Kanban\ReadIssue;
 use App\Application\Kanban\ReadIssueHierarchy;
 use App\Application\Kanban\ResolveWorkdirs;
 use App\Application\Tenancy\ReadWorkspace;
@@ -40,6 +41,7 @@ final readonly class IssueController
         private ReadWorkspace $readWorkspace,
         private ListIssues $listIssues,
         private CreateIssue $createIssue,
+        private ReadIssue $readIssue,
         private ReadIssueHierarchy $readIssueHierarchy,
         private UpdateIssue $updateIssue,
         private MoveIssue $moveIssue,
@@ -110,14 +112,15 @@ final readonly class IssueController
         IssueKey $key,
     ): ResponseInterface {
         $user = $this->currentUser->execute(BearerToken::fromRequest($request));
-        $hierarchy = $this->readIssueHierarchy->execute($user, $workspaceId, $key);
+        $issue = $this->readIssue->execute($user, $workspaceId, $key);
+        $hierarchy = $this->readIssueHierarchy->execute($workspaceId, $key);
 
         return $this->responder->respond([
-            'issue' => $this->presenter->present($hierarchy->issue, $this->binding($user, $workspaceId, $hierarchy->issue)),
-            'parent' => $this->presentParent($hierarchy->parent),
-            'children' => $this->presenter->presentMany($hierarchy->children),
+            'issue' => $this->presenter->present($issue, $this->binding($user, $workspaceId, $issue)),
             'comments' => $this->commentPresenter->presentMany($this->listComments->execute($user, $workspaceId, $key)),
             'history' => $this->eventPresenter->presentMany($this->listEvents->execute($user, $workspaceId, $key)),
+            'ancestors' => $this->presenter->presentReferences($hierarchy->ancestors()),
+            'children' => $this->presenter->presentReferences($hierarchy->children()),
         ]);
     }
 
@@ -142,6 +145,8 @@ final readonly class IssueController
             $this->fieldValues($body),
             array_key_exists('readyToMerge', $body),
             JsonBody::boolean($body, 'readyToMerge'),
+            array_key_exists('parentKey', $body),
+            $this->parentKeyFrom($body),
         );
 
         return $this->responder->respond([
@@ -220,6 +225,18 @@ final readonly class IssueController
         ]);
     }
 
+    public function mergeState(
+        ServerRequestInterface $request,
+        WorkspaceId $workspaceId,
+        IssueKey $key,
+    ): ResponseInterface {
+        $user = $this->currentUser->execute(BearerToken::fromRequest($request));
+
+        return $this->responder->respond([
+            'merge' => $this->mergePullRequest->state($user, $workspaceId, $key),
+        ]);
+    }
+
     public function attach(
         ServerRequestInterface $request,
         WorkspaceId $workspaceId,
@@ -291,12 +308,6 @@ final readonly class IssueController
 
         /** @var array<string, mixed> $raw */
         return $raw;
-    }
-
-    /** @return array<string, mixed>|null */
-    private function presentParent(?Issue $parent): ?array
-    {
-        return $parent === null ? null : $this->presenter->present($parent);
     }
 
     private function binding(User $user, WorkspaceId $workspaceId, Issue $issue): ?Workdir

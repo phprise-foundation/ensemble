@@ -90,6 +90,10 @@ final class WorkspaceDefaultsApiTest extends TestCase
 
         $canceled = array_filter($snapshot['statuses'], static fn(array $status): bool => $status['name'] === 'Canceled');
         self::assertCount(3, $canceled);
+        self::assertSame(['#e5484d'], array_values(array_unique(array_column($canceled, 'color'))));
+        foreach (['delivered', 'implemented', 'merged'] as $greenKey) {
+            self::assertSame('#36b37e', $seededStatuses[$greenKey]['color'] ?? null);
+        }
         $any = array_filter(
             $snapshot['transitions'],
             static fn(array $transition): bool => $transition['fromStatusId'] === '*' || $transition['fromAny'] === true,

@@ -3,6 +3,11 @@ set -uo pipefail
 
 cd /var/www/html
 
+if command -v git >/dev/null 2>&1; then
+  git config --global --get-all safe.directory 2>/dev/null | grep -qxF '*' \
+    || git config --global --add safe.directory '*'
+fi
+
 role=${ENSEMBLE_ROLE:-all}
 if [ "$role" != web ] && [ "$role" != runner ] && [ "$role" != all ]; then
   echo "invalid ENSEMBLE_ROLE '$role': use web, runner or all" >&2
@@ -31,7 +36,15 @@ supervise_runner() {
   done
 }
 
+supervise_gc() {
+  while true; do
+    open-warden gc --older-than 7d >/dev/null 2>&1 || true
+    sleep 86400
+  done
+}
+
 runner_pid=""
+gc_pid=""
 web_pid=""
 
 if [ "$role" != runner ]; then
@@ -46,6 +59,10 @@ if [ "$role" != web ]; then
   supervise_runner &
   runner_pid=$!
   pids+=("$runner_pid")
+
+  supervise_gc &
+  gc_pid=$!
+  pids+=("$gc_pid")
 fi
 
 if [ "$role" != runner ]; then

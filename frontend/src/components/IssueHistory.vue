@@ -15,6 +15,7 @@ const ICON_BY_TYPE = {
   assignee: 'agents',
   summary: 'edit',
   description: 'issues',
+  parent: 'layers',
   comment: 'comment',
 }
 const FALLBACK_ICON = 'transitions'
@@ -41,12 +42,21 @@ function resolveAgent(id) {
   return boardStore.agent(id)?.name ?? id
 }
 
+function parentLabel(key) {
+  return key ?? 'Root'
+}
+
+function parentChange(event) {
+  return event.summary ?? `${parentLabel(event.from)} -> ${parentLabel(event.to)}`
+}
+
 const TEXT_FOR = {
   created: (event) => event.summary ?? 'Issue created',
   assignee: (event) =>
     event.summary ? `Assignee ${event.summary}` : `Assignee ${transitionLabel(event.from, event.to, resolveAgent)}`,
   summary: (event) => event.summary ?? `Summary changed to “${event.to}”`,
   description: (event) => event.summary ?? 'Description updated',
+  parent: (event) => `Parent ${parentChange(event)}`,
   comment: (event) => (event.summary ? `Commented: ${event.summary}` : 'Comment added'),
 }
 

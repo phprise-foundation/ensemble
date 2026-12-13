@@ -21,6 +21,8 @@ final class WorkflowRecordMapper
             $record->name(),
             $record->createdAt(),
             $record->updatedAt(),
+            $record->priority(),
+            $record->wipLimit(),
         );
     }
 
@@ -33,11 +35,13 @@ final class WorkflowRecordMapper
             $workflow->name(),
             $workflow->createdAt(),
             $workflow->updatedAt(),
+            $workflow->priority(),
+            $workflow->wipLimit(),
         );
     }
 
     public function sync(WorkflowRecord $record, Workflow $workflow): void
     {
-        $record->sync($workflow->name(), $workflow->updatedAt());
+        $record->sync($workflow->name(), $workflow->updatedAt(), $workflow->priority(), $workflow->wipLimit());
     }
 }

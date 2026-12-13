@@ -18,6 +18,7 @@ use App\Domain\Vcs\MergeResult;
 use App\Domain\Vcs\Provider;
 use App\Domain\Vcs\PullRequestResult;
 use App\Domain\Vcs\PullRequests;
+use App\Domain\Vcs\PullRequestState;
 use Override;
 
 final readonly class GitHubPullRequests implements PullRequests
@@ -169,6 +170,52 @@ final readonly class GitHubPullRequests implements PullRequests
         }
 
         return MergeResult::merged($message, $sha);
+    }
+
+    #[Override]
+    public function state(Workdir $workdir, string $url): PullRequestState
+    {
+        if (preg_match('#/pull/(\d+)(?:\D|$)#', $url, $matches) !== 1) {
+            return PullRequestState::unknown($url, 'The pull request URL has no number.');
+        }
+        $repositoryId = $workdir->repositoryId();
+        if ($repositoryId === null) {
+            return PullRequestState::unknown($url, 'The workdir has no repository.');
+        }
+        $repository = $this->repositories->find($workdir->workspaceId(), $repositoryId);
+        if ($repository === null) {
+            return PullRequestState::unknown($url, 'The workdir repository is no longer registered.');
+        }
+        if ($repository->provider() !== Provider::GitHub) {
+            return PullRequestState::unknown($url, 'Pull request checks are only implemented for GitHub.');
+        }
+        try {
+            $slug = GitHubSlug::fromUrl($repository->url());
+        } catch (ValidationException $invalid) {
+            return PullRequestState::unknown($url, $invalid->getMessage());
+        }
+        $token = $this->token($repository->workspaceId(), $repository->secretId());
+        $response = $this->http->request(
+            'GET',
+            $this->apiBase . '/repos/' . $slug->path() . '/pulls/' . $matches[1],
+            $token,
+        );
+        if ($response->status() !== 200) {
+            return PullRequestState::unknown(
+                $url,
+                'GitHub could not read the pull request (' . $response->status() . '): ' . $this->reason($response->body()),
+            );
+        }
+        /** @var mixed $data */
+        $data = json_decode($response->body(), true);
+        if (! is_array($data)) {
+            return PullRequestState::unknown($url, 'GitHub returned an invalid pull request payload.');
+        }
+        $state = ($data['merged_at'] ?? null) !== null ? 'merged' : (string) ($data['state'] ?? 'unknown');
+        $mergeable = ($data['mergeable'] ?? null) === true;
+        $status = strtoupper((string) ($data['mergeable_state'] ?? 'unknown'));
+
+        return new PullRequestState($url, $state, $mergeable, $status);
     }
 
     #[Override]

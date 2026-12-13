@@ -6,33 +6,65 @@ namespace App\Application\Kanban;
 
 use App\Domain\Contract\Kanban\IssueRepository;
 use App\Domain\Kanban\Issue;
+use App\Domain\Kanban\IssueHierarchy;
 use App\Domain\Kanban\IssueKey;
-use App\Domain\Tenancy\User;
 use App\Domain\Tenancy\WorkspaceId;
 
 final readonly class ReadIssueHierarchy
 {
-    public function __construct(
-        private ReadIssue $readIssue,
-        private IssueRepository $issues,
-    ) {
+    public function __construct(private IssueRepository $issues)
+    {
     }
 
-    public function execute(User $actor, WorkspaceId $workspaceId, IssueKey $key): IssueHierarchy
+    public function execute(WorkspaceId $workspaceId, IssueKey $key): IssueHierarchy
     {
-        $issue = $this->readIssue->execute($actor, $workspaceId, $key);
-
         return new IssueHierarchy(
-            $issue,
-            $this->parentOf($workspaceId, $issue),
-            $this->issues->forChildren($workspaceId, $key),
+            $this->ancestors($workspaceId, $key),
+            $this->children($workspaceId, $key),
         );
     }
 
-    private function parentOf(WorkspaceId $workspaceId, Issue $issue): ?Issue
+    /** @return list<Issue> */
+    private function ancestors(WorkspaceId $workspaceId, IssueKey $key): array
     {
-        $parentKey = $issue->parentKey();
+        $chain = [];
+        $visited = [];
+        $current = $this->issues->find($workspaceId, $key)?->parentKey();
+        while ($current !== null && !isset($visited[$current->value()])) {
+            $visited[$current->value()] = true;
+            $ancestor = $this->issues->find($workspaceId, $current);
+            $chain[] = $ancestor;
+            $current = $ancestor?->parentKey();
+        }
 
-        return $parentKey === null ? null : $this->issues->find($workspaceId, $parentKey);
+        return $this->rootFirst($chain);
+    }
+
+    /**
+     * @param list<Issue|null> $chain
+     * @return list<Issue>
+     */
+    private function rootFirst(array $chain): array
+    {
+        $rootFirst = [];
+        foreach (array_reverse($chain) as $issue) {
+            if ($issue !== null) {
+                $rootFirst[] = $issue;
+            }
+        }
+
+        return $rootFirst;
+    }
+
+    /** @return list<Issue> */
+    private function children(WorkspaceId $workspaceId, IssueKey $key): array
+    {
+        $children = $this->issues->forChildren($workspaceId, $key);
+        usort(
+            $children,
+            fn (Issue $left, Issue $right): int => $left->key()->number() <=> $right->key()->number(),
+        );
+
+        return $children;
     }
 }

@@ -39,10 +39,10 @@ const isArchived = (issue) => Boolean(issue.archived || issue.archivedAt)
       <ul v-if="children.length" class="issue-children-list">
         <li
           v-for="child in children"
-          :key="child.id"
+          :key="child.key ?? child.id"
           class="issue-child"
           :class="{ archived: isArchived(child) }"
-          :data-issue-id="child.id"
+          :data-issue-id="child.id ?? child.key"
         >
           <IssueKeyLink :issue="child" />
           <span class="issue-child-summary">{{ child.summary }}</span>

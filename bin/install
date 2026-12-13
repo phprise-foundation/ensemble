@@ -50,6 +50,7 @@ require __DIR__ . '/../vendor/autoload.php';
 $factory = DoctrineEntityManagerFactory::fromEnvironment();
 $factory->migrateStatusesToWorkflow();
 $entityManager = $factory->createWithSchema();
+$factory->migrateCanceledStatusColor();
 $modelsPath = getenv('ENSEMBLE_MODELS_FILE');
 $modelsPath = $modelsPath === false || $modelsPath === '' ? dirname(__DIR__) . '/config/models.yaml' : $modelsPath;
 $catalog = (new YamlModelCatalog($modelsPath))->load();

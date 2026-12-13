@@ -35,6 +35,7 @@ final class Status
         ?RoleIds $roleIds = null,
         bool $decomposes = false,
         bool $archivesOnEntry = false,
+        private ?int $wipLimit = null,
     ) {
         $this->name = new StringObject($this->validName($name));
         $this->type = $type;
@@ -84,6 +85,19 @@ final class Status
     public function archivesOnEntry(): bool
     {
         return $this->archivesOnEntry;
+    }
+
+    public function wipLimit(): ?int
+    {
+        return $this->wipLimit;
+    }
+
+    public function changeWipLimit(?int $wipLimit): void
+    {
+        if ($wipLimit !== null && $wipLimit < 1) {
+            throw new ValidationException('wipLimit', 'The status WIP limit must be positive.');
+        }
+        $this->wipLimit = $wipLimit;
     }
 
     public function changeFlags(?bool $decomposes, ?bool $archivesOnEntry): void

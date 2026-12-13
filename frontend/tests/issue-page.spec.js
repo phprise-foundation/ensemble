@@ -38,7 +38,7 @@ const panelStub = {
 const hierarchyStub = {
   name: 'IssueHierarchy',
   props: { issue: Object, parent: Object, children: Array },
-  template: '<section class="issue-hierarchy-stub" :data-parent="parent?.id ?? \'\'" :data-children="children.length"></section>',
+  template: '<section class="issue-hierarchy-stub" :data-parent="parent?.key ?? parent?.id ?? \'\'" :data-children="children.length"></section>',
 }
 
 const settle = async () => {
@@ -125,6 +125,27 @@ describe('IssuePage loading and data', () => {
     expect(hierarchy.attributes('data-parent')).toBe('KANB-1')
     expect(hierarchy.attributes('data-children')).toBe('2')
     expect(hierarchy.element.nextElementSibling.classList.contains('issue-panel-stub')).toBe(true)
+
+    wrapper.unmount()
+  })
+
+  it('derives the parent from the last ancestor of the API payload', async () => {
+    ctx.state.selectedIssue = { id: 'KANB-2', key: 'KANB-2', summary: 'Child' }
+    ctx.boardStore.readIssue.mockResolvedValue({
+      issue: { id: 'KANB-2', key: 'KANB-2', summary: 'Child' },
+      ancestors: [
+        { key: 'KANB-1', summary: 'Epic' },
+        { key: 'KANB-5', summary: 'Parent' },
+      ],
+      children: [{ key: 'KANB-3' }],
+    })
+    const wrapper = mountPage()
+
+    await settle()
+
+    const hierarchy = wrapper.find('.issue-hierarchy-stub')
+    expect(hierarchy.attributes('data-parent')).toBe('KANB-5')
+    expect(hierarchy.attributes('data-children')).toBe('1')
 
     wrapper.unmount()
   })
@@ -257,6 +278,23 @@ describe('IssuePage route changes', () => {
 
     await settle()
     wrapper.unmount()
+
+    expect(ctx.boardStore.clearSelection).toHaveBeenCalled()
+  })
+
+  it('clears a selection that resolves after the page is left', async () => {
+    let resolveLate
+    ctx.boardStore.readIssue.mockReturnValue(new Promise((resolve) => {
+      resolveLate = resolve
+    }))
+    const wrapper = mountPage()
+
+    await settle()
+    wrapper.unmount()
+    ctx.boardStore.clearSelection.mockClear()
+
+    resolveLate({ issue: { id: 'KANB-2' } })
+    await settle()
 
     expect(ctx.boardStore.clearSelection).toHaveBeenCalled()
   })

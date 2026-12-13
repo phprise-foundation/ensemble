@@ -6,6 +6,7 @@ import { dialog } from '../store/dialog.js'
 import { toast } from '../store/toast.js'
 import AppIcon from './../components/AppIcon.vue'
 import Avatar from '../components/Avatar.vue'
+import EmptyState from '../components/EmptyState.vue'
 import MarkdownText from '../components/MarkdownText.vue'
 import MarkdownTextarea from '../components/MarkdownTextarea.vue'
 import { imageFileError, readImageFile } from '../lib/image-upload.js'
@@ -133,6 +134,12 @@ onMounted(() => {
     </header>
 
     <div class="grid">
+      <EmptyState
+        v-if="!agents.length"
+        message="No agents yet."
+        action-label="New agent"
+        @action="openCreate"
+      />
       <article class="agent-card" v-for="agent in agents" :key="agent.id">
         <Avatar size="lg" :name="agent.name" :image="agent.portrait" :color="agent.avatarColor" decorative />
         <div class="agent-info">
