@@ -39,6 +39,7 @@ final class ModelCatalogTest extends TestCase
         self::assertSame(4_000_000, $flash->limits()->tokensPerMinute());
 
         self::assertSame(64_000, $catalog->resolve('ens26.1-lite')->internal()->contextWindow());
+        self::assertSame(400_000, $catalog->resolve('ens26.1-lite')->internal()->runBudgetMicros());
         self::assertSame(256_000, $catalog->resolve('ens26.1-plus')->internal()->contextWindow());
         self::assertSame(512_000, $catalog->resolve('ens26.1-pro')->internal()->contextWindow());
 
