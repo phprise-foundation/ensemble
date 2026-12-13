@@ -78,10 +78,16 @@ function findRemoval(records, lastFocused) {
     .find(({ node }) => node === lastFocused || (isElement(node) && node.contains(lastFocused))) ?? null
 }
 
+function fallbackSelector(options) {
+  return [options.itemSelector ?? FOCUSABLE_SELECTOR, options.headerSelector]
+    .filter(Boolean)
+    .join(', ')
+}
+
 function focusRemovalFallback({ record }, options) {
-  const itemSelector = options.itemSelector ?? FOCUSABLE_SELECTOR
-  const next = findSibling(record.nextSibling, itemSelector, 1)
-  const previous = findSibling(record.previousSibling, itemSelector, -1)
+  const siblingSelector = fallbackSelector(options)
+  const next = findSibling(record.nextSibling, siblingSelector, 1)
+  const previous = findSibling(record.previousSibling, siblingSelector, -1)
   if (focusElement(next ?? previous)) {
     return true
   }

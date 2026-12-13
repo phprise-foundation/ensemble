@@ -294,7 +294,8 @@ final class GitClient implements RepositoryProbe
     private function git(string $path, array $arguments): array
     {
         $pipe = proc_open(
-            ['git', ...$arguments],            [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+            ['git', '-c', 'safe.directory=*', ...$arguments],
+            [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
             $pipes,
             $path,
             ['GIT_TERMINAL_PROMPT' => '0', 'HOME' => (string) getenv('HOME'), 'PATH' => (string) getenv('PATH')],

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Runner;
 
 use App\Domain\Kanban\IssueId;
+use App\Domain\Kanban\StatusId;
 use App\Domain\Team\AgentId;
 use App\Domain\Tenancy\WorkspaceId;
 use DateTimeImmutable;
@@ -34,6 +35,7 @@ final class Run
         private ?DateTimeImmutable $finishedAt = null,
         private ?string $pullRequestUrl = null,
         private ?int $budgetMicros = null,
+        private ?StatusId $statusId = null,
     ) {
         if ($state === RunState::Running && ($startedAt === null || $leaseExpiresAt === null)) {
             throw new RuntimeException('A running run requires its start time and lease.');
@@ -63,6 +65,16 @@ final class Run
     public function issueId(): IssueId
     {
         return $this->issueId;
+    }
+
+    public function statusId(): ?StatusId
+    {
+        return $this->statusId;
+    }
+
+    public function attachStatus(StatusId $statusId): void
+    {
+        $this->statusId = $statusId;
     }
 
     public function state(): RunState

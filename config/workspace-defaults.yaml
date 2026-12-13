@@ -1406,6 +1406,7 @@ workflows:
   -
     key: epic-workflow
     name: 'Epic Workflow'
+    priority: 3
     issue_types:
       -
         key: epic
@@ -1521,6 +1522,8 @@ workflows:
   -
     key: story-workflow
     name: 'Story Workflow'
+    priority: 2
+    wip_limit: 1
     issue_types:
       -
         key: story
@@ -1663,6 +1666,7 @@ workflows:
   -
     key: subtask-workflow
     name: 'Subtask Workflow'
+    priority: 1
     issue_types:
       -
         key: feat
