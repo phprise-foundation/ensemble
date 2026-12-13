@@ -26,17 +26,3 @@ const label = computed(() => `${props.issueKey}, ${typeName.value}`)
 <template>
   <span class="issue-id-label" :style="style" :aria-label="label">{{ issueKey }}</span>
 </template>
-
-<style scoped>
-.issue-id-label {
-  display: inline-flex;
-  align-items: center;
-  padding: 1px 6px;
-  border-radius: 3px;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1.4;
-  white-space: nowrap;
-}
-</style>
