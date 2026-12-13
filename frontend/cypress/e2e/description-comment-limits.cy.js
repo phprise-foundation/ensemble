@@ -129,7 +129,7 @@ describe('description and comment limits', () => {
   it('edição: Save grava o texto novo', () => {
     cy.wsRequest('GET', '/issues/KANB-2').then((response) => {
       const baseline = response.body.issue.description
-      cy.contains('.card', 'KANB-2').click()
+      cy.contains('.card-id', 'KANB-2').parents('.card').find('.card-summary').click()
       cy.get('.issue-panel [aria-label="Edit description"]').click()
       cy.get('.issue-panel textarea[aria-label="Description"]')
         .invoke('val', `${baseline}
@@ -153,7 +153,7 @@ E2E-SAVED`)
   })
 
   it('comentário: 1024 bloqueia com erro e 1023 é enviado', () => {
-    cy.contains('.card', 'KANB-1').click()
+    cy.contains('.card-id', 'KANB-1').parents('.card').find('.card-summary').click()
     cy.get('.issue-panel').invoke('text').then(() => {
       cy.wsRequest('GET', '/issues/KANB-1').then((before) => {
         const commentCount = before.body.comments.length
@@ -183,7 +183,7 @@ E2E-SAVED`)
   })
 
   it('comentário aria-describedby aponta para o contador', () => {
-    cy.contains('.card', 'KANB-1').click()
+    cy.contains('.card-id', 'KANB-1').parents('.card').find('.card-summary').click()
     cy.get('.issue-panel textarea[aria-label="Comment"]').should(
       'have.attr',
       'aria-describedby',
@@ -194,7 +194,7 @@ E2E-SAVED`)
   })
 
   it('legado KANB-7: PATCH acima do limite devolve 422 e preserva o original', () => {
-    cy.contains('.card', 'KANB-7').click()
+    cy.contains('.card-id', 'KANB-7').parents('.card').find('.card-summary').click()
     cy.get('.issue-panel .body').invoke('text').then((text) => {
       expect(text).to.contain('LEGACY-DESCRIPTION-START')
       expect(text).to.contain('LEGACY-DESCRIPTION-END')
@@ -239,7 +239,7 @@ E2E-SAVED`)
       const targetAssignee = originalAssignee === byName.Vivy ? byName.Mai : byName.Vivy
       const otherAssignee = targetAssignee
       const targetName = nameById[targetAssignee]
-      cy.contains('.card', 'KANB-7').click()
+      cy.contains('.card-id', 'KANB-7').parents('.card').find('.card-summary').click()
       cy.get('.issue-panel [aria-label="Edit description"]').click()
       cy.get('.issue-panel textarea[aria-label="Description"]')
         .invoke('val', repeat('R', 200))

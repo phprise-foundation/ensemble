@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { boardStore } from '../store/board.js'
 import AppIcon from './AppIcon.vue'
+import IssueKeyLink from './IssueKeyLink.vue'
 import StatusBadge from './StatusBadge.vue'
 import { statusOf } from '../lib/status.js'
 
@@ -55,6 +56,13 @@ function textOf(event) {
   return build ? build(event) : event.summary ?? 'Issue updated'
 }
 
+const ISSUE_KEY = /^[A-Z][A-Z0-9]*-\d+$/
+
+function keyOf(event) {
+  const text = textOf(event)
+  return ISSUE_KEY.test(text) ? text : null
+}
+
 function format(value) {
   return new Date(value).toLocaleString()
 }
@@ -79,7 +87,10 @@ function format(value) {
             →
             <StatusBadge :status="statusOf(event.to)" />
           </template>
-          <template v-else> {{ textOf(event) }}</template>
+          <template v-else>
+            <IssueKeyLink v-if="keyOf(event)" :issue-id="keyOf(event)" />
+            <template v-else> {{ textOf(event) }}</template>
+          </template>
         </p>
         <p class="history-meta">
           <time :datetime="event.at">{{ format(event.at) }}</time>

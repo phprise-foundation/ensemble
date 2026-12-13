@@ -11,6 +11,7 @@ import MarkdownTextarea from './MarkdownTextarea.vue'
 import IssueBreadcrumb from './IssueBreadcrumb.vue'
 import IssueChildren from './IssueChildren.vue'
 import IssueHistory from './IssueHistory.vue'
+import IssueKeyLink from './IssueKeyLink.vue'
 import StatusBadge from './StatusBadge.vue'
 import { focusElement, useFocusFallback } from '../composables/useFocusFallback.js'
 import { formatCommentTimestamp, resolveAuthor } from '../lib/comment-author.js'
@@ -641,7 +642,7 @@ async function submitComment() {
 <template>
   <aside ref="panel" class="issue-panel" :class="{ standalone: props.standalone }" tabindex="-1" v-if="issue">
     <header class="panel-header">
-      <span class="card-id muted">{{ issue.id }}</span>
+      <IssueKeyLink class="card-id muted" :issue-id="issue.id" />
       <div class="spacer"></div>
       <button v-if="!props.standalone" class="icon-btn" title="Close" aria-label="Close" @click="closePanel">
         <AppIcon name="close" size="20" />

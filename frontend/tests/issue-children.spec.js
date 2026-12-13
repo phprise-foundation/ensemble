@@ -1,11 +1,11 @@
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import { createMemoryHistory, createRouter } from 'vue-router'
 
-const { openIssue, agents, statuses } = vi.hoisted(() => ({
-  openIssue: vi.fn(),
+const { agents, statuses } = vi.hoisted(() => ({
   agents: [
     { id: 'alice', name: 'Alice', avatarColor: '#4c9aff', portrait: null },
     { id: 'bob', name: 'Bob', avatarColor: '#e5484d', portrait: null },
@@ -22,7 +22,6 @@ vi.mock('../src/store/board.js', () => ({
   boardStore: {
     agent: (id) => agents.find((agent) => agent.id === id) ?? null,
     status: (id) => statuses.find((status) => status.id === id) ?? null,
-    openIssue: (...args) => openIssue(...args),
   },
 }))
 
@@ -45,20 +44,31 @@ const children = [
   child('EWS-3', { statusId: 'canceled', assigneeId: 'bob' }),
 ]
 
-const mountChildren = (props = { children }) => mount(IssueChildren, { props })
+const Blank = { template: '<div />' }
 
-beforeEach(() => {
-  openIssue.mockReset()
-})
+let router
+
+async function mountChildren(props = { children }) {
+  router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/', name: 'home', component: Blank },
+      { path: '/issues/:issueId', name: 'issue', component: Blank },
+    ],
+  })
+  await router.push('/')
+  await router.isReady()
+  return mount(IssueChildren, { props, global: { plugins: [router] } })
+}
 
 describe('IssueChildren', () => {
-  it('renders the visible id, summary, current status badge and assignee avatar per row', () => {
-    const wrapper = mountChildren()
+  it('renders the visible id, summary, current status badge and assignee avatar per row', async () => {
+    const wrapper = await mountChildren()
     const rows = wrapper.findAll('.child-issue')
 
     expect(wrapper.get('.panel-children h3').text()).toBe('Children')
     expect(rows).toHaveLength(3)
-    expect(rows.map((row) => row.get('button').text())).toEqual(['EWS-1', 'EWS-2', 'EWS-3'])
+    expect(rows.map((row) => row.get('a').text())).toEqual(['EWS-1', 'EWS-2', 'EWS-3'])
     expect(rows.map((row) => row.get('.child-issue-summary').text())).toEqual([
       'Summary for EWS-1',
       'Summary for EWS-2',
@@ -69,30 +79,30 @@ describe('IssueChildren', () => {
     expect(rows[2].get('.avatar').attributes('aria-label')).toBe('Avatar de Bob')
   })
 
-  it('labels the unassigned placeholder exactly Unassigned', () => {
-    const wrapper = mountChildren()
+  it('labels the unassigned placeholder exactly Unassigned', async () => {
+    const wrapper = await mountChildren()
     const placeholder = wrapper.findAll('.child-issue')[1].get('.avatar')
 
     expect(placeholder.attributes('aria-label')).toBe('Unassigned')
     expect(placeholder.text()).toBe('?')
   })
 
-  it('shows the exact empty state when there are no direct children', () => {
-    const wrapper = mountChildren({ children: [] })
+  it('shows the exact empty state when there are no direct children', async () => {
+    const wrapper = await mountChildren({ children: [] })
 
     expect(wrapper.find('.child-issues').exists()).toBe(false)
     expect(wrapper.get('p').text()).toBe('No child issues')
   })
 
-  it('preserves the server order instead of sorting by status, position or id', () => {
+  it('preserves the server order instead of sorting by status, position or id', async () => {
     const unorderedByStatus = [
       child('EWS-1', { statusId: 'done' }),
       child('EWS-2', { statusId: 'todo' }),
       child('EWS-3', { statusId: 'done' }),
     ]
-    const wrapper = mountChildren({ children: unorderedByStatus })
+    const wrapper = await mountChildren({ children: unorderedByStatus })
 
-    expect(wrapper.findAll('.child-issue button').map((button) => button.text())).toEqual([
+    expect(wrapper.findAll('.child-issue a').map((link) => link.text())).toEqual([
       'EWS-1',
       'EWS-2',
       'EWS-3',
@@ -100,12 +110,12 @@ describe('IssueChildren', () => {
   })
 
   it('keeps the order when a child status changes', async () => {
-    const wrapper = mountChildren()
+    const wrapper = await mountChildren()
     await wrapper.setProps({
       children: children.map((entry) => ({ ...entry, statusId: 'doing' })),
     })
 
-    expect(wrapper.findAll('.child-issue button').map((button) => button.text())).toEqual([
+    expect(wrapper.findAll('.child-issue a').map((link) => link.text())).toEqual([
       'EWS-1',
       'EWS-2',
       'EWS-3',
@@ -117,27 +127,35 @@ describe('IssueChildren', () => {
     ])
   })
 
-  it('never renders grandchildren', () => {
+  it('never renders grandchildren', async () => {
     const parent = child('EWS-1', { children: [child('EWS-9')] })
-    const wrapper = mountChildren({ children: [parent] })
+    const wrapper = await mountChildren({ children: [parent] })
 
     expect(wrapper.findAll('.child-issue')).toHaveLength(1)
     expect(wrapper.text()).not.toContain('EWS-9')
   })
 
   it('opens a child with pointer click and Enter or Space', async () => {
-    const wrapper = mountChildren()
-    const buttons = wrapper.findAll('.child-issue button')
+    const wrapper = await mountChildren()
+    const links = wrapper.findAll('.child-issue a')
 
-    await buttons[0].trigger('click')
-    await buttons[1].trigger('keydown.enter')
-    await buttons[2].trigger('keydown.space')
+    await links[0].trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.params.issueId).toBe('EWS-1')
 
-    expect(openIssue.mock.calls).toEqual([['EWS-1'], ['EWS-2'], ['EWS-3']])
+    await router.push('/')
+    await links[1].trigger('keydown', { key: 'Enter' })
+    await flushPromises()
+    expect(router.currentRoute.value.params.issueId).toBe('EWS-2')
+
+    await router.push('/')
+    await links[2].trigger('keydown', { key: ' ' })
+    await flushPromises()
+    expect(router.currentRoute.value.params.issueId).toBe('EWS-3')
   })
 
-  it('makes the list the only bounded scroll region', () => {
-    const wrapper = mountChildren()
+  it('makes the list the only bounded scroll region', async () => {
+    const wrapper = await mountChildren()
     const list = wrapper.get('.child-issues')
 
     expect(list.attributes('tabindex')).toBe('0')

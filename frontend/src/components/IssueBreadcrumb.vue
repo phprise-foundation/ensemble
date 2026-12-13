@@ -1,15 +1,11 @@
 <script setup>
-import { boardStore } from '../store/board.js'
+import IssueKeyLink from './IssueKeyLink.vue'
 
 const props = defineProps({
   ancestors: { type: Array, default: () => [] },
 })
 
 const ancestorKey = (ancestor) => ancestor.key ?? ancestor.id
-
-function open(ancestor) {
-  boardStore.openIssue(ancestorKey(ancestor))
-}
 </script>
 
 <template>
@@ -17,16 +13,15 @@ function open(ancestor) {
     <ol>
       <li v-for="(ancestor, index) in props.ancestors" :key="ancestorKey(ancestor)">
         <span v-if="index > 0" class="issue-breadcrumb-separator" aria-hidden="true">&gt;</span>
-        <button
-          type="button"
+        <IssueKeyLink
+          :issue-id="ancestorKey(ancestor)"
           class="issue-breadcrumb-link"
           :title="ancestor.summary"
           :aria-label="`${ancestorKey(ancestor)}: ${ancestor.summary}`"
-          @click="open(ancestor)"
         >
           <span class="issue-breadcrumb-id">{{ ancestorKey(ancestor) }}</span>
           <span class="issue-breadcrumb-summary">{{ ancestor.summary }}</span>
-        </button>
+        </IssueKeyLink>
       </li>
     </ol>
   </nav>

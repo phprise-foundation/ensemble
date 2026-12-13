@@ -2848,6 +2848,7 @@ textarea[aria-invalid='true'] {
   border-radius: 6px;
   background: var(--surface);
   color: var(--text);
+  text-decoration: none;
   text-align: left;
   cursor: pointer;
 }

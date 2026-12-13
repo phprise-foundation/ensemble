@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
+import { createMemoryHistory, createRouter } from 'vue-router'
 import AgentMonitor from '../src/components/AgentMonitor.vue'
 import IssueCard from '../src/components/IssueCard.vue'
 import StatusBadge from '../src/components/StatusBadge.vue'
@@ -16,9 +17,22 @@ const seed = vi.hoisted(() => {
   return { status, doing, issue }
 })
 
-vi.mock('vue-router', () => ({
-  useRoute: () => ({ params: { boardId: 'b1', workflowId: 'w1' } }),
-}))
+vi.mock('vue-router', async (importOriginal) => {
+  const actual = await importOriginal()
+  return {
+    ...actual,
+    useRoute: () => ({ params: { boardId: 'b1', workflowId: 'w1' } }),
+  }
+})
+
+const Blank = { template: '<div />' }
+const router = createRouter({
+  history: createMemoryHistory(),
+  routes: [
+    { path: '/', name: 'home', component: Blank },
+    { path: '/issues/:issueId', name: 'issue', component: Blank },
+  ],
+})
 
 vi.mock('../src/store/board.js', async () => {
   const { ref } = await import('vue')
@@ -81,10 +95,10 @@ async function search(board, query) {
 
 describe('StatusBadge parity on the board', () => {
   it('renders card, backlog and search statuses with the same badge markup', async () => {
-    const card = mount(IssueCard, { props: { issue: seed.issue } })
+    const card = mount(IssueCard, { props: { issue: seed.issue }, global: { plugins: [router] } })
     const cardBadge = card.find('.card-flags .status-badge')
 
-    const board = mount(BoardPage, { global: { stubs: { BoardColumn: true, IssuePanel: true } } })
+    const board = mount(BoardPage, { global: { stubs: { BoardColumn: true, IssuePanel: true }, plugins: [router] } })
     await flushPromises()
     await openBacklog(board)
     const backlogBadge = board.find('.backlog-group h3 .status-badge')

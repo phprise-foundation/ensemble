@@ -106,7 +106,7 @@ describe('Avatar nas superfícies do agente (KAN-109)', () => {
     cy.get('.modal-card input[type="file"]').selectFile(FIXTURE)
     cy.get('.modal-footer').contains('button', 'Save').click()
     cy.visitApp('/')
-    cy.contains('.card', 'KANB-1').click()
+    cy.contains('.card-id', 'KANB-1').parents('.card').find('.card-summary').click()
     cy.get('.panel-meta .avatar.md').then(($avatar) => {
       const element = $avatar[0]
       expect(element.getBoundingClientRect().width).to.be.closeTo(42, 1)

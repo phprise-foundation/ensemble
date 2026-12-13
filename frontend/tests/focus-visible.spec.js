@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
+import { createMemoryHistory, createRouter } from 'vue-router'
 
 const select = vi.hoisted(() => vi.fn())
 
@@ -25,23 +26,29 @@ const here = dirname(fileURLToPath(import.meta.url))
 const css = readFileSync(join(here, '..', 'src', 'styles', 'main.scss'), 'utf8')
 
 const issue = { id: 'EWS-24', summary: 'Focus indicator', statusId: 'todo' }
+const Blank = { template: '<div />' }
+const router = createRouter({
+  history: createMemoryHistory(),
+  routes: [
+    { path: '/', name: 'home', component: Blank },
+    { path: '/issues/:issueId', name: 'issue', component: Blank },
+  ],
+})
 
 describe('IssueCard keyboard access', () => {
-  it('is a Tab stop and activates with Enter, Space and click', async () => {
+  it('exposes one keyboard target and activates it with click', async () => {
     select.mockClear()
-    const wrapper = mount(IssueCard, { props: { issue } })
+    const wrapper = mount(IssueCard, { props: { issue }, global: { plugins: [router] } })
     const card = wrapper.find('.card')
+    const target = wrapper.find('.card-open')
 
-    expect(card.attributes('tabindex')).toBe('0')
-    expect(card.attributes('role')).toBe('button')
-    expect(card.attributes('aria-label')).toBe(issue.summary)
+    expect(target.attributes('type')).toBe('button')
+    expect(target.attributes('aria-label')).toBe(issue.summary)
+    expect(card.find('.card-open .issue-key-link').exists()).toBe(false)
 
-    await card.trigger('keydown', { key: 'Enter' })
-    await card.trigger('keydown', { key: ' ' })
-    await card.trigger('click')
+    await target.trigger('click')
 
-    expect(select).toHaveBeenCalledTimes(3)
-    expect(select).toHaveBeenCalledWith(issue.id)
+    expect(select).toHaveBeenCalledExactlyOnceWith(issue.id)
   })
 })
 

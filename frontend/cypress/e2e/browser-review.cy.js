@@ -414,7 +414,7 @@ describe('browser review: editors, columns and history', () => {
     })
 
     cy.visitApp('/')
-    cy.contains('.card', 'KANB-4').click()
+    cy.contains('.card-id', 'KANB-4').parents('.card').find('.card-summary').click()
     cy.get('.issue-panel').should('be.visible')
     cy.get('.issue-panel [aria-label="Edit summary"]').click()
     cy.get('.panel-summary-edit input[aria-label="Summary"]').clear().type('Review summary')
@@ -440,7 +440,7 @@ describe('browser review: editors, columns and history', () => {
   it('changes the assignee through the avatar picker without duplicating the field', () => {
     cy.intercept('PATCH', '**/api/workspaces/*/issues/KANB-1').as('patchIssue')
     cy.visitApp('/')
-    cy.contains('.card', 'KANB-1').click()
+    cy.contains('.card-id', 'KANB-1').parents('.card').find('.card-summary').click()
     cy.get('.issue-panel select').should('have.length', 1)
     cy.get('.issue-panel .field-status .status-badge').should('have.length', 1)
 
@@ -463,7 +463,7 @@ describe('browser review: editors, columns and history', () => {
     const text = unique('Mention review')
     cy.intercept('POST', '**/api/workspaces/*/issues/KANB-2/comments').as('postComment')
     cy.visitApp('/')
-    cy.contains('.card', 'KANB-2').click()
+    cy.contains('.card-id', 'KANB-2').parents('.card').find('.card-summary').click()
     cy.get('.issue-panel textarea[aria-label="Comment"]').type(`${text} @Vi`)
     cy.get('.mention-menu').should('be.visible')
     cy.get('.mention-menu button').contains('Vivy').click()
@@ -499,7 +499,7 @@ describe('browser review: editors, columns and history', () => {
   it('adds a comment to the issue history', () => {
     const body = unique('Review comment')
     cy.visitApp('/')
-    cy.get('.card').contains('.card-id', 'KANB-2').click()
+    cy.contains('.card-id', 'KANB-2').parents('.card').find('.card-summary').click()
     cy.get('.issue-panel').should('be.visible')
     cy.wsRequest('GET', '/issues/KANB-2').then((detail) => {
       const before = detail.body.history.length

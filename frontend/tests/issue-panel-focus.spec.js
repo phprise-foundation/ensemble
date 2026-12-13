@@ -1,6 +1,7 @@
 import { afterEach, describe, it, expect, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
+import { createMemoryHistory, createRouter } from 'vue-router'
 
 const { state, boardStore } = await vi.hoisted(async () => {
   const { reactive, computed } = await import('vue')
@@ -39,6 +40,15 @@ vi.mock('../src/api/index.js', () => ({ api: {} }))
 
 import IssuePanel from '../src/components/IssuePanel.vue'
 
+const Blank = { template: '<div />' }
+const router = createRouter({
+  history: createMemoryHistory(),
+  routes: [
+    { path: '/', name: 'home', component: Blank },
+    { path: '/issues/:issueId', name: 'issue', component: Blank },
+  ],
+})
+
 const issue = {
   id: 'EWS-25',
   summary: 'Focus lands on the panel',
@@ -56,7 +66,7 @@ const flush = async () => {
 function mountPanel(props = {}) {
   return mount(IssuePanel, {
     props,
-    global: { stubs: { AppIcon: true } },
+    global: { stubs: { AppIcon: true }, plugins: [router] },
     attachTo: document.body,
   })
 }

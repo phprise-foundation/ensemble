@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { boardStore } from '../store/board.js'
 import { statusOf } from '../lib/status.js'
 import Avatar from './Avatar.vue'
+import IssueKeyLink from './IssueKeyLink.vue'
 import StatusBadge from './StatusBadge.vue'
 
 const props = defineProps({
@@ -17,23 +18,14 @@ const rows = computed(() =>
     assignee: boardStore.agent(child.assigneeId),
   })),
 )
-
-function open(row) {
-  void boardStore.openIssue(row.key)
-}
 </script>
 
 <template>
   <section class="panel-section panel-children">
     <div class="section-heading"><h3>Children</h3></div>
     <ul v-if="rows.length" class="child-issues" tabindex="0" aria-label="Child issues">
-      <li v-for="row in rows" :key="row.key" class="child-issue" @click="open(row)">
-        <button
-          type="button"
-          class="child-issue-key"
-          @keydown.enter.prevent="open(row)"
-          @keydown.space.prevent="open(row)"
-        >{{ row.key }}</button>
+      <li v-for="row in rows" :key="row.key" class="child-issue">
+        <IssueKeyLink class="child-issue-key" :issue-id="row.key" />
         <span class="child-issue-summary">{{ row.summary }}</span>
         <StatusBadge :status="row.status" />
         <Avatar

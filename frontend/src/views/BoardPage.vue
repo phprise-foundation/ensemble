@@ -117,12 +117,6 @@ async function runSearch() {
   }
 }
 
-async function openFound(issue) {
-  await boardStore.selectFound(issue)
-  searchResults.value = []
-  searchQuery.value = ''
-}
-
 let refreshTimer = null
 let refreshTick = 0
 
@@ -380,12 +374,17 @@ async function drop(columnId, beforeId) {
 
       <SearchSkeleton v-if="searchLoading" />
       <div v-else-if="searchResults.length" class="board-search-results">
-        <button v-for="issue in searchResults" :key="issue.id" class="search-result" @click="openFound(issue)">
+        <RouterLink
+          v-for="issue in searchResults"
+          :key="issue.id"
+          class="search-result"
+          :to="{ name: 'issue', params: { issueId: issue.key } }"
+        >
           <strong>{{ issue.key }}</strong>
           <span>{{ issue.summary }}</span>
           <StatusBadge :status="statusOf(issue.statusId)" />
           <span v-if="issue.archived" class="badge">archived</span>
-        </button>
+        </RouterLink>
       </div>
 
       <BoardSkeleton v-if="boardStore.state.loading" />
@@ -396,11 +395,16 @@ async function drop(columnId, beforeId) {
         <p v-if="!backlogGroups.length" class="muted pad">No issues in the backlog.</p>
         <div v-for="group in backlogGroups" :key="group.status.id" class="backlog-group">
           <h3><StatusBadge :status="group.status" /> <span class="muted small">{{ group.issues.length }}</span></h3>
-          <button v-for="issue in group.issues" :key="issue.id" class="backlog-card" @click="openFound(issue)">
+          <RouterLink
+            v-for="issue in group.issues"
+            :key="issue.id"
+            class="backlog-card"
+            :to="{ name: 'issue', params: { issueId: issue.key } }"
+          >
             <strong>{{ issue.key }}</strong>
             <span>{{ issue.summary }}</span>
             <span v-if="issue.archived" class="badge">archived</span>
-          </button>
+          </RouterLink>
         </div>
       </div>
 
