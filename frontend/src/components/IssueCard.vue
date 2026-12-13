@@ -4,6 +4,7 @@ import { boardStore } from '../store/board.js'
 import { statusOf } from '../lib/status.js'
 import AppIcon from './AppIcon.vue'
 import Avatar from './Avatar.vue'
+import IssueIdLabel from './IssueIdLabel.vue'
 import StatusBadge from './StatusBadge.vue'
 
 const props = defineProps({
@@ -64,7 +65,7 @@ function select(event) {
         :color="agent?.avatarColor ?? 'var(--text)'"
         :title="agent?.name ?? 'Unassigned'"
       />
-      <span class="card-id muted">{{ issue.id }}</span>
+      <IssueIdLabel :issue-key="issue.id" :issue-type-id="issue.issueTypeId" />
       <span class="spacer"></span>
       <AppIcon v-if="overdue" name="warning" size="14" class="overdue-flag" />
     </div>
