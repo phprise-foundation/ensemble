@@ -22,6 +22,7 @@ use App\Domain\Kanban\IssueEventType;
 use App\Domain\Kanban\IssueId;
 use App\Domain\Kanban\IssueTypeRepository;
 use App\Domain\Kanban\IssueType;
+use App\Domain\Kanban\IssueTypeColor;
 use App\Domain\Kanban\IssueTypeId;
 use App\Domain\Kanban\IssueKey;
 use App\Domain\Kanban\Level;
@@ -193,6 +194,7 @@ final class RunnerSweepTest extends TestCase
             Slug::fromName('Task'),
             'Task',
             new Level(1),
+            new IssueTypeColor('#57d9a3'),
         );
         $issueTypes->add($issueType);
         $this->workflowId = $workflow->id();

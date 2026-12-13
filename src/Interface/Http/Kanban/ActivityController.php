@@ -67,6 +67,7 @@ final readonly class ActivityController
                 'id' => $run->id()->value(),
                 'agentId' => $run->agentId()->value(),
                 'issueId' => $run->issueId()->value(),
+                'issueTypeId' => $issue?->issueTypeId()->value(),
                 'issueKey' => $issue?->key()->value(),
                 'issueSummary' => $issue?->summary(),
                 'statusId' => $issue?->statusId()->value(),

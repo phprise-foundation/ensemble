@@ -13,6 +13,7 @@ final class IssueType
 {
     private StringObject $name;
     private Level $level;
+    private IssueTypeColor $color;
     private Position $position;
     private ?DateTimeImmutable $updatedAt;
 
@@ -23,12 +24,14 @@ final class IssueType
         private readonly Slug $key,
         string $name,
         Level $level,
+        IssueTypeColor $color,
         Position $position = new Position(0),
         private readonly ?DateTimeImmutable $createdAt = null,
         ?DateTimeImmutable $updatedAt = null,
     ) {
         $this->name = new StringObject($this->validName($name));
         $this->level = $level;
+        $this->color = $color;
         $this->position = $position;
         $this->updatedAt = $updatedAt;
     }
@@ -66,6 +69,16 @@ final class IssueType
     public function position(): Position
     {
         return $this->position;
+    }
+
+    public function color(): IssueTypeColor
+    {
+        return $this->color;
+    }
+
+    public function recolor(string $color): void
+    {
+        $this->color = new IssueTypeColor($color);
     }
 
     public function createdAt(): DateTimeImmutable

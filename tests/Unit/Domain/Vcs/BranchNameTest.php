@@ -6,6 +6,7 @@ namespace App\Tests\Unit\Domain\Vcs;
 
 use App\Domain\Kanban\IssueKey;
 use App\Domain\Kanban\IssueType;
+use App\Domain\Kanban\IssueTypeColor;
 use App\Domain\Kanban\IssueTypeId;
 use App\Domain\Kanban\Level;
 use App\Domain\Kanban\Slug;
@@ -25,6 +26,7 @@ final class BranchNameTest extends TestCase
             new Slug('task'),
             'Task',
             new Level(1),
+            new IssueTypeColor('#57d9a3'),
         );
 
         $branch = BranchName::forValues(new IssueKey('KAN-19'), 'Novo teste de integração 4', $type);
@@ -41,6 +43,7 @@ final class BranchNameTest extends TestCase
             new Slug('bug'),
             'Bug',
             new Level(1),
+            new IssueTypeColor('#57d9a3'),
         );
 
         self::assertSame('fix/KAN-20-quebrou-o-login', BranchName::forValues(new IssueKey('KAN-20'), 'Quebrou o login', $type)->value());

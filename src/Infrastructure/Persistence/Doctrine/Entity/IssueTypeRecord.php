@@ -36,6 +36,9 @@ final class IssueTypeRecord
     #[ORM\Column(type: 'integer')]
     private int $position;
 
+    #[ORM\Column(type: 'string', length: 7, nullable: true)]
+    private ?string $color;
+
     #[ORM\Column(name: 'created_at', type: 'datetime_immutable')]
     private DateTimeImmutable $createdAt;
 
@@ -49,6 +52,7 @@ final class IssueTypeRecord
         string $key,
         string $name,
         int $level,
+        ?string $color,
         int $position,
         DateTimeImmutable $createdAt,
         DateTimeImmutable $updatedAt,
@@ -59,6 +63,7 @@ final class IssueTypeRecord
         $this->key = $key;
         $this->name = $name;
         $this->level = $level;
+        $this->color = $color;
         $this->position = $position;
         $this->createdAt = $createdAt;
         $this->updatedAt = $updatedAt;
@@ -99,6 +104,11 @@ final class IssueTypeRecord
         return $this->position;
     }
 
+    public function color(): ?string
+    {
+        return $this->color;
+    }
+
     public function createdAt(): DateTimeImmutable
     {
         return $this->createdAt;
@@ -109,10 +119,11 @@ final class IssueTypeRecord
         return $this->updatedAt;
     }
 
-    public function sync(string $name, int $level, int $position, DateTimeImmutable $updatedAt): void
+    public function sync(string $name, int $level, ?string $color, int $position, DateTimeImmutable $updatedAt): void
     {
         $this->name = $name;
         $this->level = $level;
+        $this->color = $color;
         $this->position = $position;
         $this->updatedAt = $updatedAt;
     }

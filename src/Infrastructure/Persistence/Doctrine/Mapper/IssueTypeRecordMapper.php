@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Infrastructure\Persistence\Doctrine\Mapper;
 
 use App\Domain\Kanban\IssueType;
+use App\Domain\Kanban\IssueTypeColor;
 use App\Domain\Kanban\IssueTypeId;
+use App\Domain\Kanban\IssueTypePalette;
 use App\Domain\Kanban\Level;
 use App\Domain\Kanban\Position;
 use App\Domain\Kanban\Slug;
@@ -24,6 +26,7 @@ final class IssueTypeRecordMapper
             new Slug($record->key()),
             $record->name(),
             new Level($record->level()),
+            $record->color() === null ? IssueTypePalette::first() : new IssueTypeColor($record->color()),
             new Position($record->position()),
             $record->createdAt(),
             $record->updatedAt(),
@@ -39,6 +42,7 @@ final class IssueTypeRecordMapper
             $issueType->key()->value(),
             $issueType->name(),
             $issueType->level()->value(),
+            $issueType->color()->value(),
             $issueType->position()->value(),
             $issueType->createdAt(),
             $issueType->updatedAt(),
@@ -50,6 +54,7 @@ final class IssueTypeRecordMapper
         $record->sync(
             $issueType->name(),
             $issueType->level()->value(),
+            $issueType->color()->value(),
             $issueType->position()->value(),
             $issueType->updatedAt(),
         );

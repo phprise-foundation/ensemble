@@ -17,6 +17,7 @@ final class IssueTypePresenter
             'key' => $issueType->key()->value(),
             'name' => $issueType->name(),
             'level' => $issueType->level()->value(),
+            'color' => $issueType->color()->value(),
             'position' => $issueType->position()->value(),
             'createdAt' => $issueType->createdAt()->format(DATE_ATOM),
             'updatedAt' => $issueType->updatedAt()->format(DATE_ATOM),
