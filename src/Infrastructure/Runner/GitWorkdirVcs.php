@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Infrastructure\Runner;
 
 use App\Domain\Contract\Security\ScopedCredentialRepository;
+use App\Domain\Contract\Security\SecretCipher;
 use App\Domain\Contract\Vcs\GitRepositories;
 use App\Domain\Kanban\Workdir;
 use App\Domain\Runner\BranchSyncStrategy;
@@ -13,7 +14,6 @@ use App\Domain\Runner\Outcome;
 use App\Domain\Runner\ResolutionStrategy;
 use App\Domain\Runner\WorkdirVcs;
 use App\Domain\Vcs\GitRepository;
-use App\Infrastructure\Security\SodiumSecretCipher;
 use Override;
 
 final readonly class GitWorkdirVcs implements WorkdirVcs
@@ -22,7 +22,7 @@ final readonly class GitWorkdirVcs implements WorkdirVcs
         private GitClient $git,
         private GitRepositories $repositories,
         private ScopedCredentialRepository $secrets,
-        private SodiumSecretCipher $cipher,
+        private SecretCipher $cipher,
     ) {
     }
 
