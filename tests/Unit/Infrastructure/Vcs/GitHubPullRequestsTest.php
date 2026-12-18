@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Infrastructure\Vcs;
 
 use App\Domain\Contract\Security\SecretCipher;
-use App\Domain\Contract\Security\WorkspaceSecretRepository;
+use App\Domain\Contract\Security\ScopedCredentialRepository;
 use App\Domain\Contract\Vcs\GitRepositories;
 use App\Domain\Kanban\Issue;
 use App\Domain\Kanban\IssueId;
@@ -16,8 +16,11 @@ use App\Domain\Kanban\Workdir;
 use App\Domain\Kanban\WorkdirId;
 use App\Domain\Kanban\WorkdirKind;
 use App\Domain\Kanban\WorkdirState;
-use App\Domain\Security\WorkspaceSecret;
-use App\Domain\Security\WorkspaceSecretId;
+use App\Domain\Security\Ciphertext;
+use App\Domain\Security\Credential;
+use App\Domain\Security\CredentialAddress;
+use App\Domain\Security\CredentialId;
+use App\Domain\Security\SecretName;
 use App\Domain\Tenancy\WorkspaceId;
 use App\Domain\Vcs\BaseBranch;
 use App\Domain\Vcs\GitHubSlug;
@@ -222,7 +225,7 @@ final class GitHubPullRequestsTest extends TestCase
     {
         return new GitHubPullRequests(
             $this->repositories,
-            new FakeWorkspaceSecrets($this->workspaceId),
+            new FakeCredentials($this->workspaceId),
             new FakeSecretCipher(),
             $this->http,
         );
@@ -237,7 +240,7 @@ final class GitHubPullRequestsTest extends TestCase
             $provider,
             'https://github.com/acme/app.git',
             'main',
-            new WorkspaceSecretId(bin2hex(random_bytes(16))),
+            new CredentialId(bin2hex(random_bytes(16))),
         );
     }
 }
@@ -280,47 +283,59 @@ final class FakeGitRepositories implements GitRepositories
     }
 
     #[Override]
-    public function referenced(\App\Domain\Security\WorkspaceSecretId $secretId): bool
+    public function referenced(\App\Domain\Security\CredentialId $secretId): bool
     {
         return false;
     }
 }
 
-final class FakeWorkspaceSecrets implements WorkspaceSecretRepository
+final class FakeCredentials implements ScopedCredentialRepository
 {
     public function __construct(private readonly WorkspaceId $workspaceId)
     {
     }
 
     #[Override]
-    public function add(WorkspaceSecret $secret): void
+    public function add(Credential $secret): void
     {
     }
 
     #[Override]
-    public function update(WorkspaceSecret $secret): void
+    public function update(Credential $secret): void
     {
     }
 
     #[Override]
-    public function delete(WorkspaceSecret $secret): void
+    public function delete(Credential $secret): void
     {
     }
 
     #[Override]
-    public function find(WorkspaceId $workspaceId, WorkspaceSecretId $id): ?WorkspaceSecret
+    public function find(CredentialId $id, CredentialAddress $address): ?Credential
     {
-        return new WorkspaceSecret($id, $this->workspaceId, 'github', base64_encode('cipher'));
+        return new Credential(
+            $id,
+            $this->workspaceId,
+            $address->scope(),
+            new SecretName('github'),
+            new Ciphertext(base64_encode('cipher')),
+        );
     }
 
     #[Override]
-    public function findByName(WorkspaceId $workspaceId, string $name): ?WorkspaceSecret
+    public function findByName(SecretName $name, CredentialAddress $address): ?Credential
     {
         return null;
     }
 
     #[Override]
-    public function all(WorkspaceId $workspaceId): array
+    public function findForRepository(GitRepository $repository, CredentialId $id): ?Credential
+    {
+        return $this->find($id, CredentialAddress::workspace($this->workspaceId));
+    }
+
+    #[Override]
+    public function all(CredentialAddress $address): array
     {
         return [];
     }

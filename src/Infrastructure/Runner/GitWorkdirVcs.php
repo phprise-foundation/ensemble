@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Infrastructure\Runner;
 
-use App\Domain\Contract\Security\WorkspaceSecretRepository;
+use App\Domain\Contract\Security\ScopedCredentialRepository;
 use App\Domain\Contract\Vcs\GitRepositories;
 use App\Domain\Kanban\Workdir;
 use App\Domain\Runner\BranchSyncStrategy;
@@ -12,8 +12,6 @@ use App\Domain\Runner\CommitMessage;
 use App\Domain\Runner\Outcome;
 use App\Domain\Runner\ResolutionStrategy;
 use App\Domain\Runner\WorkdirVcs;
-use App\Domain\Security\WorkspaceSecretId;
-use App\Domain\Tenancy\WorkspaceId;
 use App\Domain\Vcs\GitRepository;
 use App\Infrastructure\Security\SodiumSecretCipher;
 use Override;
@@ -23,7 +21,7 @@ final readonly class GitWorkdirVcs implements WorkdirVcs
     public function __construct(
         private GitClient $git,
         private GitRepositories $repositories,
-        private WorkspaceSecretRepository $secrets,
+        private ScopedCredentialRepository $secrets,
         private SodiumSecretCipher $cipher,
     ) {
     }
@@ -41,7 +39,7 @@ final readonly class GitWorkdirVcs implements WorkdirVcs
             $repository->baseBranch()->value(),
             $this->branchOr($workdir),
             $path,
-            $this->token($repository->workspaceId(), $repository->secretId()),
+            $this->token($repository),
             $repository->provider(),
         );
     }
@@ -57,7 +55,7 @@ final readonly class GitWorkdirVcs implements WorkdirVcs
         return $this->git->commitAndPush(
             $path,
             $this->branchOr($workdir),
-            $this->token($repository->workspaceId(), $repository->secretId()),
+            $this->token($repository),
             $repository->provider(),
             $message,
         );
@@ -74,7 +72,7 @@ final readonly class GitWorkdirVcs implements WorkdirVcs
         return $this->git->commitAndPush(
             $path,
             $this->branchOr($workdir),
-            $this->token($repository->workspaceId(), $repository->secretId()),
+            $this->token($repository),
             $repository->provider(),
             CommitMessage::system('wip: preserve work on ' . $this->branchOr($workdir)),
         );
@@ -110,7 +108,7 @@ final readonly class GitWorkdirVcs implements WorkdirVcs
             $this->branchOr($workdir),
             $repository->baseBranch()->value(),
             $strategy,
-            $this->token($repository->workspaceId(), $repository->secretId()),
+            $this->token($repository),
             $repository->provider(),
         );
     }
@@ -128,7 +126,7 @@ final readonly class GitWorkdirVcs implements WorkdirVcs
             $this->branchOr($workdir),
             $repository->baseBranch()->value(),
             $strategy,
-            $this->token($repository->workspaceId(), $repository->secretId()),
+            $this->token($repository),
             $repository->provider(),
         );
     }
@@ -154,13 +152,14 @@ final readonly class GitWorkdirVcs implements WorkdirVcs
         return $workdir->branch()?->value() ?? '';
     }
 
-    private function token(WorkspaceId $workspaceId, ?WorkspaceSecretId $secretId): ?string
+    private function token(GitRepository $repository): ?string
     {
+        $secretId = $repository->secretId();
         if ($secretId === null) {
             return null;
         }
 
-        $secret = $this->secrets->find($workspaceId, $secretId);
+        $secret = $this->secrets->findForRepository($repository, $secretId);
         if ($secret === null) {
             return null;
         }

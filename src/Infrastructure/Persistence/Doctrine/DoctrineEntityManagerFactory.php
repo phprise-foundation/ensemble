@@ -47,6 +47,7 @@ final readonly class DoctrineEntityManagerFactory
         if (! $hadWip) {
             (new WorkflowWipMigration($connection))->run();
         }
+        (new WorkspaceSecretBackfill($connection))->run();
 
         return $entityManager;
     }
@@ -67,6 +68,11 @@ final readonly class DoctrineEntityManagerFactory
     public function migrateCanceledStatusColor(): void
     {
         (new CanceledStatusColorMigration($this->build()->getConnection()))->run();
+    }
+
+    public function migrateWorkspaceSecretsToCredentials(): void
+    {
+        (new WorkspaceSecretBackfill($this->build()->getConnection()))->run();
     }
 
     public function recreateSchema(): EntityManagerInterface

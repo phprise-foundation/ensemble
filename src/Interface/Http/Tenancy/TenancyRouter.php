@@ -12,7 +12,9 @@ use App\Domain\Kanban\IssueTypeId;
 use App\Domain\Kanban\StatusId;
 use App\Domain\Kanban\TransitionId;
 use App\Domain\Kanban\WorkflowId;
-use App\Domain\Security\WorkspaceSecretId;
+use App\Domain\Security\CredentialAddress;
+use App\Domain\Security\CredentialId;
+use App\Domain\Security\CredentialReference;
 use App\Domain\Team\ProfileId;
 use App\Domain\Team\AgentId;
 use App\Domain\Team\RoleId;
@@ -196,11 +198,21 @@ final readonly class TenancyRouter
             $method === 'GET' && $this->isAgent($segments) => $this->agents->show($request, $this->workspaceId($segments), $this->agentId($segments)),
             $method === 'PATCH' && $this->isAgent($segments) => $this->agents->update($request, $this->workspaceId($segments), $this->agentId($segments)),
             $method === 'DELETE' && $this->isAgent($segments) => $this->agents->delete($request, $this->workspaceId($segments), $this->agentId($segments)),
-            $method === 'GET' && $this->isSecrets($segments) => $this->secrets->list($request, $this->workspaceId($segments)),
-            $method === 'POST' && $this->isSecrets($segments) => $this->secrets->create($request, $this->workspaceId($segments)),
-            $method === 'GET' && $this->isSecret($segments) => $this->secrets->show($request, $this->workspaceId($segments), $this->secretId($segments)),
-            $method === 'PATCH' && $this->isSecret($segments) => $this->secrets->rotate($request, $this->workspaceId($segments), $this->secretId($segments)),
-            $method === 'DELETE' && $this->isSecret($segments) => $this->secrets->delete($request, $this->workspaceId($segments), $this->secretId($segments)),
+            $method === 'GET' && $this->isSecrets($segments) => $this->secrets->list($request, $this->workspaceAddress($segments)),
+            $method === 'POST' && $this->isSecrets($segments) => $this->secrets->create($request, $this->workspaceAddress($segments)),
+            $method === 'GET' && $this->isSecret($segments) => $this->secrets->show($request, $this->workspaceReference($segments)),
+            $method === 'PATCH' && $this->isSecret($segments) => $this->secrets->rotate($request, $this->workspaceReference($segments)),
+            $method === 'DELETE' && $this->isSecret($segments) => $this->secrets->delete($request, $this->workspaceReference($segments)),
+            $method === 'GET' && $this->isRepositoryCredentials($segments) => $this->secrets->repositoryList($request, $this->repositoryAddress($segments)),
+            $method === 'POST' && $this->isRepositoryCredentials($segments) => $this->secrets->repositoryCreate($request, $this->repositoryAddress($segments)),
+            $method === 'GET' && $this->isRepositoryCredential($segments) => $this->secrets->repositoryShow($request, $this->repositoryReference($segments)),
+            $method === 'PATCH' && $this->isRepositoryCredential($segments) => $this->secrets->repositoryRotate($request, $this->repositoryReference($segments)),
+            $method === 'DELETE' && $this->isRepositoryCredential($segments) => $this->secrets->repositoryDelete($request, $this->repositoryReference($segments)),
+            $method === 'GET' && $this->isIssueCredentials($segments) => $this->secrets->issueList($request, $this->issueAddress($segments)),
+            $method === 'POST' && $this->isIssueCredentials($segments) => $this->secrets->issueCreate($request, $this->issueAddress($segments)),
+            $method === 'GET' && $this->isIssueCredential($segments) => $this->secrets->issueShow($request, $this->issueReference($segments)),
+            $method === 'PATCH' && $this->isIssueCredential($segments) => $this->secrets->issueRotate($request, $this->issueReference($segments)),
+            $method === 'DELETE' && $this->isIssueCredential($segments) => $this->secrets->issueDelete($request, $this->issueReference($segments)),
             $method === 'GET' && $this->isRepositories($segments) => $this->repositories->list($request, $this->workspaceId($segments)),
             $method === 'POST' && $this->isRepositoryProbe($segments) => $this->repositories->probe($request, $this->workspaceId($segments)),
             $method === 'POST' && $this->isRepositories($segments) => $this->repositories->create($request, $this->workspaceId($segments)),
@@ -720,6 +732,97 @@ final readonly class TenancyRouter
     }
 
     /** @param list<string> $segments */
+    private function isRepositoryCredentials(array $segments): bool
+    {
+        return count($segments) === 6
+            && $segments[0] === 'api'
+            && $segments[1] === 'workspaces'
+            && $segments[3] === 'repositories'
+            && $segments[5] === 'credentials';
+    }
+
+    /** @param list<string> $segments */
+    private function isRepositoryCredential(array $segments): bool
+    {
+        return count($segments) === 7
+            && $segments[0] === 'api'
+            && $segments[1] === 'workspaces'
+            && $segments[3] === 'repositories'
+            && $segments[5] === 'credentials';
+    }
+
+    /** @param list<string> $segments */
+    private function isIssueCredentials(array $segments): bool
+    {
+        return count($segments) === 6
+            && $segments[0] === 'api'
+            && $segments[1] === 'workspaces'
+            && $segments[3] === 'issues'
+            && $segments[5] === 'credentials';
+    }
+
+    /** @param list<string> $segments */
+    private function isIssueCredential(array $segments): bool
+    {
+        return count($segments) === 7
+            && $segments[0] === 'api'
+            && $segments[1] === 'workspaces'
+            && $segments[3] === 'issues'
+            && $segments[5] === 'credentials';
+    }
+
+    /** @param list<string> $segments */
+    private function workspaceAddress(array $segments): CredentialAddress
+    {
+        return CredentialAddress::workspace($this->workspaceId($segments));
+    }
+
+    /** @param list<string> $segments */
+    private function workspaceReference(array $segments): CredentialReference
+    {
+        return new CredentialReference(
+            $this->workspaceAddress($segments),
+            new CredentialId($segments[4] ?? ''),
+        );
+    }
+
+    /** @param list<string> $segments */
+    private function repositoryAddress(array $segments): CredentialAddress
+    {
+        return CredentialAddress::source(
+            $this->workspaceId($segments),
+            new GitRepositoryId($segments[4] ?? ''),
+        );
+    }
+
+    /** @param list<string> $segments */
+    private function repositoryReference(array $segments): CredentialReference
+    {
+        return new CredentialReference(
+            $this->repositoryAddress($segments),
+            new CredentialId($segments[6] ?? ''),
+        );
+    }
+
+    /** @param list<string> $segments */
+    private function issueAddress(array $segments): CredentialAddress
+    {
+        return CredentialAddress::issue(
+            $this->workspaceId($segments),
+            new IssueKey($segments[4] ?? ''),
+        );
+    }
+
+    /** @param list<string> $segments */
+    private function issueReference(array $segments): CredentialReference
+    {
+        return new CredentialReference(
+            $this->issueAddress($segments),
+            new CredentialId($segments[6] ?? ''),
+        );
+    }
+
+    /** @param list<string> $segments */
     private function isRepositoryProbe(array $segments): bool
     {
         return count($segments) === 5
@@ -808,12 +911,6 @@ final readonly class TenancyRouter
     private function profileId(array $segments): ProfileId
     {
         return new ProfileId($segments[4] ?? '');
-    }
-
-    /** @param list<string> $segments */
-    private function secretId(array $segments): WorkspaceSecretId
-    {
-        return new WorkspaceSecretId($segments[4] ?? '');
     }
 
     /** @param list<string> $segments */

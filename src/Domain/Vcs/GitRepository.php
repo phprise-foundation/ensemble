@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Vcs;
 
 use App\Domain\Exception\ValidationException;
-use App\Domain\Security\WorkspaceSecretId;
+use App\Domain\Security\CredentialId;
 use App\Domain\Tenancy\WorkspaceId;
 use DateTimeImmutable;
 use Phprise\Common\ValueObject\StringObject;
@@ -15,7 +15,7 @@ final class GitRepository
     private StringObject $name;
     private RepositoryUrl $url;
     private BaseBranch $baseBranch;
-    private ?WorkspaceSecretId $secretId;
+    private ?CredentialId $secretId;
     private ?DateTimeImmutable $updatedAt;
 
     public function __construct(
@@ -25,7 +25,7 @@ final class GitRepository
         private readonly Provider $provider,
         string $url,
         string $baseBranch,
-        ?WorkspaceSecretId $secretId = null,
+        ?CredentialId $secretId = null,
         private readonly ?DateTimeImmutable $createdAt = null,
         ?DateTimeImmutable $updatedAt = null,
     ) {
@@ -66,7 +66,7 @@ final class GitRepository
         return $this->baseBranch;
     }
 
-    public function secretId(): ?WorkspaceSecretId
+    public function secretId(): ?CredentialId
     {
         return $this->secretId;
     }
@@ -96,7 +96,7 @@ final class GitRepository
         $this->baseBranch = new BaseBranch($baseBranch);
     }
 
-    public function useSecret(?WorkspaceSecretId $secretId): void
+    public function useSecret(?CredentialId $secretId): void
     {
         $this->secretId = $secretId;
     }

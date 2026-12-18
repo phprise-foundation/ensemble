@@ -11,7 +11,7 @@ use App\Application\Vcs\ListRepositories;
 use App\Application\Vcs\ProbeRepository;
 use App\Application\Vcs\ReadRepository;
 use App\Application\Vcs\UpdateRepository;
-use App\Domain\Security\WorkspaceSecretId;
+use App\Domain\Security\CredentialId;
 use App\Domain\Tenancy\WorkspaceId;
 use App\Domain\Vcs\GitRepositoryId;
 use App\Domain\Vcs\Provider;
@@ -126,10 +126,10 @@ final readonly class RepositoryController
     }
 
     /** @param array<array-key, mixed> $body */
-    private function secretIdFrom(array $body): ?WorkspaceSecretId
+    private function secretIdFrom(array $body): ?CredentialId
     {
         $value = JsonBody::string($body, 'secretId');
 
-        return $value === null || $value === '' ? null : new WorkspaceSecretId($value);
+        return $value === null || $value === '' ? null : new CredentialId($value);
     }
 }

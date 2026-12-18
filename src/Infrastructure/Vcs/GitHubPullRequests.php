@@ -5,15 +5,15 @@ declare(strict_types=1);
 namespace App\Infrastructure\Vcs;
 
 use App\Domain\Contract\Security\SecretCipher;
-use App\Domain\Contract\Security\WorkspaceSecretRepository;
+use App\Domain\Contract\Security\ScopedCredentialRepository;
 use App\Domain\Contract\Vcs\GitRepositories;
 use App\Domain\Exception\ValidationException;
 use App\Domain\Kanban\Issue;
 use App\Domain\Kanban\Workdir;
-use App\Domain\Security\WorkspaceSecretId;
 use App\Domain\Runner\CommitMessage;
 use App\Domain\Runner\Outcome;
 use App\Domain\Vcs\GitHubSlug;
+use App\Domain\Vcs\GitRepository;
 use App\Domain\Vcs\MergeResult;
 use App\Domain\Vcs\Provider;
 use App\Domain\Vcs\PullRequestResult;
@@ -25,7 +25,7 @@ final readonly class GitHubPullRequests implements PullRequests
 {
     public function __construct(
         private GitRepositories $repositories,
-        private WorkspaceSecretRepository $secrets,
+        private ScopedCredentialRepository $secrets,
         private SecretCipher $cipher,
         private GitHubHttp $http,
         private string $apiBase = 'https://api.github.com',
@@ -60,7 +60,7 @@ final readonly class GitHubPullRequests implements PullRequests
             return PullRequestResult::failed($invalid->getMessage());
         }
 
-        $token = $this->token($repository->workspaceId(), $repository->secretId());
+        $token = $this->token($repository);
         $pullsUrl = $this->apiBase . '/repos/' . $slug->path() . '/pulls';
         $listed = $this->http->request(
             'GET',
@@ -139,7 +139,7 @@ final readonly class GitHubPullRequests implements PullRequests
             return MergeResult::failed($invalid->getMessage());
         }
 
-        $token = $this->token($repository->workspaceId(), $repository->secretId());
+        $token = $this->token($repository);
         $response = $this->http->request(
             'PUT',
             $this->apiBase . '/repos/' . $slug->path() . '/pulls/' . $number . '/merge',
@@ -194,7 +194,7 @@ final readonly class GitHubPullRequests implements PullRequests
         } catch (ValidationException $invalid) {
             return PullRequestState::unknown($url, $invalid->getMessage());
         }
-        $token = $this->token($repository->workspaceId(), $repository->secretId());
+        $token = $this->token($repository);
         $response = $this->http->request(
             'GET',
             $this->apiBase . '/repos/' . $slug->path() . '/pulls/' . $matches[1],
@@ -245,7 +245,7 @@ final readonly class GitHubPullRequests implements PullRequests
         }
 
         $encoded = implode('/', array_map('rawurlencode', explode('/', $branch)));
-        $token = $this->token($repository->workspaceId(), $repository->secretId());
+        $token = $this->token($repository);
         $response = $this->http->request(
             'DELETE',
             $this->apiBase . '/repos/' . $slug->path() . '/git/refs/heads/' . $encoded,
@@ -283,7 +283,7 @@ final readonly class GitHubPullRequests implements PullRequests
             return Outcome::failed($invalid->getMessage());
         }
 
-        $token = $this->token($repository->workspaceId(), $repository->secretId());
+        $token = $this->token($repository);
         $response = $this->http->request(
             'POST',
             $this->apiBase . '/repos/' . $slug->path() . '/issues/' . $number . '/comments',
@@ -296,13 +296,14 @@ final readonly class GitHubPullRequests implements PullRequests
             : Outcome::failed('GitHub rejected the pull request comment (' . $response->status() . '): ' . $this->reason($response->body()));
     }
 
-    private function token(\App\Domain\Tenancy\WorkspaceId $workspaceId, ?WorkspaceSecretId $secretId): ?string
+    private function token(GitRepository $repository): ?string
     {
+        $secretId = $repository->secretId();
         if ($secretId === null) {
             return null;
         }
 
-        $secret = $this->secrets->find($workspaceId, $secretId);
+        $secret = $this->secrets->findForRepository($repository, $secretId);
 
         return $secret === null ? null : $this->cipher->decrypt($secret->ciphertext()->value());
     }

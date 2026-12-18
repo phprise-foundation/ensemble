@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Infrastructure\Persistence\Doctrine\Mapper;
 
-use App\Domain\Security\WorkspaceSecretId;
+use App\Domain\Security\CredentialId;
 use App\Domain\Tenancy\WorkspaceId;
 use App\Domain\Vcs\GitRepository;
 use App\Domain\Vcs\GitRepositoryId;
@@ -24,7 +24,7 @@ final class GitRepositoryRecordMapper
             Provider::fromString($record->provider()),
             $record->url(),
             $record->baseBranch(),
-            $secretId === null ? null : new WorkspaceSecretId($secretId),
+            $secretId === null ? null : new CredentialId($secretId),
             $record->createdAt(),
             $record->updatedAt(),
         );
