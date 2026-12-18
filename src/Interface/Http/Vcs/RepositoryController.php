@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Interface\Http\Vcs;
 
+use App\Application\Security\CredentialInput;
+use App\Application\Security\ListCredentials;
 use App\Application\Security\ReadCurrentUser;
 use App\Application\Vcs\CreateRepository;
 use App\Application\Vcs\DeleteRepository;
@@ -11,12 +13,15 @@ use App\Application\Vcs\ListRepositories;
 use App\Application\Vcs\ProbeRepository;
 use App\Application\Vcs\ReadRepository;
 use App\Application\Vcs\UpdateRepository;
+use App\Domain\Exception\ValidationException;
+use App\Domain\Security\CredentialAddress;
 use App\Domain\Security\CredentialId;
 use App\Domain\Tenancy\WorkspaceId;
 use App\Domain\Vcs\GitRepositoryId;
 use App\Domain\Vcs\Provider;
 use App\Interface\Http\BearerToken;
 use App\Interface\Http\JsonResponder;
+use App\Interface\Http\Security\SecretPresenter;
 use App\Interface\Http\Tenancy\JsonBody;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -31,7 +36,9 @@ final readonly class RepositoryController
         private UpdateRepository $updateRepository,
         private DeleteRepository $deleteRepository,
         private ProbeRepository $probeRepository,
+        private ListCredentials $listCredentials,
         private RepositoryPresenter $presenter,
+        private SecretPresenter $secretPresenter,
         private JsonResponder $responder,
     ) {
     }
@@ -57,9 +64,15 @@ final readonly class RepositoryController
             JsonBody::string($body, 'url') ?? '',
             JsonBody::string($body, 'baseBranch') ?? 'main',
             $this->secretIdFrom($body),
+            $this->credentialsFrom($body),
         );
+        $address = CredentialAddress::source($workspaceId, $repository->id());
+        $credentials = $this->listCredentials->execute($user, $address);
 
-        return $this->responder->respond(['repository' => $this->presenter->present($repository)], 201);
+        return $this->responder->respond([
+            'repository' => $this->presenter->present($repository),
+            'credentials' => $this->secretPresenter->presentMany($credentials),
+        ], 201);
     }
 
     public function probe(ServerRequestInterface $request, WorkspaceId $workspaceId): ResponseInterface
@@ -131,5 +144,42 @@ final readonly class RepositoryController
         $value = JsonBody::string($body, 'secretId');
 
         return $value === null || $value === '' ? null : new CredentialId($value);
+    }
+
+    /**
+     * @param array<array-key, mixed> $body
+     * @return list<CredentialInput>
+     */
+    private function credentialsFrom(array $body): array
+    {
+        $value = $body['credentials'] ?? $body['sourceCredentials'] ?? $body['secrets'] ?? null;
+        if ($value === null) {
+            return [];
+        }
+        if (!is_array($value)) {
+            throw new ValidationException('credentials', 'Credentials must be a list of name and value pairs.');
+        }
+
+        $inputs = [];
+        foreach (array_values($value) as $item) {
+            if (!is_array($item)) {
+                throw new ValidationException('credentials', 'Credentials must be a list of name and value pairs.');
+            }
+            $inputs[] = $this->credentialInput($item);
+        }
+
+        return $inputs;
+    }
+
+    /** @param array<array-key, mixed> $item */
+    private function credentialInput(array $item): CredentialInput
+    {
+        $name = $item['name'] ?? null;
+        $value = $item['value'] ?? $item['secret'] ?? null;
+        if (!is_string($name) || !is_string($value)) {
+            throw new ValidationException('credentials', 'Credentials must be a list of name and value pairs.');
+        }
+
+        return new CredentialInput($name, $value);
     }
 }

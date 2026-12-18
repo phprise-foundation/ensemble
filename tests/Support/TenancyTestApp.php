@@ -33,6 +33,8 @@ final class TenancyTestApp
 
     private \Doctrine\ORM\EntityManagerInterface $entityManager;
 
+    private DoctrineEntityManagerFactory $factory;
+
     public function __construct(
         string $adminLogin = 'admin',
         string $adminPassword = 'admin1234',
@@ -40,6 +42,7 @@ final class TenancyTestApp
         string $workspacePrefix = 'KAN',
     ) {
         $factory = DoctrineEntityManagerFactory::fromEnvironment(true);
+        $this->factory = $factory;
         $entityManager = $factory->recreateSchema();
         $this->entityManager = $entityManager;
         $users = new DoctrineUserRepository($entityManager, new UserRecordMapper());
@@ -58,6 +61,11 @@ final class TenancyTestApp
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
+        if (!$this->bootstrap->isEntityManagerOpen()) {
+            $this->bootstrap = new TenancyBootstrap($this->factory, new JsonResponder());
+            $this->router = $this->bootstrap->router();
+        }
+
         return $this->router->handle($request);
     }
 

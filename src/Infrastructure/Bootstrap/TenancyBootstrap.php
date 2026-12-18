@@ -258,6 +258,11 @@ final readonly class TenancyBootstrap
         $this->entityManager->clear();
     }
 
+    public function isEntityManagerOpen(): bool
+    {
+        return $this->entityManager->isOpen();
+    }
+
     public function router(): TenancyRouter
     {
         $entityManager = $this->entityManager;
@@ -632,12 +637,14 @@ final readonly class TenancyBootstrap
             new RepositoryController(
                 $currentUser,
                 new ListRepositories($gitRepositories, $guard),
-                new CreateRepository($gitRepositories, $workspaceSecrets, $workspaces, $guard),
+                new CreateRepository($gitRepositories, $workspaceSecrets, $credentialAudits, $secretCipher, $workspaces, $guard, $unitOfWork),
                 new ReadRepository($gitRepositories, $guard),
                 new UpdateRepository($gitRepositories, $workspaceSecrets, $guard),
-                new DeleteRepository($gitRepositories, $guard),
+                new DeleteRepository($gitRepositories, $workspaceSecrets, $unitOfWork, $guard),
                 new ProbeRepository($workspaceSecrets, $secretCipher, new GitClient(), $guard),
+                new ListCredentials($workspaceSecrets, $credentialGuard),
                 $repositoryPresenter,
+                $secretPresenter,
                 $this->responder,
             ),
             new WorkdirController(

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Infrastructure\Persistence\Doctrine\Repository;
 
+use App\Domain\Contract\Security\ScopedCredentialCounter;
 use App\Domain\Contract\Security\ScopedCredentialRepository;
 use App\Domain\Security\Credential;
 use App\Domain\Security\CredentialAddress;
@@ -17,7 +18,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\QueryBuilder;
 use Override;
 
-final readonly class DoctrineScopedCredentialRepository implements ScopedCredentialRepository
+final readonly class DoctrineScopedCredentialRepository implements ScopedCredentialRepository, ScopedCredentialCounter
 {
     public function __construct(
         private EntityManagerInterface $entityManager,
@@ -104,6 +105,21 @@ final readonly class DoctrineScopedCredentialRepository implements ScopedCredent
             ->getResult();
 
         return array_map(fn(ScopedCredentialRecord $record): Credential => $this->mapper->toDomain($record), $records);
+    }
+
+    #[Override]
+    public function countInWorkspace(WorkspaceId $workspaceId): int
+    {
+        $count = $this->entityManager
+            ->createQueryBuilder()
+            ->select('COUNT(c.id)')
+            ->from(ScopedCredentialRecord::class, 'c')
+            ->where('c.workspaceId = :workspaceId')
+            ->setParameter('workspaceId', $workspaceId->value())
+            ->getQuery()
+            ->getSingleScalarResult();
+
+        return (int) $count;
     }
 
     private function scopedQuery(CredentialAddress $address): QueryBuilder
