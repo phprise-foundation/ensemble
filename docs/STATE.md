@@ -1,5 +1,25 @@
 # STATE
 
+## Atualizações incrementais no board (2026-12-18)
+
+- **Sem refresh destrutivo:** `boardStore.refresh()`/`load()` fazem merge por
+  id, preservando a identidade dos objetos e os detalhes hidratados da issue
+  (`comments`, `history`, `runs`, `ancestors`, `children`). `moveIssue`,
+  `updateIssue`, `setArchived` e `addComment` atualizam a issue no lugar sem
+  recarregar o snapshot.
+- **Polling aplica só o delta:** activity (3s) só escreve campos alterados e
+  agora exclui issues arquivadas no backend; comments (5s) insere apenas
+  comentários novos no array existente; runs (5s) só roda com run ativo e mescla
+  por id; snapshot só reconcilia estrutura/60s e não sobrescreve detalhe.
+- **DOM estável:** listas keyed + `v-memo` nos comentários; apenas o nó novo ou
+  a issue movida é afetado. O painel usa o container real de scroll e guarda
+  comentários pendentes quando o usuário está lendo abaixo do topo.
+- **Falhas parciais:** `hydrateIssue` usa `Promise.allSettled` e preserva os
+  dados anteriores quando uma das requisições falha.
+- Testes: `incremental-updates.spec.js`, `issue-panel-scroll.spec.js` e
+  `testActivityExcludesArchivedIssues`.
+- Bar: **566 frontend**, **362 PHPUnit**, Psalm sem erros.
+
 ## Escalonamento automático de modelo e desbloqueio (2026-12-18)
 
 - **Escalonamento de quota:** quando um run para na quota de segurança do
