@@ -10,7 +10,7 @@ import { boardStore } from '../store/board.js'
 import { session } from '../store/session.js'
 import { dialog } from '../store/dialog.js'
 import { toast } from '../store/toast.js'
-import { isWorkspaceCredential, canManageWorkspaceCredentials, redactSecretValues } from '../lib/credentials.js'
+import { credentialBelongsToScope, isWorkspaceCredential, canManageWorkspaceCredentials, redactSecretValues } from '../lib/credentials.js'
 import { focusElement } from '../composables/useFocusFallback.js'
 import { isActiveLeaf, sidebarNavigation, railSections } from '../navigation.js'
 import { appVersion } from '../version.js'
@@ -292,7 +292,7 @@ const PROVIDERS = [
 const secretOptions = () => [
   { value: '', label: 'None' },
   ...boardStore.state.secrets
-    .filter(isWorkspaceCredential)
+    .filter((secret) => isWorkspaceCredential(secret) && credentialBelongsToScope(secret, 'workspace', workspaceId.value))
     .map((secret) => ({ value: secret.id, label: secret.name })),
 ]
 

@@ -47,6 +47,16 @@ export function isWorkspaceCredential(credential) {
   return type === undefined || type === null || type === '' || type === 'workspace'
 }
 
+export function credentialBelongsToScope(credential, scopeType, scopeOwnerId) {
+  const scope = credential?.scope
+  const type = (typeof scope === 'string' ? scope : scope?.type) ?? credential?.scopeType
+  const owner = (typeof scope === 'object' ? scope?.ownerId : undefined) ?? credential?.scopeId
+  if (type && type !== scopeType) {
+    return false
+  }
+  return !owner || !scopeOwnerId || owner === scopeOwnerId
+}
+
 export function redactSecretValues(message, values = []) {
   const text = typeof message === 'string' ? message : ''
   return values
@@ -79,10 +89,13 @@ export function canManageWorkspaceCredentials(sessionState) {
 }
 
 export function canManageIssueCredentials(sessionState) {
-  if (sessionState?.isAdmin || !sessionState?.workspaceId) {
+  if (sessionState?.isAdmin) {
     return true
   }
-  const workspaces = sessionState?.workspaces
+  if (!sessionState?.workspaceId) {
+    return false
+  }
+  const workspaces = sessionState.workspaces
   if (!Array.isArray(workspaces)) {
     return true
   }
