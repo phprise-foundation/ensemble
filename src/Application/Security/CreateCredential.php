@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Application\Security;
 
 use App\Domain\Contract\Security\CredentialAuditRepository;
+use App\Domain\Contract\Security\ScopedCredentialCounter;
 use App\Domain\Contract\Security\ScopedCredentialRepository;
 use App\Domain\Contract\Security\SecretCipher;
 use App\Domain\Contract\Tenancy\UnitOfWork;
@@ -57,7 +58,10 @@ final readonly class CreateCredential
     private function assertAvailable(CredentialDraft $draft): void
     {
         $address = $draft->address();
-        if (count($this->credentials->all($address)) >= PlanLimits::SECRETS_PER_WORKSPACE) {
+        $existing = $this->credentials instanceof ScopedCredentialCounter
+            ? $this->credentials->countInWorkspace($address->workspaceId())
+            : count($this->credentials->all($address));
+        if ($existing >= PlanLimits::SECRETS_PER_WORKSPACE) {
             throw LimitReachedException::for('secrets per workspace', PlanLimits::SECRETS_PER_WORKSPACE);
         }
         if ($this->credentials->findByName($draft->name(), $address) !== null) {
