@@ -6,11 +6,13 @@ namespace App\Infrastructure\Persistence\Doctrine\Repository;
 
 use App\Domain\Contract\Runner\RunRepository;
 use App\Domain\Kanban\IssueId;
+use App\Domain\Kanban\StatusId;
 use App\Domain\Runner\Run;
 use App\Domain\Team\AgentId;
 use App\Domain\Tenancy\WorkspaceId;
 use App\Infrastructure\Persistence\Doctrine\Entity\RunRecord;
 use App\Infrastructure\Persistence\Doctrine\Mapper\RunRecordMapper;
+use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
 use Override;
 
@@ -141,6 +143,23 @@ final readonly class DoctrineRunRepository implements RunRepository
             ->getResult();
 
         return array_map(fn(RunRecord $record): Run => $this->mapper->toDomain($record), $records);
+    }
+
+    #[Override]
+    public function budgetFailuresSince(AgentId $agentId, IssueId $issueId, StatusId $statusId, int $quotaEpoch, DateTimeImmutable $since): int
+    {
+        return (int) $this->entityManager->getConnection()->fetchOne(
+            'SELECT COUNT(*) FROM runs
+             WHERE agent_id = :agent AND issue_id = :issue AND status_id = :status
+               AND budget_reached = TRUE AND quota_epoch = :epoch AND created_at >= :since',
+            [
+                'agent' => $agentId->value(),
+                'issue' => $issueId->value(),
+                'status' => $statusId->value(),
+                'epoch' => $quotaEpoch,
+                'since' => $since->format('Y-m-d H:i:s'),
+            ],
+        );
     }
 
     #[Override]

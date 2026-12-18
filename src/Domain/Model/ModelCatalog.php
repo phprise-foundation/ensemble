@@ -42,6 +42,19 @@ final readonly class ModelCatalog
         return array_values($this->models);
     }
 
+    /** @return list<ModelDefinition> */
+    public function escalationChain(ModelId $id, int $limit): array
+    {
+        $keys = array_keys($this->models);
+        $start = array_search($this->keyFor($id), $keys, true);
+        if ($start === false) {
+            return [];
+        }
+        $slice = array_slice($keys, $start, max(1, $limit + 1));
+
+        return array_map(fn(string $key): ModelDefinition => $this->models[$key], $slice);
+    }
+
     /** @return list<string> */
     public function ids(): array
     {
@@ -51,5 +64,10 @@ final readonly class ModelCatalog
     private function defaultDefinition(): ModelDefinition
     {
         return $this->models[$this->default->value()];
+    }
+
+    private function keyFor(ModelId $id): string
+    {
+        return isset($this->models[$id->value()]) ? $id->value() : $this->default->value();
     }
 }

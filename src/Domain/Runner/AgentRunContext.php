@@ -19,6 +19,7 @@ final readonly class AgentRunContext
         private string $childrenPath = '',
         /** @var list<string> */
         private array $childTypes = [],
+        private string $modelId = '',
     ) {
     }
 
@@ -72,5 +73,10 @@ final readonly class AgentRunContext
     public function childTypes(): array
     {
         return $this->childTypes;
+    }
+
+    public function modelId(): string
+    {
+        return $this->modelId;
     }
 }

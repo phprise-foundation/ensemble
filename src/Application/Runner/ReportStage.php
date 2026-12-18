@@ -18,7 +18,9 @@ use App\Domain\Kanban\IssueEventType;
 use App\Domain\Kanban\Status;
 use App\Domain\Team\Agent;
 use App\Domain\Team\AgentId;
+use App\Domain\Team\Role;
 use App\Domain\Tenancy\WorkspaceId;
+use DateTimeImmutable;
 
 final readonly class ReportStage
 {
@@ -58,6 +60,16 @@ final readonly class ReportStage
         $mention = $unblocker === null ? '' : "\n@" . $this->agentName($issue->workspaceId(), $unblocker) . ' please unblock.';
         $body = mb_substr('Run failed: ' . $summary . ($detail === '' ? '' : "\n" . $detail), 0, 900) . $mention;
         $this->comment($issue, $body, 'Run failed: ' . $summary);
+    }
+
+    public function unblocked(Issue $issue, Agent $agent, Role $role, string $reason): void
+    {
+        $at = new DateTimeImmutable();
+        $issue->block(false);
+        $issue->touch($at);
+        $this->issues->update($issue);
+        $guidance = trim($reason) === '' ? 'Issue unblocked.' : $reason;
+        $this->agentComment($issue, $agent, mb_substr('**' . $agent->name() . ' (' . $role->name() . '):** ' . $guidance, 0, 1023));
     }
 
     public function quotaExceeded(Issue $issue, Agent $agent, Status $status): void

@@ -12,5 +12,6 @@ enum AgentOutcomeType: string
     case ReviewApproved = 'review_approved';
     case ChangesRequested = 'changes_requested';
     case Blocked = 'blocked';
+    case Unblocked = 'unblocked';
     case Invalid = 'invalid';
 }

@@ -10,6 +10,7 @@ use App\Domain\Runner\RunUsage;
 use App\Domain\Runner\WorkspaceUsage;
 use App\Domain\Kanban\IssueId;
 use App\Domain\Kanban\StatusId;
+use App\Domain\Model\ModelId;
 use App\Domain\Tenancy\WorkspaceId;
 use App\Domain\Team\AgentId;
 use App\Infrastructure\Persistence\Doctrine\Mapper\RunUsageRecordMapper;
@@ -81,6 +82,8 @@ final readonly class DoctrineRunUsageRepository implements RunUsageRepository
         AgentId $agentId,
         IssueId $issueId,
         StatusId $statusId,
+        ModelId $modelId,
+        int $quotaEpoch,
         DateTimeImmutable $since,
     ): int {
         return (int) $this->entityManager->getConnection()->fetchOne(
@@ -88,11 +91,13 @@ final readonly class DoctrineRunUsageRepository implements RunUsageRepository
              FROM run_usage u
              JOIN runs r ON r.id = u.run_id
              WHERE r.agent_id = :agent AND r.issue_id = :issue AND r.status_id = :status
-               AND u.created_at >= :since',
+               AND r.quota_epoch = :epoch AND u.model_id = :model AND u.created_at >= :since',
             [
                 'agent' => $agentId->value(),
                 'issue' => $issueId->value(),
                 'status' => $statusId->value(),
+                'epoch' => $quotaEpoch,
+                'model' => $modelId->value(),
                 'since' => $since->format('Y-m-d H:i:s'),
             ],
         );

@@ -594,17 +594,26 @@ limit.
 Each model also declares `internal.run_budget_micros`, a **provider-cost
 safety quota** for one agent + issue + status + day. It is intentionally not
 exposed by `/api/models` or the UI. The run budget is the minimum of the
-remaining quota, the available workspace credit converted by `budget_factor`,
-and the remaining agent daily budget. The run records the status it started in
-so the ledger can sum actual cost per agent/issue/status/day. The workspace
-reservation stays on the expected run cost (not the quota), so a large quota
-does not freeze the balance.
+remaining model quota, the available workspace credit converted by
+`budget_factor`, and the remaining agent daily budget. The run records the
+status it started in so the ledger can sum actual cost per
+agent/issue/status/model/day. The workspace reservation stays on the expected
+run cost (not the quota), so a large quota does not freeze the balance.
 
-When the quota is exhausted, the runner blocks the issue (`blocked` flag),
-assigns the unblocker and writes a generic comment; blocked issues are skipped
-by the sweep, so the run is not retried. A budget exit caused by the workspace
-balance or the agent daily budget is **not** a quota overflow and keeps the
-normal retry/skip behavior.
+When a run stops at its model quota, the same agent escalates through the next
+catalog models (up to two escalations: Lite -> Flash -> Plus) before the quota
+exhausts. Only after the escalated run also stops at the model quota does the
+runner block the issue, assign the unblocker and write a comment. The exhausted
+quota stays scoped to that agent + issue + status + day (per issue quota epoch);
+a tech-lead unblock clears only the issue `blocked` flag and leaves the quota
+exhausted so another agent or the next day can pick it up. A manual unblock in
+the product resets the issue quota epoch and releases the state. A budget exit
+caused by the workspace balance or the agent daily budget is **not** a quota
+overflow and keeps the normal retry/skip behavior.
+
+Blocked issues are routed to an active agent with an `unblock` role. That run
+receives the recent comments, leaves guidance and reports `ens unblock`; the
+runner clears the issue block without changing its status.
 
 ## Workspace defaults
 

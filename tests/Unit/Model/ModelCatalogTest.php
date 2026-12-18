@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Model;
 
 use App\Domain\Exception\ValidationException;
+use App\Domain\Model\ModelId;
 use App\Infrastructure\Model\YamlModelCatalog;
 use PHPUnit\Framework\TestCase;
 
@@ -50,6 +51,19 @@ final class ModelCatalogTest extends TestCase
         self::assertSame(600_000, $max->internal()->runBudgetMicros());
         self::assertSame(512, $max->limits()->requestsPerMinute());
         self::assertSame(512_000_000, $max->limits()->tokensPerMinute());
+    }
+
+    public function testBuildsTheEscalationChainInCatalogOrder(): void
+    {
+        $catalog = (new YamlModelCatalog(dirname(__DIR__, 3) . '/config/models.yaml'))->load();
+
+        $chain = $catalog->escalationChain(new ModelId('ens26.1-lite'), 2);
+        self::assertSame(
+            ['ens26.1-lite', 'ens26.1-flash', 'ens26.1-plus'],
+            array_map(static fn($model): string => $model->id()->value(), $chain),
+        );
+        $top = $catalog->escalationChain(new ModelId('ens26.1-max'), 2);
+        self::assertSame(['ens26.1-max'], array_map(static fn($model): string => $model->id()->value(), $top));
     }
 
     public function testUnknownModelsFallBackToTheDefault(): void

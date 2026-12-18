@@ -34,6 +34,8 @@ final class RunRecordMapper
             $record->pullRequestUrl(),
             $record->budgetMicros(),
             $record->statusId() === null ? null : new StatusId($record->statusId()),
+            $record->budgetReached(),
+            $record->quotaEpoch(),
         );
     }
 
@@ -56,6 +58,8 @@ final class RunRecordMapper
             $run->pullRequestUrl(),
             $run->budgetMicros(),
             $run->statusId()?->value(),
+            $run->budgetReached(),
+            $run->quotaEpoch(),
         );
     }
 
@@ -73,6 +77,8 @@ final class RunRecordMapper
             $run->pullRequestUrl(),
             $run->budgetMicros(),
             $run->statusId()?->value(),
+            $run->budgetReached(),
+            $run->quotaEpoch(),
         );
     }
 }

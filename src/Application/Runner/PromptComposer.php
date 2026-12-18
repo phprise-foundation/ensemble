@@ -23,6 +23,7 @@ final readonly class PromptComposer
         RoleCapabilities $capabilities,
         array $childTypes = [],
         string $feedback = '',
+        bool $unblocking = false,
     ): string {
         return rtrim(implode("\n", array_filter([
             '# ' . $issue->key()->value() . ' — ' . $issue->summary(),
@@ -32,7 +33,7 @@ final readonly class PromptComposer
             'Always write user-facing comments, notes and messages in ' . $agent->language() . '.',
             'Install dependencies with dist/offline modes (for example composer install --prefer-dist and npm ci) and do not leave vendor, node_modules or build artifacts behind; the runner reclaims them after the run.',
             'For questions about your appearance or personal details, run `ens profile physical` (or `communication`, `personality`, `interests`). Do not load your profile for technical work; user-facing comments and descriptions are stylized by the platform.',
-            $this->stageBlock($issue, $status, $role, $capabilities, $childTypes, $feedback),
+            $this->stageBlock($issue, $status, $role, $capabilities, $childTypes, $feedback, $unblocking),
         ])));
     }
 
@@ -44,6 +45,7 @@ final readonly class PromptComposer
         RoleCapabilities $capabilities,
         array $childTypes,
         string $feedback,
+        bool $unblocking,
     ): string
     {
         $lines = [
@@ -56,6 +58,19 @@ final readonly class PromptComposer
         }
         if ($role->instructions() !== '') {
             $lines[] = $role->instructions();
+        }
+
+        if ($unblocking) {
+            $lines[] = 'The issue is blocked. Review the recent context, explain what must change to avoid the problem and unblock only this issue.';
+            $lines[] = 'Do not edit repository files, commit, push, merge, deploy or change the status.';
+            if ($feedback !== '') {
+                $lines[] = '## Unblock context';
+                $lines[] = $feedback;
+            }
+            $lines[] = 'Record the guidance and clear the block with `ens unblock --reason "..."`.';
+            $lines[] = 'The exhausted agent quota remains; another agent or the next day can pick the issue up.';
+
+            return implode("\n", $lines);
         }
 
         if ($capabilities->implement()) {
