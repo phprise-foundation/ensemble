@@ -15,7 +15,12 @@
   `ens unblock --reason` e o runner remove o bloqueio sem mudar o status.
 - **Executor:** `AgentRunContext::modelId()` leva o modelo escalado ao
   open-warden; uso e orçamento são contabilizados por modelo da época.
-- Bar: **360 PHPUnit / 3519 assertions**, Psalm sem erros.
+- **Correção v0.71.1:** runs de desbloqueio são marcados (`runs.unblocking`) e
+  não contam como sucesso do stage; o agente que também cumpre o papel da etapa
+  retoma o trabalho no sweep seguinte. A migração `RunnerUnblockingMigration`
+  faz backfill dos runs de unblock já existentes.
+- Bar: **361 PHPUnit / 3525 assertions** (correção: 132 unidade + 67
+  RunnerSweep), Psalm sem erros.
 
 ## Decisões de Guardrails, Permissões e Stack (2026-12-16)
 

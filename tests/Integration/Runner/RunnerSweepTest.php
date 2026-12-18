@@ -641,6 +641,38 @@ final class RunnerSweepTest extends TestCase
         self::assertSame($second->id()->value(), $issue->assigneeId());
     }
 
+    public function testUnblockerWithStageRoleResumesWorkAfterUnblocking(): void
+    {
+        $lead = $this->addUnblocker('Lead', true);
+        $this->agent->configure('ens26.1-lite', '', new LoopInterval(300));
+        $this->agents->update($this->agent);
+        $this->executor->budgetReached = true;
+        $this->attachPending();
+        $this->sweep();
+        $this->sweep();
+        $this->sweep();
+
+        $issue = $this->issues->find($this->workspaceId, $this->issue->key()) ?? self::fail('the issue vanished');
+        self::assertTrue($issue->blocked());
+
+        $this->executor->budgetReached = false;
+        $this->executor->outcome = ['outcome' => 'unblocked', 'reason' => 'Resume the work.'];
+        $this->sweep();
+        self::assertCount(4, $this->executor->executions);
+
+        $this->executor->outcome = null;
+        $this->sweep();
+        $issue = $this->issues->find($this->workspaceId, $this->issue->key()) ?? self::fail('the issue vanished');
+        self::assertCount(5, $this->executor->executions);
+        self::assertSame($lead->id()->value(), $this->executor->agents[4]->id()->value());
+        $resumed = array_values(array_filter(
+            $this->runs->forIssue($this->workspaceId, $issue->id()),
+            static fn($run): bool => $run->agentId()->value() === $lead->id()->value() && ! $run->unblocking(),
+        ));
+        self::assertNotEmpty($resumed);
+        self::assertSame('succeeded', $resumed[count($resumed) - 1]->state()->value);
+    }
+
     public function testManualQuotaResetLetsTheSameAgentRunAgain(): void
     {
         $this->agent->configure('ens26.1-lite', '', new LoopInterval(300));
@@ -1790,13 +1822,14 @@ final class RunnerSweepTest extends TestCase
         return $agent;
     }
 
-    private function addUnblocker(string $name): Agent
+    private function addUnblocker(string $name, bool $coder = false): Agent
     {
         $teamId = new TeamId($this->teamId);
         $role = new Role(RoleId::generate(), $this->workspaceId, $teamId, $name, '', true);
         $this->roleRepository->add($role);
         $agent = new Agent(AgentId::generate(), $this->workspaceId, $teamId, $name, 'The unblocker.');
-        $agent->assignRoles(new RoleIds([$role->id()]));
+        $roleIds = $coder ? [$role->id(), $this->coderRoleId] : [$role->id()];
+        $agent->assignRoles(new RoleIds($roleIds));
         $this->agents->add($agent);
 
         return $agent;

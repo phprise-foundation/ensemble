@@ -36,6 +36,7 @@ final class RunRecordMapper
             $record->statusId() === null ? null : new StatusId($record->statusId()),
             $record->budgetReached(),
             $record->quotaEpoch(),
+            $record->unblocking(),
         );
     }
 
@@ -60,6 +61,7 @@ final class RunRecordMapper
             $run->statusId()?->value(),
             $run->budgetReached(),
             $run->quotaEpoch(),
+            $run->unblocking(),
         );
     }
 
@@ -79,6 +81,7 @@ final class RunRecordMapper
             $run->statusId()?->value(),
             $run->budgetReached(),
             $run->quotaEpoch(),
+            $run->unblocking(),
         );
     }
 }

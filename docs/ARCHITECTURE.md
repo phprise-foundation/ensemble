@@ -613,7 +613,9 @@ overflow and keeps the normal retry/skip behavior.
 
 Blocked issues are routed to an active agent with an `unblock` role. That run
 receives the recent comments, leaves guidance and reports `ens unblock`; the
-runner clears the issue block without changing its status.
+runner clears the issue block without changing its status. Unblocking runs are
+marked as such so they are never mistaken for a completed stage; the next sweep
+resumes the stage actor even when the unblocker also holds that stage role.
 
 ## Workspace defaults
 

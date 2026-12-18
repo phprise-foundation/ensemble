@@ -23,6 +23,8 @@ final class Run
 
     private int $quotaEpoch = 0;
 
+    private bool $unblocking = false;
+
     public function __construct(
         private readonly RunId $id,
         private readonly WorkspaceId $workspaceId,
@@ -42,6 +44,7 @@ final class Run
         private ?StatusId $statusId = null,
         bool $budgetReached = false,
         int $quotaEpoch = 0,
+        bool $unblocking = false,
     ) {
         if ($state === RunState::Running && ($startedAt === null || $leaseExpiresAt === null)) {
             throw new RuntimeException('A running run requires its start time and lease.');
@@ -53,6 +56,7 @@ final class Run
         $this->startedAt = $startedAt;
         $this->budgetReached = $budgetReached;
         $this->quotaEpoch = $quotaEpoch;
+        $this->unblocking = $unblocking;
     }
 
     public function id(): RunId
@@ -153,6 +157,11 @@ final class Run
     public function quotaEpoch(): int
     {
         return $this->quotaEpoch;
+    }
+
+    public function unblocking(): bool
+    {
+        return $this->unblocking;
     }
 
     public function attachQuotaEpoch(int $quotaEpoch): void
