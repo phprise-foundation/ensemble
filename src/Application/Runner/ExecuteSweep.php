@@ -456,7 +456,7 @@ final readonly class ExecuteSweep
         $latest = $this->runs->latestFor($agent->id(), $issue->id());
         $attempt = 1;
         if ($latest instanceof Run && $latest->createdAt() >= $issue->enteredAt()) {
-            if (! $unblocking && $latest->state() === RunState::Succeeded) {
+            if (! $unblocking && ! $latest->unblocking() && $latest->state() === RunState::Succeeded) {
                 if (! $capabilities->review()
                     && ! $capabilities->test()
                     && $latest->finishedAt() !== null
@@ -699,6 +699,7 @@ final readonly class ExecuteSweep
             $agent->id(),
             $issue->id(),
             attempt: $attempt,
+            unblocking: $unblocking,
         );
         $run->attachQuotaEpoch($issue->quotaResetEpoch());
         $workdirPath = $this->paths->ensure($workspaceId, $workdir->id());

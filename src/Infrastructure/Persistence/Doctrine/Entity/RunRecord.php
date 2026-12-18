@@ -67,6 +67,9 @@ final class RunRecord
     #[ORM\Column(name: 'quota_epoch', type: 'integer', options: ['default' => 0])]
     private int $quotaEpoch = 0;
 
+    #[ORM\Column(name: 'unblocking', type: 'boolean', options: ['default' => false])]
+    private bool $unblocking = false;
+
     #[ORM\Column(name: 'created_at', type: 'datetime_immutable')]
     private DateTimeImmutable $createdAt;
 
@@ -89,6 +92,7 @@ final class RunRecord
         ?string $statusId = null,
         bool $budgetReached = false,
         int $quotaEpoch = 0,
+        bool $unblocking = false,
     ) {
         $this->id = $id;
         $this->workspaceId = $workspaceId;
@@ -108,6 +112,7 @@ final class RunRecord
         $this->statusId = $statusId;
         $this->budgetReached = $budgetReached;
         $this->quotaEpoch = $quotaEpoch;
+        $this->unblocking = $unblocking;
     }
 
     public function id(): string
@@ -189,6 +194,7 @@ final class RunRecord
         ?string $statusId = null,
         bool $budgetReached = false,
         int $quotaEpoch = 0,
+        bool $unblocking = false,
     ): void {
         $this->state = $state;
         $this->reason = $reason;
@@ -203,6 +209,7 @@ final class RunRecord
         $this->statusId = $statusId;
         $this->budgetReached = $budgetReached;
         $this->quotaEpoch = $quotaEpoch;
+        $this->unblocking = $unblocking;
     }
 
     public function pullRequestUrl(): ?string
@@ -228,5 +235,10 @@ final class RunRecord
     public function quotaEpoch(): int
     {
         return $this->quotaEpoch;
+    }
+
+    public function unblocking(): bool
+    {
+        return $this->unblocking;
     }
 }
