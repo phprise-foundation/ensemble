@@ -58,6 +58,7 @@ function toggle(field, value) {
           <input v-else type="text" v-model="draft[field.key]" />
           <small v-if="field.hint" class="muted">{{ field.hint }}</small>
         </label>
+        <slot name="after"></slot>
         <p v-if="error" class="error">{{ error }}</p>
       </div>
 

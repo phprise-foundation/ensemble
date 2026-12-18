@@ -4,11 +4,21 @@ import AppIcon from '../components/AppIcon.vue'
 import EmptyState from '../components/EmptyState.vue'
 import SecretsSkeleton from '../components/skeletons/SecretsSkeleton.vue'
 import { boardStore } from '../store/board.js'
+import { session } from '../store/session.js'
 import { dialog } from '../store/dialog.js'
 import { toast } from '../store/toast.js'
 import { useDialogFocus } from '../composables/useDialogFocus.js'
+import {
+  canManageWorkspaceCredentials,
+  credentialErrorMessage,
+  isWorkspaceCredential,
+  redactSecretValues,
+} from '../lib/credentials.js'
 
-const secrets = computed(() => boardStore.state.secrets)
+const canManage = computed(() => canManageWorkspaceCredentials(session))
+const secrets = computed(() =>
+  canManage.value ? (boardStore.state.secrets ?? []).filter(isWorkspaceCredential) : [],
+)
 const loading = ref(true)
 const error = ref('')
 const creating = ref(false)
@@ -27,22 +37,32 @@ onMounted(load)
 async function load() {
   loading.value = true
   error.value = ''
+  if (!canManage.value) {
+    loading.value = false
+    return
+  }
   try {
     await boardStore.loadSecrets()
   } catch (problem) {
-    error.value = problem?.message ?? 'Could not load the secrets.'
+    error.value = credentialErrorMessage(problem, 'Could not load the secrets.')
   } finally {
     loading.value = false
   }
 }
 
 function openCreate() {
+  if (!canManage.value) {
+    return
+  }
   draft.value = { name: '', value: '' }
   formError.value = ''
   creating.value = true
 }
 
 function openRotate(secret) {
+  if (!canManage.value) {
+    return
+  }
   draft.value = { name: secret.name, value: '' }
   formError.value = ''
   rotating.value = secret
@@ -57,40 +77,52 @@ function close() {
 
 async function save() {
   formError.value = ''
-  if (!draft.value.name.trim()) {
+  const name = draft.value.name.trim()
+  const value = draft.value.value
+  if (!name) {
     formError.value = 'Name is required'
     return
   }
-  if (!draft.value.value) {
+  if (!value) {
     formError.value = 'Value is required'
     return
   }
   saving.value = true
   try {
-    await boardStore.createSecret(draft.value.name.trim(), draft.value.value)
-    toast.success(`"${draft.value.name.trim()}" saved.`)
+    await boardStore.createSecret(name, value)
+    toast.success(`"${name}" saved.`)
     close()
   } catch (problem) {
-    formError.value = problem?.message ?? 'Could not save the secret.'
+    formError.value = redactSecretValues(
+      credentialErrorMessage(problem, 'Could not save the secret.'),
+      [value],
+    )
   } finally {
+    draft.value.value = ''
     saving.value = false
   }
 }
 
 async function rotate() {
   formError.value = ''
-  if (!draft.value.value) {
+  const value = draft.value.value
+  if (!value) {
     formError.value = 'Value is required'
     return
   }
+  const name = rotating.value.name
   saving.value = true
   try {
-    await boardStore.rotateSecret(rotating.value.id, draft.value.value)
-    toast.success(`"${rotating.value.name}" rotated.`)
+    await boardStore.rotateSecret(rotating.value.id, value)
+    toast.success(`"${name}" rotated.`)
     close()
   } catch (problem) {
-    formError.value = problem?.message ?? 'Could not rotate the secret.'
+    formError.value = redactSecretValues(
+      credentialErrorMessage(problem, 'Could not rotate the secret.'),
+      [value],
+    )
   } finally {
+    draft.value.value = ''
     saving.value = false
   }
 }
@@ -107,7 +139,7 @@ async function remove(secret) {
     await boardStore.deleteSecret(secret.id)
     toast.success(`"${secret.name}" deleted.`)
   } catch (problem) {
-    toast.error(problem.message)
+    toast.error(credentialErrorMessage(problem, 'Could not delete the secret.'))
   }
 }
 
@@ -122,7 +154,7 @@ function format(value) {
       <h2>Secrets</h2>
       <span class="spacer"></span>
       <RouterLink class="button ghost" to="/integrations"><AppIcon name="roles" size="16" /> How to create a token</RouterLink>
-      <button class="button" @click="openCreate"><AppIcon name="plus" size="16" /> New secret</button>
+      <button v-if="canManage" class="button" @click="openCreate"><AppIcon name="plus" size="16" /> New secret</button>
     </header>
 
     <p class="muted pad">
@@ -143,18 +175,20 @@ function format(value) {
           <span>{{ secret.name }}</span>
           <span>{{ format(secret.updatedAt) }}</span>
           <span class="actions">
-            <button class="icon-btn" title="Rotate" aria-label="Rotate" @click="openRotate(secret)">
-              <AppIcon name="edit" size="14" />
-            </button>
-            <button class="icon-btn" title="Delete" aria-label="Delete" @click="remove(secret)">
-              <AppIcon name="delete" size="14" />
-            </button>
+            <template v-if="canManage">
+              <button class="icon-btn" title="Rotate" aria-label="Rotate" @click="openRotate(secret)">
+                <AppIcon name="edit" size="14" />
+              </button>
+              <button class="icon-btn" title="Delete" aria-label="Delete" @click="remove(secret)">
+                <AppIcon name="delete" size="14" />
+              </button>
+            </template>
           </span>
         </div>
         <EmptyState
           v-if="!secrets.length && !error"
           message="No secrets yet."
-          action-label="New secret"
+          :action-label="canManage ? 'New secret' : ''"
           @action="openCreate"
         />
       </template>
