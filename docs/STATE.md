@@ -1,5 +1,96 @@
 # STATE
 
+## Escalonamento automático de modelo e desbloqueio (2026-12-18)
+
+- **Escalonamento de quota:** quando um run para na quota de segurança do
+  modelo, o mesmo agente sobe a cadeia do catálogo (até 2 escalonamentos:
+  Lite -> Flash -> Plus) na mesma issue/status/época; só depois de a cadeia
+  esgotar a issue é bloqueada com `Run safety quota reached`.
+- **Época de quota por issue:** a quota fica escopada a agente + issue +
+  status + modelo + dia + época (`quota_epoch` no run e `quota_reset_epoch` na
+  issue). Desbloqueio pelo tech-lead limpa só o bloqueio; desbloqueio manual no
+  produto incrementa a época e libera o mesmo agente.
+- **Roteamento do bloqueio:** issues bloqueadas vão para agente ativo com papel
+  `unblock`; o run recebe o contexto recente, a capability `unblocking`, responde
+  `ens unblock --reason` e o runner remove o bloqueio sem mudar o status.
+- **Executor:** `AgentRunContext::modelId()` leva o modelo escalado ao
+  open-warden; uso e orçamento são contabilizados por modelo da época.
+- Bar: **360 PHPUnit / 3519 assertions**, Psalm sem erros.
+
+## Decisões de Guardrails, Permissões e Stack (2026-12-16)
+
+**Discussão arquitetural; ainda sem implementação.**
+
+- **KAN-57** foi arquivado pelo usuário. O RFC `RFC-2026-0004` já está
+  cadastrado no board (KAN-58 + filhos KAN-59..65); o arquivo local não tinha
+  novidade e foi removido do worktree.
+- **Dois eixos separados:** **permissões** (o que o run pode fazer) e
+  **classificações de operação** (`OperationKind`, nomenclatura aprovada —
+  que tipo de operação é e quais regras/funções se aplicam).
+- **Permissões pertencem ao contrato de stage + política da plataforma**, não
+  a papéis do usuário. O papel fica só com identidade, instruções de
+  domínio/persona, idioma e elegibilidade de atribuição. Os booleans atuais de
+  `Role` (`implement`, `review`, `test`, `interactive`, `merge`, `deploy`,
+  `unblock`) são dívida técnica a remover/aposentar; efeitos do runner
+  (commit/push/PR, descartar workdir, avançar status) ficam separados das
+  permissões do agente. Enforcement é fora do prompt.
+- **Precedência de regras:** invariantes/permissões da plataforma > regras da
+  `OperationKind` > complementos de stack/linguagem/framework > configuração do
+  projeto (só restringir/parametrizar) > tarefa/issue/stage > instruções do
+  papel. Papel nunca afrouxa regra.
+- **Regras por operação, não no prompt global do run:** o prompt do run leva
+  contrato do stage/tarefa, papel, catálogo compacto de operações e labels de
+  stack do projeto; o pacote específico é resolvido para o alvo da operação.
+- **Fluxo em duas fases para arquivos:** `ens file prepare --path ... --mode ...`
+  (ou `ens rules`) resolve stack efetiva + pacote de regras e devolve um token
+  de operação; o agente gera o conteúdo sabendo as regras daquele alvo; depois
+  `ens file create|edit --token ...` aplica e valida deterministicamente. Se
+  violar, devolve só a regra violada. Não existe injeção de regra depois que o
+  conteúdo já foi gerado.
+- **`ens file create/edit --mode <ChangeIntent>`** terá modo obrigatório,
+  alinhado a conventional commits e compartilhado com validação futura de
+  commit/PR. Lista canônica ainda a fechar; base sugerida: `feat`, `fix`, `docs`,
+  `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `security`,
+  `deps`, `ops`, `infra`; definir/remover `revert`, `wip` e `release`, e evitar
+  aliases (`sec` × `security`). `deps` tende a ser operação própria (`deps.change`).
+- **Estado atual de arquivos:** o Ensemble não tem `ens file`; o
+  open-warden/engine (`opencode`) expõe as ferramentas nativas e shell. O
+  Ensemble só fornece o prompt, `ENS_*`, `PATH` com `bin/ens` e o wrapper `gh`
+  negado; o agente cria arquivos via engine/shell. Para regra inviolável, as
+  operações fechadas do Ensemble precisam existir **e** o open-warden/engine
+  precisa restringir as ferramentas nativas de escrita/shell para impedir
+  bypass — validar capacidade do open-warden.
+- **Shell:** objetivo é banir `shell.exec` no futuro, mas de forma gradual: sem
+  bloquear a operação agora; primeiro inventariar uso real, substituir por
+  funções específicas e só então banir quando a cobertura for suficiente.
+- **Multi-stack:** aceitar múltiplas labels de stack por projeto/repositório,
+  mas resolver **uma stack efetiva por operação/alvo**. A stack dominante serve
+  só para resumo/sugestão/fallback; não aplica regra global. Extensão/glob/alias
+  são sinais de roteamento de `StackProfile`, **não** permissão. Permissão é por
+  operação + escopo de path. Proximidade funciona independente de extensão
+  (ex.: HipHop mapeado para PHP). Arquivos poliglotas (`.blade.php`, `.vue`)
+  terão perfil de arquivo/framework próprio ou camadas por região.
+- **Stacks desconhecidas:** não bloquear automaticamente; normalizar por
+  proximidade para uma label conhecida do catálogo (ex.: HipHop → PHP) ou exigir
+  que o owner escolha uma label conhecida. Labels são pré-definidas/fechadas,
+  sem label livre. Bloqueio duro de escrita/alteração de estado só para stack
+  explicitamente `non_adherent`/`banned`.
+- **Catálogo de stacks:** tiers `recommended` (inicialmente Ada/SPARK, depois
+  Rust e PHP, demais por pontuação), `accepted` (ampla adoção, abaixo das
+  recomendadas), `adherent` (aderência ao produto, pode reaproveitar regras por
+  proximidade) e `non_adherent`/`banned`. Critérios: princípios OTAKU,
+  performance, segurança, manutenção e uso. Owner do workspace pode editar as
+  stacks do projeto; detecção automática ao conectar repositório fica como
+  demanda futura. Projeto existente em stack conhecida continua na mesma
+  tecnologia; ranking não força migração.
+
+**Decisões abertas para a próxima sessão:** lista canônica final de
+`ChangeIntent`; nomes exatos de `prepare/apply` e formato do token; origem das
+camadas extras (banco/framework) e se o agente pode selecionar label conhecida
+quando não declarada; precedência de escopos em monorepo; override explícito
+`--stack`; perfis poliglotas; inventário real de shell; confirmação do suporte
+do open-warden a restrição de ferramentas.
+
 ## Onda 1 concluída (2026-12-13)
 
 **8 de 8 cards entregues; Epic KAN-33 delivered.**
