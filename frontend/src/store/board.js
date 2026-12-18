@@ -1,5 +1,6 @@
 import { computed, reactive } from 'vue'
 import { token, request } from '../api/client.js'
+import { normalizeCredential, normalizeCredentials, redactSecretValues } from '../lib/credentials.js'
 import { session } from './session.js'
 
 const scoped = (path) => `/api/workspaces/${session.workspaceId}${path}`
@@ -46,6 +47,50 @@ const REAL_BODY_DROPS = {
 }
 
 const backendPath = (path) => (path.startsWith('/api/') ? path : scoped(`/${path}`))
+
+const SOURCE_FIELDS = ['id', 'workspaceId', 'name', 'provider', 'url', 'baseBranch', 'secretId', 'createdAt', 'updatedAt']
+
+function normalizeSource(raw) {
+  const source = {}
+  if (!raw || typeof raw !== 'object') {
+    return source
+  }
+  for (const field of SOURCE_FIELDS) {
+    if (raw[field] !== undefined) {
+      source[field] = raw[field]
+    }
+  }
+  return source
+}
+
+function credentialInputs(entries) {
+  if (!Array.isArray(entries)) {
+    return []
+  }
+  return entries
+    .filter((entry) => entry && typeof entry === 'object')
+    .map((entry) => ({ name: String(entry.name ?? '').trim(), value: String(entry.value ?? '') }))
+    .filter((entry) => entry.name.length > 0 && entry.value.length > 0)
+}
+
+function replaceInCollection(collection, key, value) {
+  state[collection] = { ...state[collection], [key]: value }
+}
+
+async function credentialRequest({ method, path, body = undefined, secretValues = [] }) {
+  try {
+    return await request(method, path, body)
+  } catch (problem) {
+    const message = redactSecretValues(
+      problem?.message || 'Credential request failed.',
+      secretValues,
+    )
+    const failure = new Error(message)
+    failure.status = problem?.status ?? null
+    failure.field = problem?.field ?? null
+    throw failure
+  }
+}
 
 function normalizeEntity(collection, entity) {
   if (collection === 'issues' && entity && typeof entity === 'object') {
@@ -223,6 +268,8 @@ const state = reactive({
   experiences: [],
   sources: [],
   secrets: [],
+  sourceCredentials: {},
+  issueCredentials: {},
   needsRefresh: false,
   activityRuns: [],
   activityAgents: [],
@@ -271,6 +318,8 @@ export const boardStore = {
   workflowsOf: (workspaceId) => state.workflows.filter((item) => item.workspaceId === workspaceId),
   teamsOf: (workspaceId) => state.teams.filter((item) => item.workspaceId === workspaceId),
   sourcesOf: (workspaceId) => state.sources.filter((item) => item.workspaceId === workspaceId),
+  sourceCredentialsFor: (sourceId) => state.sourceCredentials[sourceId] ?? [],
+  issueCredentialsFor: (issueKey) => state.issueCredentials[issueKey] ?? [],
 
   setBoard(id) {
     state.boardId = id || state.boards[0]?.id || null
@@ -561,27 +610,192 @@ export const boardStore = {
 
   async loadSecrets() {
     const payload = await request('GET', scoped('/secrets'))
-    state.secrets = payload.secrets ?? []
+    state.secrets = normalizeCredentials(payload?.secrets)
   },
 
   async createSecret(name, value) {
-    const payload = await request('POST', scoped('/secrets'), { name, value })
-    state.secrets.push(payload.secret)
-    return payload.secret
+    const payload = await credentialRequest({
+      method: 'POST',
+      path: scoped('/secrets'),
+      body: { name, value },
+      secretValues: [value],
+    })
+    const secret = normalizeCredential(payload?.secret)
+    if (secret) {
+      state.secrets.push(secret)
+    }
+    return secret
   },
 
   async rotateSecret(id, value) {
-    const payload = await request('PATCH', scoped(`/secrets/${id}`), { value })
-    const index = state.secrets.findIndex((secret) => secret.id === id)
-    if (index >= 0) {
-      state.secrets.splice(index, 1, payload.secret)
+    const payload = await credentialRequest({
+      method: 'PATCH',
+      path: scoped(`/secrets/${id}`),
+      body: { value },
+      secretValues: [value],
+    })
+    const secret = normalizeCredential(payload?.secret)
+    const index = state.secrets.findIndex((entry) => entry.id === id)
+    if (secret && index >= 0) {
+      state.secrets.splice(index, 1, secret)
     }
-    return payload.secret
+    return secret
   },
 
   async deleteSecret(id) {
     await request('DELETE', scoped(`/secrets/${id}`))
     state.secrets = state.secrets.filter((secret) => secret.id !== id)
+  },
+
+  async loadIssueCredentials(issueKey) {
+    if (!session.workspaceId) {
+      return []
+    }
+    const payload = await credentialRequest({
+      method: 'GET',
+      path: scoped(`/issues/${encodeURIComponent(issueKey)}/credentials`),
+    })
+    const credentials = normalizeCredentials(payload?.credentials)
+    replaceInCollection('issueCredentials', issueKey, credentials)
+    return credentials
+  },
+
+  async createIssueCredential(issueKey, { name, value }) {
+    const payload = await credentialRequest({
+      method: 'POST',
+      path: scoped(`/issues/${encodeURIComponent(issueKey)}/credentials`),
+      body: { name, value },
+      secretValues: [value],
+    })
+    const credential = normalizeCredential(payload?.credential)
+    if (credential) {
+      const current = state.issueCredentials[issueKey] ?? []
+      replaceInCollection('issueCredentials', issueKey, [...current, credential])
+    }
+    return credential
+  },
+
+  async rotateIssueCredential(issueKey, { id, value }) {
+    const payload = await credentialRequest({
+      method: 'PATCH',
+      path: scoped(`/issues/${encodeURIComponent(issueKey)}/credentials/${id}`),
+      body: { value },
+      secretValues: [value],
+    })
+    const credential = normalizeCredential(payload?.credential)
+    const current = state.issueCredentials[issueKey] ?? []
+    const index = current.findIndex((entry) => entry.id === id)
+    if (credential && index >= 0) {
+      const next = current.slice()
+      next.splice(index, 1, credential)
+      replaceInCollection('issueCredentials', issueKey, next)
+    }
+    return credential
+  },
+
+  async deleteIssueCredential(issueKey, credentialId) {
+    await request('DELETE', scoped(`/issues/${encodeURIComponent(issueKey)}/credentials/${credentialId}`))
+    const current = state.issueCredentials[issueKey] ?? []
+    replaceInCollection('issueCredentials', issueKey, current.filter((entry) => entry.id !== credentialId))
+  },
+
+  async loadSourceCredentials(sourceId) {
+    if (!session.workspaceId) {
+      return []
+    }
+    const payload = await credentialRequest({
+      method: 'GET',
+      path: scoped(`/repositories/${encodeURIComponent(sourceId)}/credentials`),
+    })
+    const credentials = normalizeCredentials(payload?.credentials)
+    replaceInCollection('sourceCredentials', sourceId, credentials)
+    return credentials
+  },
+
+  async createSourceCredential(sourceId, { name, value }) {
+    const payload = await credentialRequest({
+      method: 'POST',
+      path: scoped(`/repositories/${encodeURIComponent(sourceId)}/credentials`),
+      body: { name, value },
+      secretValues: [value],
+    })
+    const credential = normalizeCredential(payload?.credential)
+    if (credential) {
+      const current = state.sourceCredentials[sourceId] ?? []
+      replaceInCollection('sourceCredentials', sourceId, [...current, credential])
+    }
+    return credential
+  },
+
+  async rotateSourceCredential(sourceId, { id, value }) {
+    const payload = await credentialRequest({
+      method: 'PATCH',
+      path: scoped(`/repositories/${encodeURIComponent(sourceId)}/credentials/${id}`),
+      body: { value },
+      secretValues: [value],
+    })
+    const credential = normalizeCredential(payload?.credential)
+    const current = state.sourceCredentials[sourceId] ?? []
+    const index = current.findIndex((entry) => entry.id === id)
+    if (credential && index >= 0) {
+      const next = current.slice()
+      next.splice(index, 1, credential)
+      replaceInCollection('sourceCredentials', sourceId, next)
+    }
+    return credential
+  },
+
+  async deleteSourceCredential(sourceId, credentialId) {
+    await request('DELETE', scoped(`/repositories/${encodeURIComponent(sourceId)}/credentials/${credentialId}`))
+    const current = state.sourceCredentials[sourceId] ?? []
+    replaceInCollection('sourceCredentials', sourceId, current.filter((entry) => entry.id !== credentialId))
+  },
+
+  async saveSource(data) {
+    const existing = Boolean(data.__existing)
+    const credentials = existing ? [] : credentialInputs(data.credentials)
+    const payload = realPayload('sources', data)
+    delete payload.credentials
+    if (credentials.length > 0) {
+      payload.credentials = credentials
+    }
+    const wrapper = existing
+      ? await credentialRequest({
+        method: 'PATCH',
+        path: scoped(`/repositories/${data.id}`),
+        body: payload,
+        secretValues: credentialInputs(data.credentials).map((entry) => entry.value),
+      })
+      : await credentialRequest({
+        method: 'POST',
+        path: scoped('/repositories'),
+        body: payload,
+        secretValues: credentials.map((entry) => entry.value),
+      })
+    const repository = existing
+      ? { ...normalizeSource(data), ...normalizeSource(wrapper?.repository ?? wrapper) }
+      : normalizeSource(wrapper?.repository ?? wrapper)
+    if (existing) {
+      const index = state.sources.findIndex((entry) => entry.id === data.id)
+      const current = index >= 0 ? state.sources[index] : normalizeSource(data)
+      const merged = { ...current, ...repository }
+      if (index >= 0) {
+        state.sources.splice(index, 1, merged)
+      } else {
+        state.sources.push(merged)
+      }
+      return merged
+    }
+    const index = state.sources.findIndex((entry) => entry.id === repository.id)
+    if (index >= 0) {
+      state.sources.splice(index, 1, { ...state.sources[index], ...repository })
+    } else {
+      state.sources.push(repository)
+    }
+    if (repository.id) {
+      replaceInCollection('sourceCredentials', repository.id, normalizeCredentials(wrapper?.credentials))
+    }
+    return repository
   },
 
   async probeRepository({ provider, url, secretId }) {
@@ -669,6 +883,9 @@ export const boardStore = {
   },
 
   async saveEntity(collection, data) {
+    if (collection === 'sources') {
+      return boardStore.saveSource(data)
+    }
     const saved = await realSave(collection, data)
     await boardStore.load()
     return saved

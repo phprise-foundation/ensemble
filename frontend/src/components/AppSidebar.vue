@@ -4,11 +4,13 @@ import { useRoute, useRouter } from 'vue-router'
 import AppIcon from './AppIcon.vue'
 import EnsembleLogo from './EnsembleLogo.vue'
 import EntityModal from './EntityModal.vue'
+import SourceCredentialsEditor from './SourceCredentialsEditor.vue'
 import BoardEditor from './BoardEditor.vue'
 import { boardStore } from '../store/board.js'
 import { session } from '../store/session.js'
 import { dialog } from '../store/dialog.js'
 import { toast } from '../store/toast.js'
+import { isWorkspaceCredential, canManageWorkspaceCredentials, redactSecretValues } from '../lib/credentials.js'
 import { focusElement } from '../composables/useFocusFallback.js'
 import { isActiveLeaf, sidebarNavigation, railSections } from '../navigation.js'
 import { appVersion } from '../version.js'
@@ -183,8 +185,10 @@ const openTeams = ref(true)
 const openSources = ref(true)
 const editor = ref(null)
 const testing = ref(false)
+const credentialsResetKey = ref(0)
 
 const workspace = computed(() => boardStore.workspace.value)
+const canManageSources = computed(() => canManageWorkspaceCredentials(session))
 const workspaceId = computed(() => workspace.value?.id)
 const navigation = computed(() => sidebarNavigation(boardStore, workspaceId.value))
 const railGroups = computed(() => railSections(navigation.value))
@@ -287,14 +291,25 @@ const PROVIDERS = [
 
 const secretOptions = () => [
   { value: '', label: 'None' },
-  ...boardStore.state.secrets.map((secret) => ({ value: secret.id, label: secret.name })),
+  ...boardStore.state.secrets
+    .filter(isWorkspaceCredential)
+    .map((secret) => ({ value: secret.id, label: secret.name })),
 ]
 
 function addSource() {
   void boardStore.loadSecrets().catch(() => {})
   openEditor(
     'source',
-    { id: '', name: '', provider: 'github', url: '', baseBranch: 'main', workspaceId: workspaceId.value, secretId: '' },
+    {
+      id: '',
+      name: '',
+      provider: 'github',
+      url: '',
+      baseBranch: 'main',
+      workspaceId: workspaceId.value,
+      secretId: '',
+      credentials: [{ name: '', value: '' }],
+    },
     'New source',
     [
       { key: 'name', label: 'Name' },
@@ -304,6 +319,7 @@ function addSource() {
       { key: 'secretId', label: 'Credential (optional)', type: 'select', options: secretOptions, hint: 'Create the token in Secrets → Integrations' },
     ],
   )
+  credentialsResetKey.value += 1
 }
 
 function editSource(source) {
@@ -314,6 +330,34 @@ function editSource(source) {
     { key: 'baseBranch', label: 'Base branch' },
     { key: 'secretId', label: 'Credential (optional)', type: 'select', options: secretOptions },
   ])
+  credentialsResetKey.value += 1
+}
+
+function prepareSourceCredentials(current) {
+  const entries = Array.isArray(current.draft.credentials) ? current.draft.credentials : []
+  const filled = entries.filter((entry) => entry.name.trim() || entry.value)
+  const incomplete = filled.find((entry) => !entry.name.trim() || !entry.value)
+  if (incomplete) {
+    return 'Credential name and value are required.'
+  }
+  current.draft.credentials = filled.map((entry) => ({ name: entry.name.trim(), value: entry.value }))
+  return ''
+}
+
+function sourceSecretValues(current) {
+  if (!Array.isArray(current?.draft?.credentials)) {
+    return []
+  }
+  return current.draft.credentials
+    .map((entry) => entry.value)
+    .filter((value) => typeof value === 'string' && value.length > 0)
+}
+
+function clearSourceSecrets(current) {
+  if (!Array.isArray(current?.draft?.credentials)) {
+    return
+  }
+  current.draft.credentials = current.draft.credentials.map((entry) => ({ ...entry, value: '' }))
 }
 
 async function testSource() {
@@ -383,6 +427,7 @@ async function copyWorkflow(templateId, workflow) {
 async function saveEditor() {
   const current = editor.value
   current.error = ''
+  const secretValues = sourceSecretValues(current)
   try {
     if (current.kind === 'board') {
       normalizeBoard(current.draft)
@@ -407,14 +452,26 @@ async function saveEditor() {
     if (current.kind === 'source' && current.draft.__existing && !current.draft.id) {
       current.draft.id = slugify(current.draft.name)
     }
+    if (current.kind === 'source' && !current.draft.__existing) {
+      const credentialError = prepareSourceCredentials(current)
+      if (credentialError) {
+        current.error = credentialError
+        return
+      }
+    }
     await boardStore.saveEntity(collectionOf(current.kind), current.draft)
     editor.value = null
   } catch (problem) {
+    if (current.kind === 'source') {
+      clearSourceSecrets(current)
+      credentialsResetKey.value += 1
+    }
+    const message = redactSecretValues(problem.message, secretValues)
     if (problem.field) {
-      current.error = problem.message
+      current.error = message
       return
     }
-    toast.error(problem.message)
+    toast.error(message)
   }
 }
 
@@ -634,7 +691,7 @@ async function removeEntity(kind, id, label) {
             <span>Sources</span>
             <AppIcon class="chevron" name="chevron" size="14" />
             <span class="entry-actions">
-              <button class="icon-btn" title="New source" aria-label="New source" @click.stop="addSource"><AppIcon name="plus" size="14" /></button>
+              <button v-if="canManageSources" class="icon-btn" title="New source" aria-label="New source" @click.stop="addSource"><AppIcon name="plus" size="14" /></button>
             </span>
           </div>
           <div v-show="openSources" class="submenu">
@@ -644,8 +701,10 @@ async function removeEntity(kind, id, label) {
               <span class="label">{{ source.name }}</span>
               <span class="source-path" :title="source.url">{{ source.url }}</span>
               <span class="entry-actions">
-                <button class="icon-btn" title="Edit source" aria-label="Edit source" @click.stop="editSource(source)"><AppIcon name="edit" size="14" /></button>
-                <button class="icon-btn" title="Delete source" aria-label="Delete source" @click.stop="removeEntity('source', source.id, source.name)"><AppIcon name="delete" size="14" /></button>
+                <template v-if="canManageSources">
+                  <button class="icon-btn" title="Edit source" aria-label="Edit source" @click.stop="editSource(source)"><AppIcon name="edit" size="14" /></button>
+                  <button class="icon-btn" title="Delete source" aria-label="Delete source" @click.stop="removeEntity('source', source.id, source.name)"><AppIcon name="delete" size="14" /></button>
+                </template>
               </span>
             </div>
           </div>
@@ -686,7 +745,18 @@ async function removeEntity(kind, id, label) {
       @extra="testSource"
       @save="saveEditor"
       @close="close"
-    />
+    >
+      <template #after>
+        <SourceCredentialsEditor
+          v-if="editor.kind === 'source'"
+          :source-id="editor.draft.id"
+          :existing="Boolean(editor.draft.__existing)"
+          :credentials="editor.draft.credentials ?? []"
+          :reset-key="credentialsResetKey"
+          @update:credentials="editor.draft.credentials = $event"
+        />
+      </template>
+    </EntityModal>
     <BoardEditor
       v-else-if="editor"
       :draft="editor.draft"

@@ -10,11 +10,13 @@ import MarkdownText from './MarkdownText.vue'
 import MarkdownTextarea from './MarkdownTextarea.vue'
 import IssueBreadcrumb from './IssueBreadcrumb.vue'
 import IssueChildren from './IssueChildren.vue'
+import IssueCredentials from './IssueCredentials.vue'
 import IssueHistory from './IssueHistory.vue'
 import IssueKeyLink from './IssueKeyLink.vue'
 import StatusBadge from './StatusBadge.vue'
 import { focusElement, useFocusFallback } from '../composables/useFocusFallback.js'
 import { formatCommentTimestamp, resolveAuthor } from '../lib/comment-author.js'
+import { canManageIssueCredentials } from '../lib/credentials.js'
 import { ancestorChain, childrenOf, parentCandidates } from '../lib/hierarchy.js'
 import { statusOf } from '../lib/status.js'
 import { session } from '../store/session.js'
@@ -32,6 +34,7 @@ const props = defineProps({
   standalone: { type: Boolean, default: false },
 })
 const issue = boardStore.selectedIssue
+const canUseCredentials = computed(() => canManageIssueCredentials(session))
 const panel = ref(null)
 const summaryInput = ref(null)
 const comment = ref('')
@@ -867,6 +870,12 @@ async function submitComment() {
         </div>
       </div>
     </section>
+
+    <IssueCredentials
+      v-if="issue.key ?? issue.id"
+      :issue-key="issue.key ?? issue.id"
+      :authorized="canUseCredentials"
+    />
 
     <section class="panel-section panel-hierarchy">
       <div class="section-heading">
