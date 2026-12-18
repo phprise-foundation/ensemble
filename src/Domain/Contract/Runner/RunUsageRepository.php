@@ -9,6 +9,7 @@ use App\Domain\Runner\RunUsage;
 use App\Domain\Runner\WorkspaceUsage;
 use App\Domain\Kanban\IssueId;
 use App\Domain\Kanban\StatusId;
+use App\Domain\Model\ModelId;
 use App\Domain\Team\AgentId;
 use App\Domain\Tenancy\WorkspaceId;
 use DateTimeImmutable;
@@ -23,6 +24,8 @@ interface RunUsageRepository
         AgentId $agentId,
         IssueId $issueId,
         StatusId $statusId,
+        ModelId $modelId,
+        int $quotaEpoch,
         DateTimeImmutable $since,
     ): int;
 

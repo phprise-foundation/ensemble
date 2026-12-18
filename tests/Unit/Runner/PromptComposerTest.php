@@ -45,7 +45,17 @@ final class PromptComposerTest extends TestCase
         self::assertStringContainsString('Blocking: fix the race in readIssue.', $prompt);
     }
 
-    private function compose(string $feedback = ''): string
+    public function testTheUnblockStageUsesTheBlockContextAndUnblockCommand(): void
+    {
+        $prompt = $this->compose('runner: Run safety quota reached.', true);
+
+        self::assertStringContainsString('The issue is blocked.', $prompt);
+        self::assertStringContainsString('## Unblock context', $prompt);
+        self::assertStringContainsString('ens unblock --reason', $prompt);
+        self::assertStringNotContainsString('Review the current branch/PR', $prompt);
+    }
+
+    private function compose(string $feedback = '', bool $unblocking = false): string
     {
         $workspaceId = new WorkspaceId(bin2hex(random_bytes(16)));
         $teamId = new TeamId(bin2hex(random_bytes(16)));
@@ -81,6 +91,7 @@ final class PromptComposerTest extends TestCase
             $role,
             RoleCapabilities::fromRoles([$role]),
             feedback: $feedback,
+            unblocking: $unblocking,
         );
     }
 }

@@ -61,6 +61,12 @@ final class RunRecord
     #[ORM\Column(name: 'status_id', type: 'string', length: 32, nullable: true)]
     private ?string $statusId;
 
+    #[ORM\Column(name: 'budget_reached', type: 'boolean', options: ['default' => false])]
+    private bool $budgetReached = false;
+
+    #[ORM\Column(name: 'quota_epoch', type: 'integer', options: ['default' => 0])]
+    private int $quotaEpoch = 0;
+
     #[ORM\Column(name: 'created_at', type: 'datetime_immutable')]
     private DateTimeImmutable $createdAt;
 
@@ -81,6 +87,8 @@ final class RunRecord
         ?string $pullRequestUrl = null,
         ?int $budgetMicros = null,
         ?string $statusId = null,
+        bool $budgetReached = false,
+        int $quotaEpoch = 0,
     ) {
         $this->id = $id;
         $this->workspaceId = $workspaceId;
@@ -98,6 +106,8 @@ final class RunRecord
         $this->pullRequestUrl = $pullRequestUrl;
         $this->budgetMicros = $budgetMicros;
         $this->statusId = $statusId;
+        $this->budgetReached = $budgetReached;
+        $this->quotaEpoch = $quotaEpoch;
     }
 
     public function id(): string
@@ -177,6 +187,8 @@ final class RunRecord
         ?string $pullRequestUrl,
         ?int $budgetMicros,
         ?string $statusId = null,
+        bool $budgetReached = false,
+        int $quotaEpoch = 0,
     ): void {
         $this->state = $state;
         $this->reason = $reason;
@@ -189,6 +201,8 @@ final class RunRecord
         $this->pullRequestUrl = $pullRequestUrl;
         $this->budgetMicros = $budgetMicros;
         $this->statusId = $statusId;
+        $this->budgetReached = $budgetReached;
+        $this->quotaEpoch = $quotaEpoch;
     }
 
     public function pullRequestUrl(): ?string
@@ -204,5 +218,15 @@ final class RunRecord
     public function statusId(): ?string
     {
         return $this->statusId;
+    }
+
+    public function budgetReached(): bool
+    {
+        return $this->budgetReached;
+    }
+
+    public function quotaEpoch(): int
+    {
+        return $this->quotaEpoch;
     }
 }

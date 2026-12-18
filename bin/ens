@@ -137,16 +137,18 @@ if ($command === 'comment') {
     exit(0);
 }
 
-$outcome = match ($command . ' ' . $sub) {
+$action = str_starts_with($sub, '--') ? '' : $sub;
+$outcome = match ($command . ' ' . $action) {
     'test pass' => 'test_passed',
     'test fail' => 'test_failed',
     'review approve' => 'review_approved',
     'review request-changes' => 'changes_requested',
     'block ' => 'blocked',
+    'unblock ' => 'unblocked',
     default => null,
 };
 if ($outcome === null) {
-    fwrite(STDERR, "usage: ens profile [physical|communication|personality|interests|background|all], ens comment --body \"...\", ens description --body \"...\", ens test pass|fail, ens review approve|request-changes, ens block --reason \"...\"\n");
+    fwrite(STDERR, "usage: ens profile [physical|communication|personality|interests|background|all], ens comment --body \"...\", ens description --body \"...\", ens test pass|fail, ens review approve|request-changes, ens block --reason \"...\", ens unblock --reason \"...\"\n");
     exit(1);
 }
 
@@ -156,7 +158,7 @@ if (! in_array($outcome, $allowed, true)) {
     exit(1);
 }
 
-if (in_array($outcome, ['test_failed', 'changes_requested', 'blocked'], true) && trim($reason) === '') {
+if (in_array($outcome, ['test_failed', 'changes_requested', 'blocked', 'unblocked'], true) && trim($reason) === '') {
     fwrite(STDERR, "this outcome requires --reason \"...\"\n");
     exit(1);
 }

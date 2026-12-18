@@ -67,6 +67,7 @@ final readonly class UpdateIssue
         $descriptionChanged = $description !== null && $description !== $issue->description();
         $assigneeChanged = $assigneeProvided && $assigneeId !== $previousAssignee;
         $parentChanged = $parentProvided && !$this->sameParent($previousParent, $parentKey);
+        $manualUnblock = $blockedProvided && $blocked === false && $issue->blocked();
 
         if ($summaryChanged) {
             $issue->rename($summary);
@@ -79,6 +80,9 @@ final readonly class UpdateIssue
         }
         if ($blockedProvided && $blocked !== null) {
             $issue->block($blocked);
+        }
+        if ($manualUnblock) {
+            $issue->resetQuota();
         }
         if ($readyToMergeProvided && $readyToMerge !== null) {
             $readyToMerge ? $issue->markReadyToMerge() : $issue->clearReadyToMerge();

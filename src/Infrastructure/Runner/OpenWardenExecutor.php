@@ -59,7 +59,8 @@ final readonly class OpenWardenExecutor implements AgentExecutor
         if ($budget !== null && $budget <= 0) {
             return Outcome::failed('the run has no budget available');
         }
-        $internal = $this->catalog->resolve($agent->model())->internal();
+        $modelId = $context->modelId() === '' ? $agent->model() : $context->modelId();
+        $internal = $this->catalog->resolve($modelId)->internal();
         $result = $this->run($internal, $workdirPath, $prompt, $context, $agent->workspaceId());
         if ($result['storage_hit']) {
             return Outcome::failed(

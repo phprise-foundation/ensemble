@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Domain\Contract\Runner;
 
 use App\Domain\Kanban\IssueId;
+use App\Domain\Kanban\StatusId;
 use App\Domain\Runner\Run;
 use App\Domain\Team\AgentId;
 use App\Domain\Tenancy\WorkspaceId;
+use DateTimeImmutable;
 
 interface RunRepository
 {
@@ -35,4 +37,6 @@ interface RunRepository
 
     /** @return list<Run> Active runs across the workspace, newest first. */
     public function activeForWorkspace(WorkspaceId $workspaceId): array;
+
+    public function budgetFailuresSince(AgentId $agentId, IssueId $issueId, StatusId $statusId, int $quotaEpoch, DateTimeImmutable $since): int;
 }

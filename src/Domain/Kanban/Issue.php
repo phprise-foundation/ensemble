@@ -26,6 +26,7 @@ final class Issue
     private DateTimeImmutable $updatedAt;
     private DateTimeImmutable $enteredAt;
     private ?DateTimeImmutable $archivedAt;
+    private int $quotaResetEpoch;
 
     public function __construct(
         private readonly IssueId $id,
@@ -45,6 +46,7 @@ final class Issue
         ?DateTimeImmutable $archivedAt = null,
         private readonly ?WorkflowId $workflowId = null,
         private ?StatusId $pendingStatusId = null,
+        int $quotaResetEpoch = 0,
     ) {
         $this->summary = new StringObject($this->validSummary($summary));
         $this->description = new StringObject($this->validDescription($description));
@@ -61,6 +63,7 @@ final class Issue
         $this->updatedAt = $this->createdAt();
         $this->enteredAt = $this->createdAt();
         $this->archivedAt = $archivedAt;
+        $this->quotaResetEpoch = $quotaResetEpoch;
     }
 
     public function id(): IssueId
@@ -256,6 +259,16 @@ final class Issue
     public function restoreBlocked(bool $blocked): void
     {
         $this->blocked = $blocked;
+    }
+
+    public function quotaResetEpoch(): int
+    {
+        return $this->quotaResetEpoch;
+    }
+
+    public function resetQuota(): void
+    {
+        $this->quotaResetEpoch++;
     }
 
     public function markReadyToMerge(): void

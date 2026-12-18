@@ -48,6 +48,26 @@ final class EnsCommandTest extends TestCase
         self::assertSame('A refinement from the coder', $data['body']);
     }
 
+    public function testWritesAnAllowedBlockWithReason(): void
+    {
+        [$code, $output] = $this->runCommand('block --reason "Need clarification"', 'blocked,unblocked');
+        self::assertSame(0, $code, $output);
+
+        $data = json_decode((string) file_get_contents($this->outcomePath), true);
+        self::assertSame('blocked', $data['outcome']);
+        self::assertSame('Need clarification', $data['reason']);
+    }
+
+    public function testWritesAnAllowedUnblockWithReason(): void
+    {
+        [$code, $output] = $this->runCommand('unblock --reason "Use a smaller plan"', 'blocked,unblocked');
+        self::assertSame(0, $code, $output);
+
+        $data = json_decode((string) file_get_contents($this->outcomePath), true);
+        self::assertSame('unblocked', $data['outcome']);
+        self::assertSame('Use a smaller plan', $data['reason']);
+    }
+
     public function testRequiresAReasonForAFailure(): void
     {
         [$code] = $this->runCommand('test fail', 'test_passed,test_failed,blocked');

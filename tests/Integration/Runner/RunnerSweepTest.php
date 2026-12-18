@@ -65,6 +65,7 @@ use App\Domain\Kanban\TransitionId;
 use App\Domain\Kanban\TransitionActor;
 use App\Domain\Team\Agent;
 use App\Domain\Team\AgentId;
+use App\Domain\Team\LoopInterval;
 use App\Domain\Team\Role;
 use App\Domain\Team\RoleIds;
 use App\Domain\Team\RoleId;
@@ -517,7 +518,7 @@ final class RunnerSweepTest extends TestCase
         self::assertCount(1, $this->executor->executions);
     }
 
-    public function testBlocksTheCardWhenTheSafetyQuotaForTheStatusIsSpent(): void
+    public function testSkipsTheAgentWhoseSafetyQuotaForTheStatusIsSpent(): void
     {
         $this->failRunWithActualCost($this->inboxId, 300_000);
         $this->attachPending();
@@ -525,10 +526,12 @@ final class RunnerSweepTest extends TestCase
 
         self::assertSame([], $this->executor->executions);
         $issue = $this->issues->find($this->workspaceId, $this->issue->key()) ?? self::fail('the issue vanished');
-        self::assertTrue($issue->blocked());
-        $comments = $this->comments->forIssue($this->workspaceId, $issue->id());
-        self::assertNotEmpty($comments);
-        self::assertStringContainsString('Run safety quota reached', $comments[0]->body());
+        self::assertFalse($issue->blocked());
+
+        $second = $this->addCoderAgent('Second Coder');
+        $this->sweep();
+        self::assertCount(1, $this->executor->executions);
+        self::assertSame($second->id()->value(), $this->executor->agents[0]->id()->value());
     }
 
     public function testTheSafetyQuotaIsPerStatus(): void
@@ -553,8 +556,10 @@ final class RunnerSweepTest extends TestCase
         self::assertSame(200_000, $this->executor->contexts[0]->remainingBudgetMicros());
     }
 
-    public function testABudgetExitBlocksTheCardWithoutRetrying(): void
+    public function testBudgetExitEscalatesTheModelBeforeBlockingTheQuota(): void
     {
+        $this->agent->configure('ens26.1-lite', '', new LoopInterval(300));
+        $this->agents->update($this->agent);
         $this->executor->budgetReached = true;
         $this->executor->usage = new UsageReport([
             new ModelUsage('glm-5.3-flash', UsagePlan::Paid, 1, 0, 0, 0, 0, 0, 300_000),
@@ -562,14 +567,102 @@ final class RunnerSweepTest extends TestCase
         $this->attachPending();
         $this->sweep();
 
-        $runs = $this->runs->forIssue($this->workspaceId, $this->issue->id());
-        self::assertCount(1, $runs);
-        self::assertSame('failed', $runs[0]->state()->value);
+        $issue = $this->issues->find($this->workspaceId, $this->issue->key()) ?? self::fail('the issue vanished');
+        self::assertFalse($issue->blocked());
+        self::assertSame('ens26.1-lite', $this->executor->contexts[0]->modelId());
+
+        $this->sweep();
+        $issue = $this->issues->find($this->workspaceId, $this->issue->key()) ?? self::fail('the issue vanished');
+        self::assertFalse($issue->blocked());
+        self::assertSame('ens26.1-flash', $this->executor->contexts[1]->modelId());
+
+        $this->sweep();
+        $issue = $this->issues->find($this->workspaceId, $this->issue->key()) ?? self::fail('the issue vanished');
+        self::assertTrue($issue->blocked());
+        self::assertSame('ens26.1-plus', $this->executor->contexts[2]->modelId());
+        self::assertCount(3, $this->executor->executions);
+        $comments = $this->comments->forIssue($this->workspaceId, $issue->id());
+        self::assertStringContainsString('Run safety quota reached', $comments[0]->body());
+    }
+
+    public function testAnEscalatedRunCanCompleteWithoutBlockingTheQuota(): void
+    {
+        $this->agent->configure('ens26.1-lite', '', new LoopInterval(300));
+        $this->agents->update($this->agent);
+        $this->executor->budgetReached = true;
+        $this->attachPending();
+        $this->sweep();
+        $this->sweep();
+        $this->executor->budgetReached = false;
+        $this->sweep();
+
+        $issue = $this->issues->find($this->workspaceId, $this->issue->key()) ?? self::fail('the issue vanished');
+        self::assertFalse($issue->blocked());
+        self::assertSame('ens26.1-plus', $this->executor->contexts[2]->modelId());
+        self::assertSame('succeeded', $this->runs->forIssue($this->workspaceId, $issue->id())[2]->state()->value);
+    }
+
+    public function testTechLeadUnblocksTheIssueWithoutResettingTheAgentQuota(): void
+    {
+        $lead = $this->addUnblocker('Lead');
+        $this->agent->configure('ens26.1-lite', '', new LoopInterval(300));
+        $this->agents->update($this->agent);
+        $this->executor->budgetReached = true;
+        $this->attachPending();
+        $this->sweep();
+        $this->sweep();
+        $this->sweep();
+
+        $issue = $this->issues->find($this->workspaceId, $this->issue->key()) ?? self::fail('the issue vanished');
+        self::assertTrue($issue->blocked());
+        self::assertSame($lead->id()->value(), $issue->assigneeId());
+
+        $this->executor->budgetReached = false;
+        $this->executor->outcome = ['outcome' => 'unblocked', 'reason' => 'Use a smaller plan next time.'];
+        $this->sweep();
+
+        $issue = $this->issues->find($this->workspaceId, $this->issue->key()) ?? self::fail('the issue vanished');
+        self::assertFalse($issue->blocked());
+        self::assertCount(4, $this->executor->executions);
+        self::assertSame($lead->id()->value(), $this->executor->agents[3]->id()->value());
+        self::assertContains('unblocked', $this->executor->contexts[3]->allowedOutcomes());
+        $comments = $this->comments->forIssue($this->workspaceId, $issue->id());
+        self::assertStringContainsString('Use a smaller plan next time.', $comments[count($comments) - 1]->body());
+
+        $this->executor->outcome = null;
+        $this->sweep();
+        self::assertCount(4, $this->executor->executions);
+
+        $second = $this->addCoderAgent('Second Coder');
+        $this->sweep();
+        $issue = $this->issues->find($this->workspaceId, $this->issue->key()) ?? self::fail('the issue vanished');
+        self::assertCount(5, $this->executor->executions);
+        self::assertSame($second->id()->value(), $this->executor->agents[4]->id()->value());
+        self::assertSame($second->id()->value(), $issue->assigneeId());
+    }
+
+    public function testManualQuotaResetLetsTheSameAgentRunAgain(): void
+    {
+        $this->agent->configure('ens26.1-lite', '', new LoopInterval(300));
+        $this->agents->update($this->agent);
+        $this->executor->budgetReached = true;
+        $this->attachPending();
+        $this->sweep();
+        $this->sweep();
+        $this->sweep();
+
         $issue = $this->issues->find($this->workspaceId, $this->issue->key()) ?? self::fail('the issue vanished');
         self::assertTrue($issue->blocked());
 
+        $issue->block(false);
+        $issue->resetQuota();
+        $this->issues->update($issue);
+        $this->executor->budgetReached = false;
         $this->sweep();
-        self::assertCount(1, $this->executor->executions);
+
+        self::assertCount(4, $this->executor->executions);
+        self::assertSame('ens26.1-lite', $this->executor->contexts[3]->modelId());
+        self::assertSame($this->agent->id()->value(), $this->executor->agents[3]->id()->value());
     }
 
     public function testABalanceLimitedBudgetExitDoesNotBlockAsQuota(): void
@@ -1688,6 +1781,15 @@ final class RunnerSweepTest extends TestCase
         return $agent;
     }
 
+    private function addCoderAgent(string $name): Agent
+    {
+        $agent = new Agent(AgentId::generate(), $this->workspaceId, new TeamId($this->teamId), $name, 'Another coder.');
+        $agent->assignRoles(new RoleIds([$this->coderRoleId]));
+        $this->agents->add($agent);
+
+        return $agent;
+    }
+
     private function addUnblocker(string $name): Agent
     {
         $teamId = new TeamId($this->teamId);
@@ -1866,6 +1968,9 @@ final class RecordedExecutor implements AgentExecutor
     /** @var list<string> */
     public array $prompts = [];
 
+    /** @var list<Agent> */
+    public array $agents = [];
+
     /** @var array<string, string>|null */
     public ?array $outcome = null;
 
@@ -1886,6 +1991,7 @@ final class RecordedExecutor implements AgentExecutor
         $this->executions[] = $workdirPath;
         $this->contexts[] = $context;
         $this->prompts[] = $prompt;
+        $this->agents[] = $agent;
 
         if ($this->failure !== null) {
             return Outcome::failed($this->failure);

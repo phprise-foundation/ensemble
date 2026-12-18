@@ -85,6 +85,9 @@ final class IssueRecord
     #[ORM\Column(name: 'archived_at', type: 'datetime_immutable', nullable: true)]
     private ?DateTimeImmutable $archivedAt;
 
+    #[ORM\Column(name: 'quota_reset_epoch', type: 'integer', options: ['default' => 0])]
+    private int $quotaResetEpoch;
+
     /** @param array<string, mixed> $fieldValues */
     public function __construct(
         string $id,
@@ -109,6 +112,7 @@ final class IssueRecord
         ?DateTimeImmutable $archivedAt = null,
         ?string $workflowId = null,
         ?string $pendingStatusId = null,
+        int $quotaResetEpoch = 0,
     ) {
         $this->id = $id;
         $this->workspaceId = $workspaceId;
@@ -132,6 +136,7 @@ final class IssueRecord
         $this->archivedAt = $archivedAt;
         $this->workflowId = $workflowId;
         $this->pendingStatusId = $pendingStatusId;
+        $this->quotaResetEpoch = $quotaResetEpoch;
     }
 
     public function id(): string { return $this->id; }
@@ -160,6 +165,7 @@ final class IssueRecord
 
     public function pendingStatusId(): ?string { return $this->pendingStatusId; }
     public function archivedAt(): ?DateTimeImmutable { return $this->archivedAt; }
+    public function quotaResetEpoch(): int { return $this->quotaResetEpoch; }
 
     /** @param array<string, mixed> $fieldValues */
     public function sync(
@@ -178,6 +184,7 @@ final class IssueRecord
         bool $readyToMerge,
         ?DateTimeImmutable $archivedAt = null,
         ?string $pendingStatusId = null,
+        int $quotaResetEpoch = 0,
     ): void {
         $this->statusId = $statusId;
         $this->summary = $summary;
@@ -194,5 +201,6 @@ final class IssueRecord
         $this->rank = $rank;
         $this->archivedAt = $archivedAt;
         $this->pendingStatusId = $pendingStatusId;
+        $this->quotaResetEpoch = $quotaResetEpoch;
     }
 }

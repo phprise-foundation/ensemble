@@ -22,6 +22,11 @@ final readonly class RoleCapabilities
         return new self(false, false, false, false, false, false, false);
     }
 
+    public static function unblocking(): self
+    {
+        return new self(false, false, false, false, false, false, true);
+    }
+
     /**
      * @param list<Role> $roles
      */

@@ -19,6 +19,10 @@ final class Run
 
     private ?DateTimeImmutable $startedAt;
 
+    private bool $budgetReached = false;
+
+    private int $quotaEpoch = 0;
+
     public function __construct(
         private readonly RunId $id,
         private readonly WorkspaceId $workspaceId,
@@ -36,6 +40,8 @@ final class Run
         private ?string $pullRequestUrl = null,
         private ?int $budgetMicros = null,
         private ?StatusId $statusId = null,
+        bool $budgetReached = false,
+        int $quotaEpoch = 0,
     ) {
         if ($state === RunState::Running && ($startedAt === null || $leaseExpiresAt === null)) {
             throw new RuntimeException('A running run requires its start time and lease.');
@@ -45,6 +51,8 @@ final class Run
         $this->message = $message;
         $this->finishedAt = $finishedAt;
         $this->startedAt = $startedAt;
+        $this->budgetReached = $budgetReached;
+        $this->quotaEpoch = $quotaEpoch;
     }
 
     public function id(): RunId
@@ -137,6 +145,21 @@ final class Run
         return $this->budgetMicros;
     }
 
+    public function budgetReached(): bool
+    {
+        return $this->budgetReached;
+    }
+
+    public function quotaEpoch(): int
+    {
+        return $this->quotaEpoch;
+    }
+
+    public function attachQuotaEpoch(int $quotaEpoch): void
+    {
+        $this->quotaEpoch = $quotaEpoch;
+    }
+
     public function reserve(?int $budgetMicros): void
     {
         if ($budgetMicros !== null && $budgetMicros < 0) {
@@ -162,7 +185,7 @@ final class Run
         $this->lease($now, $leaseSeconds);
     }
 
-    public function complete(Outcome $outcome, DateTimeImmutable $now): void
+    public function complete(Outcome $outcome, DateTimeImmutable $now, ?bool $budgetReached = null): void
     {
         if ($outcome->ok) {
             $this->state = RunState::Succeeded;
@@ -174,6 +197,7 @@ final class Run
         $this->message = $outcome->message;
         $this->finishedAt = $now;
         $this->leaseExpiresAt = null;
+        $this->budgetReached = $budgetReached ?? $outcome->budgetReached;
     }
 
     public function skip(string $reason, DateTimeImmutable $now): void
