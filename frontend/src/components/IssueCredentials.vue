@@ -4,14 +4,18 @@ import { boardStore } from '../store/board.js'
 import { dialog } from '../store/dialog.js'
 import { toast } from '../store/toast.js'
 import CredentialInlineList from './CredentialInlineList.vue'
-import { credentialErrorMessage, redactSecretValues } from '../lib/credentials.js'
+import { credentialBelongsToScope, credentialErrorMessage, redactSecretValues } from '../lib/credentials.js'
 
 const props = defineProps({
   issueKey: { type: String, default: '' },
   authorized: { type: Boolean, default: false },
 })
 
-const credentials = computed(() => boardStore.state.issueCredentials?.[props.issueKey] ?? [])
+const credentials = computed(() =>
+  (boardStore.state.issueCredentials?.[props.issueKey] ?? []).filter((credential) =>
+    credentialBelongsToScope(credential, 'issue', props.issueKey),
+  ),
+)
 const loading = ref(false)
 const saving = ref(false)
 const error = ref('')

@@ -5,7 +5,7 @@ import { dialog } from '../store/dialog.js'
 import { toast } from '../store/toast.js'
 import AppIcon from './AppIcon.vue'
 import CredentialInlineList from './CredentialInlineList.vue'
-import { credentialErrorMessage, redactSecretValues } from '../lib/credentials.js'
+import { credentialBelongsToScope, credentialErrorMessage, redactSecretValues } from '../lib/credentials.js'
 
 const props = defineProps({
   sourceId: { type: String, default: '' },
@@ -20,7 +20,11 @@ const saving = ref(false)
 const error = ref('')
 const visible = ref(true)
 
-const sourceCredentials = computed(() => boardStore.state.sourceCredentials?.[props.sourceId] ?? [])
+const sourceCredentials = computed(() =>
+  (boardStore.state.sourceCredentials?.[props.sourceId] ?? []).filter((credential) =>
+    credentialBelongsToScope(credential, 'source', props.sourceId),
+  ),
+)
 
 watch(
   () => [props.existing, props.sourceId],

@@ -10,6 +10,7 @@ import { toast } from '../store/toast.js'
 import { useDialogFocus } from '../composables/useDialogFocus.js'
 import {
   canManageWorkspaceCredentials,
+  credentialBelongsToScope,
   credentialErrorMessage,
   isWorkspaceCredential,
   redactSecretValues,
@@ -17,7 +18,11 @@ import {
 
 const canManage = computed(() => canManageWorkspaceCredentials(session))
 const secrets = computed(() =>
-  canManage.value ? (boardStore.state.secrets ?? []).filter(isWorkspaceCredential) : [],
+  canManage.value
+    ? (boardStore.state.secrets ?? []).filter(
+      (secret) => isWorkspaceCredential(secret) && credentialBelongsToScope(secret, 'workspace', session.workspaceId),
+    )
+    : [],
 )
 const loading = ref(true)
 const error = ref('')
