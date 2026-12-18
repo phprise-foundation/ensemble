@@ -46,6 +46,66 @@ const REAL_BODY_DROPS = {
 }
 
 const backendPath = (path) => (path.startsWith('/api/') ? path : scoped(`/${path}`))
+const ISSUE_DETAIL_FIELDS = ['comments', 'history', 'runs', 'ancestors', 'children']
+
+function sameValue(left, right) {
+  if (left === right) return true
+  if (left === null || right === null || typeof left !== 'object' || typeof right !== 'object') return false
+  return JSON.stringify(left) === JSON.stringify(right)
+}
+
+function applyChanges(target, fresh, preserve = []) {
+  if (!fresh || typeof fresh !== 'object') return false
+  let changed = false
+  for (const [key, value] of Object.entries(fresh)) {
+    if (key === 'id' || preserve.includes(key)) continue
+    if (!sameValue(target[key], value)) {
+      target[key] = value
+      changed = true
+    }
+  }
+  return changed
+}
+
+function mergeCollection(target, key, incoming, preserve = []) {
+  const current = Array.isArray(target[key]) ? target[key] : []
+  const byId = new Map(current.map((item) => [item.id, item]))
+  const next = incoming.map((fresh) => {
+    const existing = byId.get(fresh.id)
+    if (!existing) return fresh
+    applyChanges(existing, fresh, preserve)
+    return existing
+  })
+  const same = current.length === next.length && next.every((item, index) => item === current[index])
+  if (!same) {
+    current.splice(0, current.length, ...next)
+  }
+  return !same
+}
+
+function replaceIfChanged(target, key, value) {
+  if (sameValue(target[key], value)) return false
+  target[key] = value
+  return true
+}
+
+function applySnapshot(snapshot) {
+  for (const [key, value] of Object.entries(snapshot)) {
+    if (Array.isArray(value)) {
+      const incoming = value.map((item) => normalizeEntity(key, item))
+      const preserve = key === 'issues' ? ISSUE_DETAIL_FIELDS : []
+      mergeCollection(state, key, incoming, preserve)
+      continue
+    }
+    if (key !== 'fields') {
+      replaceIfChanged(state, key, value)
+    }
+  }
+  const fields = (state.issueTypes ?? []).flatMap((type) =>
+    (type.fields ?? []).map((field) => ({ ...field, issueTypeId: type.id })))
+  replaceIfChanged(state, 'fields', fields)
+  boardStore.setBoard(state.boardId)
+}
 
 function normalizeEntity(collection, entity) {
   if (collection === 'issues' && entity && typeof entity === 'object') {
@@ -81,12 +141,13 @@ function entityById(collection, id) {
 }
 
 function upsertIssue(issue) {
-  const index = state.issues.findIndex((candidate) => candidate.id === issue.id)
-  if (index < 0) {
+  const existing = state.issues.find((candidate) => candidate.id === issue.id)
+  if (!existing) {
     state.issues.push(issue)
-    return
+    return issue
   }
-  state.issues.splice(index, 1, { ...state.issues[index], ...issue })
+  applyChanges(existing, issue, ISSUE_DETAIL_FIELDS)
+  return existing
 }
 
 function realPayload(collection, data) {
@@ -146,50 +207,51 @@ async function moveReal(issueId, target) {
   return presented(await request('GET', scoped(`/issues/${issue.key}`)))
 }
 
-async function commentReal(issueId, body) {
-  const issue = issueOf(issueId)
-  if (!issue) {
-    throw new Error('Unknown issue')
-  }
-  await request('POST', scoped(`/issues/${issue.key}/comments`), { body })
-  return presented(await request('GET', scoped(`/issues/${issue.key}`)))
-}
-
 function mergeDetail(target, detail) {
   if (!detail) {
     return
   }
   const { comments, history, runs, ancestors, children, ...fresh } = normalizeEntity('issues', detail.issue ?? detail)
-  Object.assign(target, fresh)
-  target.ancestors = detail.ancestors ?? ancestors
-  target.children = detail.children ?? children
+  applyChanges(target, fresh, ISSUE_DETAIL_FIELDS)
+  replaceIfChanged(target, 'ancestors', detail.ancestors ?? ancestors)
+  replaceIfChanged(target, 'children', detail.children ?? children)
 }
 
 async function hydrateIssue(issue, detail = null) {
   if (!issue?.key) {
     return
   }
-  const [fresh, comments, events, runs] = await Promise.all([
-    detail ?? request('GET', scoped(`/issues/${issue.key}`)).catch(() => null),
-    request('GET', scoped(`/issues/${issue.key}/comments`)).catch(() => ({ comments: [] })),
-    request('GET', scoped(`/issues/${issue.key}/events`)).catch(() => ({ events: [] })),
-    request('GET', scoped(`/issues/${issue.key}/runs`)).catch(() => ({ runs: [] })),
+  const [detailResult, commentsResult, eventsResult, runsResult] = await Promise.allSettled([
+    detail !== null ? Promise.resolve(detail) : request('GET', scoped(`/issues/${issue.key}`)),
+    request('GET', scoped(`/issues/${issue.key}/comments`)),
+    request('GET', scoped(`/issues/${issue.key}/events`)),
+    request('GET', scoped(`/issues/${issue.key}/runs`)),
   ])
   const target = issueOf(issue.id)
   if (!target) {
     return
   }
-  mergeDetail(target, fresh)
-  target.comments = (comments?.comments ?? []).map((entry) => ({ ...entry, at: entry.createdAt ?? entry.at }))
-  target.history = (events?.events ?? []).map((event) => ({
-    type: event.type ?? (event.fromStatusId ? 'status' : 'created'),
-    actor: event.actor,
-    at: event.createdAt,
-    from: event.fromStatusId,
-    to: event.toStatusId,
-    summary: event.summary ?? null,
-  }))
-  target.runs = runs?.runs ?? []
+  if (detailResult.status === 'fulfilled') {
+    mergeDetail(target, detailResult.value)
+  }
+  if (commentsResult.status === 'fulfilled') {
+    const comments = (commentsResult.value?.comments ?? []).map((entry) => ({ ...entry, at: entry.createdAt ?? entry.at }))
+    mergeCollection(target, 'comments', comments)
+  }
+  if (eventsResult.status === 'fulfilled') {
+    const history = (eventsResult.value?.events ?? []).map((event) => ({
+      type: event.type ?? (event.fromStatusId ? 'status' : 'created'),
+      actor: event.actor,
+      at: event.createdAt,
+      from: event.fromStatusId,
+      to: event.toStatusId,
+      summary: event.summary ?? null,
+    }))
+    replaceIfChanged(target, 'history', history)
+  }
+  if (runsResult.status === 'fulfilled') {
+    mergeCollection(target, 'runs', runsResult.value?.runs ?? [])
+  }
 }
 
 async function updateReal(issueId, patch) {
@@ -352,15 +414,7 @@ export const boardStore = {
   async refresh() {
     if (!session.workspaceId) return
     const snapshot = await request('GET', scoped('/snapshot'))
-    for (const [key, list] of Object.entries(snapshot)) {
-      if (Array.isArray(list)) {
-        snapshot[key] = list.map((item) => normalizeEntity(key, item))
-      }
-    }
-    snapshot.fields = (snapshot.issueTypes ?? []).flatMap((type) =>
-      (type.fields ?? []).map((field) => ({ ...field, issueTypeId: type.id })))
-    Object.assign(state, snapshot)
-    boardStore.setBoard(state.boardId)
+    applySnapshot(snapshot)
     state.needsRefresh = false
   },
 
@@ -370,16 +424,7 @@ export const boardStore = {
     state.error = ''
     try {
       const snapshot = await request('GET', scoped('/snapshot'))
-      for (const [key, list] of Object.entries(snapshot)) {
-        if (Array.isArray(list)) {
-          snapshot[key] = list.map((item) => normalizeEntity(key, item))
-        }
-      }
-      snapshot.fields = (snapshot.issueTypes ?? []).flatMap((type) =>
-        (type.fields ?? []).map((field) => ({ ...field, issueTypeId: type.id })),
-      )
-      Object.assign(state, snapshot)
-      boardStore.setBoard(state.boardId)
+      applySnapshot(snapshot)
     } catch (error) {
       state.error = error.message
     } finally {
@@ -393,9 +438,9 @@ export const boardStore = {
   },
 
   async selectFound(issue, detail = null) {
-    const index = state.issues.findIndex((candidate) => candidate.id === issue.id)
-    if (index >= 0) {
-      state.issues.splice(index, 1, { ...state.issues[index], ...issue })
+    const existing = state.issues.find((candidate) => candidate.id === issue.id)
+    if (existing) {
+      applyChanges(existing, issue, ISSUE_DETAIL_FIELDS)
     } else {
       state.issues.push(issue)
     }
@@ -422,7 +467,7 @@ export const boardStore = {
       if (latestRead === read) {
         state.selectedIssueId = issue.id
       }
-      await hydrateIssue(issueOf(issue.id))
+      await hydrateIssue(issueOf(issue.id), payload)
       return {
         issue: issueOf(issue.id),
         parent: normalizeEntity('issues', payload?.parent ?? null),
@@ -452,11 +497,8 @@ export const boardStore = {
       throw new Error('Unknown issue')
     }
     const updated = presented(await request('POST', scoped(`/issues/${issue.key}/${archived ? 'archive' : 'restore'}`)))
-    const index = state.issues.findIndex((candidate) => candidate.id === issueId)
-    if (index >= 0) {
-      state.issues.splice(index, 1, updated)
-    }
-    return updated
+    applyChanges(issue, updated, ISSUE_DETAIL_FIELDS)
+    return issue
   },
 
   clearSelection() {
@@ -464,11 +506,10 @@ export const boardStore = {
   },
 
   async moveIssue(issueId, target) {
-    await moveReal(issueId, target)
-    await boardStore.load()
-    const index = state.issues.findIndex((issue) => issue.id === issueId)
-    if (index >= 0) {
-      void hydrateIssue(state.issues[index])
+    const updated = await moveReal(issueId, target)
+    const issue = issueOf(issueId)
+    if (issue) {
+      applyChanges(issue, updated, ISSUE_DETAIL_FIELDS)
     }
   },
 
@@ -480,21 +521,32 @@ export const boardStore = {
 
   async updateIssue(id, patch) {
     const updated = await updateReal(id, patch)
-    const index = state.issues.findIndex((issue) => issue.id === id)
-    if (index >= 0) {
-      state.issues.splice(index, 1, updated)
-      void hydrateIssue(state.issues[index])
+    const issue = issueOf(id)
+    if (issue) {
+      applyChanges(issue, updated, ISSUE_DETAIL_FIELDS)
     }
-    return updated
+    return issue ?? updated
   },
 
   async addComment(issueId, body) {
-    const updated = await commentReal(issueId, body)
-    const index = state.issues.findIndex((issue) => issue.id === issueId)
-    if (index >= 0) {
-      state.issues.splice(index, 1, updated)
-      void hydrateIssue(state.issues[index])
+    const issue = issueOf(issueId)
+    if (!issue) {
+      throw new Error('Unknown issue')
     }
+    const payload = await request('POST', scoped(`/issues/${issue.key}/comments`), { body })
+    const comment = payload?.comment
+    if (comment) {
+      boardStore.addComments(issueId, [{ ...comment, at: comment.createdAt ?? comment.at }])
+    }
+  },
+
+  async refreshIssueRuns(issueId) {
+    const issue = issueOf(issueId)
+    if (!issue?.key) return []
+    const payload = await request('GET', scoped(`/issues/${issue.key}/runs`))
+    const runs = payload?.runs ?? []
+    mergeCollection(issue, 'runs', runs)
+    return runs
   },
 
   activityRunFor(issueKey) {
@@ -514,19 +566,21 @@ export const boardStore = {
         unknown++
         continue
       }
-      issue.statusId = update.statusId
-      issue.assigneeId = update.assigneeId ?? null
-      issue.blocked = Boolean(update.blocked)
-      issue.readyToMerge = Boolean(update.readyToMerge)
-      issue.rank = update.rank
-      issue.enteredAt = update.enteredAt
-      issue.updatedAt = update.updatedAt
+      applyChanges(issue, {
+        statusId: update.statusId,
+        assigneeId: update.assigneeId ?? null,
+        blocked: Boolean(update.blocked),
+        readyToMerge: Boolean(update.readyToMerge),
+        rank: update.rank,
+        enteredAt: update.enteredAt,
+        updatedAt: update.updatedAt,
+      }, ISSUE_DETAIL_FIELDS)
     }
-    if (unknown > 0 || (payload.issues ?? []).length !== state.issues.length) {
+    if (unknown > 0) {
       state.needsRefresh = true
     }
-    state.activityRuns = payload.runs ?? []
-    state.activityAgents = payload.agents ?? []
+    mergeCollection(state, 'activityRuns', payload.runs ?? [])
+    mergeCollection(state, 'activityAgents', payload.agents ?? [])
     return payload
   },
 
@@ -542,15 +596,22 @@ export const boardStore = {
   addComments(issueId, comments) {
     const issue = issueOf(issueId)
     if (!issue || comments.length === 0) return
-    issue.comments = [...comments, ...(issue.comments ?? [])]
+    const existing = Array.isArray(issue.comments) ? issue.comments : []
+    const known = new Set(existing.map((entry) => entry.id))
+    const fresh = comments.filter((entry) => !known.has(entry.id))
+    if (fresh.length === 0) return
+    if (!Array.isArray(issue.comments)) issue.comments = existing
+    issue.comments.unshift(...fresh)
   },
 
   startActivityPolling(interval = 3000) {
     if (activityTimer !== null) return
-    void this.refreshActivity().catch(() => {})
-    activityTimer = setInterval(() => {
+    const tick = () => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return
       void this.refreshActivity().catch(() => {})
-    }, interval)
+    }
+    tick()
+    activityTimer = setInterval(tick, interval)
   },
 
   stopActivityPolling() {

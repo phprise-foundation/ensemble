@@ -672,8 +672,8 @@ user find an issue that is not visible on the current board. The optional
 `includeArchived` flag includes archived results.
 
 Issues carry a nullable `archived_at`. Archive/restore endpoints update it; the
-board, backlog, snapshot and runner ignore archived issues, while the issue
-panel keeps them accessible for restore. The next release will expose the
+board, backlog, snapshot, activity and runner ignore archived issues, while the
+issue panel keeps them accessible for restore. The next release will expose the
 archive action in the UI for all users with workspace membership.
 
 ## Workspace balance, usage and live board
@@ -686,8 +686,14 @@ run, so exhausted workspaces make no agent/LLM calls. `GET
 /workspaces/{ws}/usage` returns the balance and total/today/month usage, and the
 right-grid panel polls it.
 
-The board polls the snapshot every five seconds while the document is visible
-and no drag/modal is active. SSE/LISTEN-NOTIFY is the next step for true
+The board reconciles the snapshot only for structural changes (every 60s or when
+activity reports an unknown issue), merging entities by id without replacing
+the identity of existing objects or the hydrated detail (`comments`, `history`,
+`runs`, `ancestors`, `children`). The activity poll (3s) applies only changed
+fields per issue and ignores archived issues; comment polling inserts only new
+comments; run polling runs only while an active run exists and merges runs by
+id. The issue panel preserves its scroll position and queues new comments when
+the reader is away from the top. SSE/LISTEN-NOTIFY is the next step for true
 server-push updates.
 
 Transitions carry an optional human `name`; the issue panel renders the allowed

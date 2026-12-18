@@ -78,6 +78,26 @@ final class RunApiTest extends TestCase
         self::assertSame('en', $activity['agents'][0]['language']);
     }
 
+    public function testActivityExcludesArchivedIssues(): void
+    {
+        $issue = $this->createIssue();
+        $this->app->json($this->app->handle($this->app->request(
+            'POST',
+            '/api/workspaces/' . $this->workspaceId . '/issues/' . $issue['key'] . '/archive',
+            [],
+            $this->adminToken,
+        )));
+
+        $activity = $this->app->json($this->app->handle($this->app->request(
+            'GET',
+            '/api/workspaces/' . $this->workspaceId . '/activity',
+            [],
+            $this->adminToken,
+        )));
+
+        self::assertSame([], $activity['issues']);
+    }
+
     public function testRunHistoryRequiresAuthentication(): void
     {
         $issue = $this->createIssue();

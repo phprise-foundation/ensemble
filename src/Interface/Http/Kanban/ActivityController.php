@@ -36,6 +36,9 @@ final readonly class ActivityController
         $issues = [];
         $byId = [];
         foreach ($this->issues->forWorkspace($workspaceId) as $issue) {
+            if ($issue->archived()) {
+                continue;
+            }
             $byId[$issue->id()->value()] = $issue;
             $issues[] = [
                 'key' => $issue->key()->value(),
@@ -70,7 +73,7 @@ final readonly class ActivityController
                 'issueTypeId' => $issue?->issueTypeId()->value(),
                 'issueKey' => $issue?->key()->value(),
                 'issueSummary' => $issue?->summary(),
-                'statusId' => $issue?->statusId()->value(),
+                'statusId' => $issue?->statusId()?->value(),
                 'state' => $run->state()->value,
                 'startedAt' => $run->startedAt()?->format(DATE_ATOM),
                 'createdAt' => $run->createdAt()->format(DATE_ATOM),

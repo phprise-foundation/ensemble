@@ -153,6 +153,7 @@ watch(
     }
     if (active) {
       runPoll = setInterval(() => {
+        if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return
         void refreshRuns().catch(() => {})
       }, 5000)
     }
@@ -255,7 +256,7 @@ async function resolveWorkdir(strategy) {
 
 async function refreshRuns() {
   if (issue.value) {
-    await boardStore.refreshIssue(issue.value.id)
+    await boardStore.refreshIssueRuns(issue.value.id)
   }
 }
 
@@ -470,19 +471,29 @@ async function pollComments() {
   if (!issue.value || comment.value.trim() !== '' || activeTab.value !== 'comments') {
     return
   }
+  if (typeof document !== 'undefined' && document.visibilityState !== 'visible') {
+    return
+  }
   try {
     const added = await boardStore.fetchNewComments(issue.value.id)
     if (added.length === 0) {
       return
     }
-    const body = commentsBody.value
-    if (!body || body.scrollTop <= 8) {
+    const scroller = panel.value
+    if (!scroller || scroller.scrollTop <= 8) {
       boardStore.addComments(issue.value.id, added)
       await nextTick()
-      if (body) body.scrollTop = 0
+      if (scroller) scroller.scrollTop = 0
       return
     }
+    const wasEmpty = pendingComments.value.length === 0
+    const previousTop = scroller.scrollTop
+    const previousHeight = scroller.scrollHeight
     pendingComments.value = [...added, ...pendingComments.value]
+    if (wasEmpty) {
+      await nextTick()
+      scroller.scrollTop = previousTop + Math.max(0, scroller.scrollHeight - previousHeight)
+    }
   } catch {
     // keep the last comments on transient failures
   }
@@ -495,7 +506,7 @@ function showPendingComments() {
   boardStore.addComments(issue.value.id, pendingComments.value)
   pendingComments.value = []
   void nextTick(() => {
-    if (commentsBody.value) commentsBody.value.scrollTop = 0
+    commentsBody.value?.scrollIntoView?.({ block: 'start' })
   })
 }
 
@@ -680,6 +691,9 @@ async function submitComment() {
     commentError.value = limitError('comment', commentLength.value, COMMENT_LIMIT)
     return
   }
+  const scroller = panel.value
+  const previousTop = scroller?.scrollTop ?? 0
+  const previousHeight = scroller?.scrollHeight ?? 0
   try {
     await boardStore.addComment(issue.value.id, commentPayload.value)
   } catch (failure) {
@@ -690,6 +704,10 @@ async function submitComment() {
   commentError.value = ''
   mentionOpen.value = false
   mentionUsed.value = false
+  if (scroller && previousTop > 8) {
+    await nextTick()
+    scroller.scrollTop = previousTop + Math.max(0, scroller.scrollHeight - previousHeight)
+  }
 }
 
 </script>
@@ -979,7 +997,7 @@ async function submitComment() {
       </div>
     </section>
 
-    <IssueChildren :children="issue.children ?? []" />
+    <IssueChildren :children="children" />
 
     <section class="panel-section panel-runs">
       <div class="section-heading">
@@ -1082,7 +1100,12 @@ async function submitComment() {
           >
             {{ pendingComments.length }} new comment{{ pendingComments.length > 1 ? 's' : '' }}
           </button>
-          <div class="comment" v-for="row in commentRows" :key="row.id">
+          <div
+            class="comment"
+            v-for="row in commentRows"
+            :key="row.id"
+            v-memo="[row.id, row.at, row.author.name, row.author.image, row.author.color, row.body]"
+          >
             <div class="comment-header">
               <Avatar
                 class="comment-avatar"
