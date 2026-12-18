@@ -17,6 +17,8 @@ final readonly class DoctrineWorkspacePurger implements WorkspacePurger
         'runs',
         'issue_events',
         'issue_comments',
+        'credential_audits',
+        'scoped_credentials',
         'issues',
         'workdirs',
         'board_columns',

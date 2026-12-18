@@ -7,6 +7,7 @@ namespace App\Infrastructure\Persistence\Doctrine\Entity;
 use DateTimeImmutable;
 use Doctrine\ORM\Mapping as ORM;
 
+/** @psalm-api */
 #[ORM\Entity]
 #[ORM\Table(name: 'workspace_secrets')]
 #[ORM\UniqueConstraint(name: 'uniq_workspace_secrets_name', columns: ['workspace_id', 'name'])]

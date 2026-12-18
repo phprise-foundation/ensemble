@@ -4,30 +4,30 @@ declare(strict_types=1);
 
 namespace App\Domain\Security;
 
-use App\Domain\Exception\ValidationException;
 use App\Domain\Tenancy\WorkspaceId;
 use DateTimeImmutable;
 
-final class WorkspaceSecret
+final class Credential
 {
     private SecretName $name;
     private Ciphertext $ciphertext;
     private ?DateTimeImmutable $updatedAt;
 
     public function __construct(
-        private readonly WorkspaceSecretId $id,
+        private readonly CredentialId $id,
         private readonly WorkspaceId $workspaceId,
-        string $name,
-        string $ciphertext,
+        private readonly CredentialScope $scope,
+        SecretName $name,
+        Ciphertext $ciphertext,
         private readonly ?DateTimeImmutable $createdAt = null,
         ?DateTimeImmutable $updatedAt = null,
     ) {
-        $this->name = new SecretName($name);
-        $this->ciphertext = new Ciphertext($ciphertext);
+        $this->name = $name;
+        $this->ciphertext = $ciphertext;
         $this->updatedAt = $updatedAt;
     }
 
-    public function id(): WorkspaceSecretId
+    public function id(): CredentialId
     {
         return $this->id;
     }
@@ -35,6 +35,11 @@ final class WorkspaceSecret
     public function workspaceId(): WorkspaceId
     {
         return $this->workspaceId;
+    }
+
+    public function scope(): CredentialScope
+    {
+        return $this->scope;
     }
 
     public function name(): SecretName
@@ -57,9 +62,9 @@ final class WorkspaceSecret
         return $this->updatedAt ?? $this->createdAt();
     }
 
-    public function rotate(Ciphertext $ciphertext): void
+    public function rotate(Ciphertext $ciphertext, ?DateTimeImmutable $at = null): void
     {
         $this->ciphertext = $ciphertext;
-        $this->updatedAt = new DateTimeImmutable();
+        $this->updatedAt = $at ?? new DateTimeImmutable();
     }
 }

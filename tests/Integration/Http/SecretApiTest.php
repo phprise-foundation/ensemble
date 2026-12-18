@@ -115,15 +115,18 @@ final class SecretApiTest extends TestCase
         self::assertSame(200, $deleted->getStatusCode());
     }
 
-    public function testMemberCanReadButNotWrite(): void
+    public function testMemberCannotReadOrWrite(): void
     {
-        $this->createSecret($this->workspaceId, 'github-app', 'ghp_original');
+        $secret = $this->createSecret($this->workspaceId, 'github-app', 'ghp_original');
         $this->createUser('bob', 'bob12345', 'Bob');
         $this->addMember('bob', 'member');
         $bob = $this->app->login('bob', 'bob12345');
 
-        $read = $this->app->handle($this->app->request('GET', $this->secretPath(), [], $bob));
-        self::assertSame(200, $read->getStatusCode());
+        $list = $this->app->handle($this->app->request('GET', $this->secretPath(), [], $bob));
+        self::assertSame(403, $list->getStatusCode());
+
+        $read = $this->app->handle($this->app->request('GET', $this->secretPath() . '/' . $secret, [], $bob));
+        self::assertSame(403, $read->getStatusCode());
 
         $write = $this->app->handle($this->app->request(
             'POST',

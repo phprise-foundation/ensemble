@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace App\Application\Vcs;
 
 use App\Application\Tenancy\WorkspaceGuard;
-use App\Domain\Contract\Security\WorkspaceSecretRepository;
+use App\Domain\Contract\Security\ScopedCredentialRepository;
 use App\Domain\Contract\Tenancy\WorkspaceRepository;
 use App\Domain\Contract\Vcs\GitRepositories;
 use App\Domain\Exception\ConflictException;
 use App\Domain\Exception\NotFoundException;
-use App\Domain\Security\WorkspaceSecretId;
+use App\Domain\Security\CredentialId;
 use App\Domain\Tenancy\User;
 use App\Domain\Tenancy\WorkspaceId;
 use App\Domain\Vcs\GitRepository;
@@ -23,7 +23,7 @@ final readonly class CreateRepository
 {
     public function __construct(
         private GitRepositories $repositories,
-        private WorkspaceSecretRepository $secrets,
+        private ScopedCredentialRepository $secrets,
         private WorkspaceRepository $workspaces,
         private WorkspaceGuard $guard,
     ) {
@@ -36,7 +36,7 @@ final readonly class CreateRepository
         Provider $provider,
         string $url,
         string $baseBranch,
-        ?WorkspaceSecretId $secretId,
+        ?CredentialId $secretId,
         PrivacyMode $privacyMode = PrivacyMode::Default,
     ): GitRepository {
         $this->guard->assertManager($actor, $workspaceId);
@@ -59,7 +59,7 @@ final readonly class CreateRepository
             throw ConflictException::duplicateName('repository');
         }
         if ($secretId !== null) {
-            $this->secrets->find($workspaceId, $secretId) ?? throw NotFoundException::secret();
+            $this->secrets->findForRepository($repository, $secretId) ?? throw NotFoundException::secret();
         }
 
         $this->repositories->add($repository);
