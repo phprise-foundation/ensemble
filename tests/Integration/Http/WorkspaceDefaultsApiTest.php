@@ -41,7 +41,7 @@ final class WorkspaceDefaultsApiTest extends TestCase
         self::assertCount(9, $snapshot['agents']);
         self::assertCount(3, $snapshot['workflows']);
         self::assertCount(6, $snapshot['issueTypes']);
-        self::assertCount(25, $snapshot['statuses']);
+        self::assertCount(26, $snapshot['statuses']);
         $seededStatuses = array_column($snapshot['statuses'], null, 'key');
         self::assertTrue($seededStatuses['approved']['decomposes'] ?? false);
         self::assertTrue($seededStatuses['delivered']['archivesOnEntry'] ?? false);
@@ -54,7 +54,7 @@ final class WorkspaceDefaultsApiTest extends TestCase
             self::assertArrayNotHasKey($identity, $statusesPerWorkflow);
             $statusesPerWorkflow[$identity] = true;
         }
-        self::assertCount(25, $statusesPerWorkflow);
+        self::assertCount(26, $statusesPerWorkflow);
 
         $transitionsPerWorkflow = [];
         foreach ($snapshot['transitions'] as $transition) {
@@ -112,6 +112,53 @@ final class WorkspaceDefaultsApiTest extends TestCase
     }
 
     /** @return array<array-key, mixed> */
+    public function testSeedsReworkBuyInAndChildTypeContract(): void
+    {
+        $snapshot = $this->snapshot();
+        $workflows = array_column($snapshot['workflows'], 'id', 'key');
+        $types = array_column($snapshot['issueTypes'], 'id', 'key');
+        $storyId = $workflows['story-workflow'];
+        $epicId = $workflows['epic-workflow'];
+        $storyStatuses = array_values(array_filter(
+            $snapshot['statuses'],
+            static fn(array $status): bool => $status['workflowId'] === $storyId,
+        ));
+        $storyByKey = array_column($storyStatuses, null, 'key');
+        self::assertTrue($storyByKey['rejected']['decomposes']);
+        self::assertSame($types['fix'], $storyByKey['rejected']['childIssueTypeId']);
+        self::assertSame($types['hotfix'], $storyByKey['hotfixing']['childIssueTypeId']);
+        self::assertTrue($storyByKey['hotfixing']['decomposes']);
+        $testing = $storyByKey['testing']['id'];
+        $rejected = $storyByKey['rejected']['id'];
+        $verifying = $storyByKey['verifying']['id'];
+        $hotfixing = $storyByKey['hotfixing']['id'];
+        $hasTransition = static function (string $from, string $to, ?string $outcome = null) use ($snapshot): bool {
+            foreach ($snapshot['transitions'] as $transition) {
+                if ($transition['fromStatusId'] === $from && $transition['toStatusId'] === $to && $transition['outcome'] === $outcome) {
+                    return true;
+                }
+            }
+
+            return false;
+        };
+        self::assertTrue($hasTransition($testing, $rejected, 'test-failed'));
+        self::assertTrue($hasTransition($verifying, $hotfixing, 'test-failed'));
+        $epicStatuses = array_values(array_filter(
+            $snapshot['statuses'],
+            static fn(array $status): bool => $status['workflowId'] === $epicId,
+        ));
+        $epicByKey = array_column($epicStatuses, null, 'key');
+        self::assertSame($types['story'], $epicByKey['approved']['childIssueTypeId']);
+        $buyIn = array_values(array_filter(
+            $snapshot['transitions'],
+            static fn(array $transition): bool => $transition['fromStatusId'] === $epicByKey['assessing']['id']
+                && $transition['toStatusId'] === $epicByKey['approved']['id'],
+        ));
+        self::assertCount(1, $buyIn);
+        self::assertTrue($buyIn[0]['collectsBudget']);
+        self::assertSame('user', $buyIn[0]['actor']);
+    }
+
     private function snapshot(): array
     {
         return $this->app->json($this->app->handle($this->app->request(

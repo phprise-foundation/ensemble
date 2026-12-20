@@ -295,7 +295,6 @@ final readonly class TenancyBootstrap
         $issueEvents = new DoctrineIssueEventRepository($entityManager, new IssueEventRecordMapper());
         $issueKeys = new DoctrineIssueKeyGenerator($entityManager);
         $validateFieldValues = new ValidateFieldValues();
-        $issuePresenter = new IssuePresenter();
         $issueCommentPresenter = new IssueCommentPresenter();
         $issueEventPresenter = new IssueEventPresenter();
         $teams = new DoctrineTeamRepository($entityManager, new TeamRecordMapper());
@@ -330,6 +329,7 @@ final readonly class TenancyBootstrap
         $creditAdjustments = new DoctrineCreditAdjustments($entityManager, new CreditAdjustmentRecordMapper());
         $provisionWorkspace = new ProvisionWorkspace($workspaces, $memberships, $workspaceDefaults, $creditAdjustments);
         $runUsage = new DoctrineRunUsageRepository($entityManager, new RunUsageRecordMapper());
+        $issuePresenter = new IssuePresenter($runUsage, new \App\Infrastructure\Persistence\Doctrine\Repository\DoctrineStageFailureRepository($entityManager));
         $teamPresenter = new TeamPresenter();
         $rolePresenter = new RolePresenter();
         $agentPresenter = new AgentPresenter();
@@ -415,9 +415,9 @@ final readonly class TenancyBootstrap
             new StatusController(
                 $currentUser,
                 new ListStatuses($workflows, $statuses, $guard),
-                new CreateStatus($workflows, $statuses, $roles, $guard),
+                new CreateStatus($workflows, $statuses, $roles, $issueTypes, $guard),
                 new ReadStatus($statuses, $guard),
-                new UpdateStatus($statuses, $roles, $guard),
+                new UpdateStatus($statuses, $roles, $issueTypes, $guard),
                 new DeleteStatus($statuses, $transitions, $guard),
                 $statusPresenter,
                 $this->responder,
@@ -606,6 +606,7 @@ final readonly class TenancyBootstrap
                 new WorkspacePresenter(),
                 new RepositoryPresenter(),
                 $catalog,
+                $issuePresenter,
                 $this->responder,
             ),
             new ModelController(

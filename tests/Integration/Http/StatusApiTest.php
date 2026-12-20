@@ -282,13 +282,21 @@ final class StatusApiTest extends TestCase
         $task = $this->createIssueType('Task', 'task');
         $this->createStatus($task, 'Inbox', 'initial');
 
+        $snapshot = $this->app->json($this->app->handle($this->app->request(
+            'GET',
+            '/api/workspaces/' . $this->workspaceId . '/snapshot',
+            [],
+            $this->adminToken,
+        )));
+        $fixId = array_column($snapshot['issueTypes'], 'id', 'key')['fix'];
         $decomposes = $this->app->json($this->app->handle($this->app->request(
             'POST',
             $this->statusPath(),
-            ['name' => 'Decompose', 'type' => 'transitional', 'decomposes' => true],
+            ['name' => 'Decompose', 'type' => 'transitional', 'decomposes' => true, 'childIssueTypeId' => $fixId],
             $this->adminToken,
         )), 201);
         self::assertTrue($decomposes['status']['decomposes']);
+        self::assertSame($fixId, $decomposes['status']['childIssueTypeId']);
 
         $invalidDecompose = $this->app->handle($this->app->request(
             'POST',

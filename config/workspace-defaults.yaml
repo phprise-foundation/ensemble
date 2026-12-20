@@ -1454,6 +1454,7 @@ workflows:
         roles:
           - product-owner
         decomposes: true
+        child_issue_type: story
         description: 'The solution proposal was approved; the PO decomposes it into stories.'
       -
         key: delivering
@@ -1498,12 +1499,13 @@ workflows:
         name: reject
         from: assessing
         to: rejected
-        actor: system
+        actor: user
       -
-        name: approve
+        name: buy-in
         from: assessing
         to: approved
-        actor: system
+        actor: user
+        collects_budget: true
       -
         name: retry
         from: rejected
@@ -1548,7 +1550,16 @@ workflows:
         roles:
           - technical-architect
         decomposes: true
+        child_issue_type: feat
         description: 'Define stacks and tools and break the story into atomic subtasks.'
+      -
+        key: rejected
+        name: Rejected
+        type: transitional
+        roles: {}
+        decomposes: true
+        child_issue_type: fix
+        description: 'Waiting for fix subtasks.'
       -
         key: developing
         name: Developing
@@ -1593,9 +1604,10 @@ workflows:
         key: hotfixing
         name: Hotfixing
         type: transitional
-        roles:
-          - tech-lead
-        description: 'Apply a hotfix to a reverted deployment.'
+        roles: {}
+        decomposes: true
+        child_issue_type: hotfix
+        description: 'Waiting for hotfix subtasks after a failed verification.'
       -
         key: implemented
         name: Implemented
@@ -1633,6 +1645,18 @@ workflows:
         from: testing
         to: deploying
         actor: system
+        outcome: test-passed
+      -
+        name: reject
+        from: testing
+        to: rejected
+        actor: system
+        outcome: test-failed
+      -
+        name: fixed
+        from: rejected
+        to: testing
+        actor: system
       -
         name: verify
         from: deploying
@@ -1642,7 +1666,7 @@ workflows:
         name: revert
         from: verifying
         to: reverting
-        actor: system
+        actor: user
       -
         name: reverted
         from: reverting
@@ -1650,9 +1674,10 @@ workflows:
         actor: system
       -
         name: hotfix
-        from: reverted
+        from: verifying
         to: hotfixing
-        actor: user
+        actor: system
+        outcome: test-failed
       -
         name: redeploy
         from: hotfixing
@@ -1663,6 +1688,7 @@ workflows:
         from: verifying
         to: implemented
         actor: system
+        outcome: test-passed
   -
     key: subtask-workflow
     name: 'Subtask Workflow'
@@ -1778,6 +1804,7 @@ boards:
       -
         name: Development
         statuses:
+          - rejected
           - developing
           - testing
       -

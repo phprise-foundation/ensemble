@@ -24,6 +24,7 @@ use App\Domain\Kanban\Issue;
 use App\Domain\Kanban\IssueKey;
 use App\Domain\Kanban\IssueTypeId;
 use App\Domain\Kanban\StatusId;
+use App\Domain\Exception\ValidationException;
 use App\Domain\Kanban\Workdir;
 use App\Domain\Tenancy\User;
 use App\Domain\Tenancy\WorkspaceId;
@@ -168,6 +169,7 @@ final readonly class IssueController
             $key,
             new StatusId(JsonBody::string($body, 'statusId') ?? ''),
             $position,
+            $this->budgetCentsFrom($body),
         );
 
         return $this->responder->respond([
@@ -334,5 +336,30 @@ final readonly class IssueController
         $value = JsonBody::string($body, 'repositoryId');
 
         return $value === null || $value === '' ? null : new GitRepositoryId($value);
+    }
+
+    /** @param array<array-key, mixed> $body */
+    private function budgetCentsFrom(array $body): ?int
+    {
+        if (! array_key_exists('budget', $body)) {
+            return null;
+        }
+        $budget = JsonBody::object($body, 'budget');
+        if ($budget === null || ! array_key_exists('approvedUsdt', $budget)) {
+            throw new ValidationException('budget', 'budget.approvedUsdt is required.');
+        }
+        /** @var mixed $value */
+        $value = $budget['approvedUsdt'];
+        $text = is_string($value) ? trim($value) : (is_int($value) || is_float($value) ? number_format((float) $value, 2, '.', '') : '');
+        if (! preg_match('/^\d+(\.\d{1,2})?$/', $text)) {
+            throw new ValidationException('budget', 'budget.approvedUsdt must be a positive USDT amount with up to two decimals.');
+        }
+        $parts = explode('.', $text);
+        $cents = ((int) $parts[0]) * 100 + (int) str_pad($parts[1] ?? '0', 2, '0');
+        if ($cents <= 0) {
+            throw new ValidationException('budget', 'budget.approvedUsdt must be greater than zero.');
+        }
+
+        return $cents;
     }
 }

@@ -48,6 +48,7 @@ final readonly class MoveIssue
         IssueKey $key,
         StatusId $targetId,
         ?int $position = null,
+        ?int $budgetCents = null,
     ): Issue {
         $this->guard->assertMember($actor, $workspaceId);
         $issue = $this->issues->find($workspaceId, $key) ?? throw NotFoundException::issue();
@@ -61,7 +62,10 @@ final readonly class MoveIssue
             return $issue;
         }
         if (!$sameStatus) {
-            return $this->applyStatus($issue, $target, $actor, true);
+            return $this->applyStatus($issue, $target, $actor, true, $budgetCents);
+        }
+        if ($budgetCents !== null) {
+            throw new ValidationException('budget', 'Budget can only be informed on a budget transition.');
         }
         $this->reorderStatus($workspaceId, $target->id(), $issueType->workflowId(), $issue, $position);
 
@@ -84,17 +88,19 @@ final readonly class MoveIssue
         return $this->applyStatus($issue, $target, $actor, false);
     }
 
-    private function applyStatus(Issue $issue, Status $target, User $actor, bool $enforceTransition): Issue
+    private function applyStatus(Issue $issue, Status $target, User $actor, bool $enforceTransition, ?int $budgetCents = null): Issue
     {
         if ($target->archivesOnEntry() && $this->delivery !== null && ! $this->delivery->canDeliver($issue)) {
             throw new ValidationException('statusId', 'Every child issue must be final before delivery.');
         }
+        $transition = null;
         if ($enforceTransition) {
-            $this->guardTransition($issue, $target->workflowId(), $target);
+            $transition = $this->guardTransition($issue, $target->workflowId(), $target);
             $this->wip->assertCanEnter($issue, $target);
         }
         $previous = $issue->statusId();
         $at = new DateTimeImmutable();
+        $this->applyBudget($issue, $transition, $budgetCents, $actor, $at);
         $issue->clearReadyToMerge();
         $issue->clearPendingTransition();
         $issue->moveTo($target->id(), $at);
@@ -143,7 +149,42 @@ final readonly class MoveIssue
         }
     }
 
-    private function guardTransition(Issue $issue, WorkflowId $workflowId, Status $target): void
+    private function applyBudget(
+        Issue $issue,
+        ?\App\Domain\Kanban\Transition $transition,
+        ?int $budgetCents,
+        User $actor,
+        DateTimeImmutable $at,
+    ): void {
+        $collectsBudget = $transition?->collectsBudget() ?? false;
+        if (! $collectsBudget) {
+            if ($budgetCents !== null) {
+                throw new ValidationException('budget', 'This transition does not collect a budget.');
+            }
+
+            return;
+        }
+        if ($budgetCents === null || $budgetCents <= 0) {
+            throw new ValidationException('budget', 'An approved budget in USDT with two decimals is required.');
+        }
+        $issueType = $this->issueTypes->find($issue->workspaceId(), $issue->issueTypeId());
+        if ($issueType === null || $issueType->level()->value() !== 0) {
+            throw new ValidationException('budget', 'Budgets can only be approved on level 0 issues.');
+        }
+        $issue->approveBudget($budgetCents, $at, $actor->login()->value());
+        $this->events->add(new IssueEvent(
+            IssueEventId::generate(),
+            $issue->workspaceId(),
+            $issue->id(),
+            IssueEventType::Budget,
+            null,
+            null,
+            $actor->login()->value(),
+            sprintf('Buy-in approved: %s USDT', number_format($budgetCents / 100, 2, '.', '')),
+        ));
+    }
+
+    private function guardTransition(Issue $issue, WorkflowId $workflowId, Status $target): \App\Domain\Kanban\Transition
     {
         foreach ($this->transitions->forWorkflow($issue->workspaceId(), $workflowId) as $transition) {
             $from = $transition->fromStatusId();
@@ -160,7 +201,7 @@ final readonly class MoveIssue
                 continue;
             }
             if ($transition->actor() === TransitionActor::User || $transition->actor() === TransitionActor::Both) {
-                return;
+                return $transition;
             }
         }
 

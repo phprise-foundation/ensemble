@@ -20,6 +20,7 @@ final class StatusPresenter
             'color' => $status->color(),
             'position' => $status->position()->value(),
             'decomposes' => $status->decomposes(),
+            'childIssueTypeId' => $status->childIssueTypeId()?->value(),
             'archivesOnEntry' => $status->archivesOnEntry(),
             'wipLimit' => $status->wipLimit(),
             'roleIds' => $status->roleIds()->values(),

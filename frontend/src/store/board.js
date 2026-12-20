@@ -200,9 +200,11 @@ async function moveReal(issueId, target) {
   }
   const statusId = typeof target === 'string' ? target : target?.statusId
   const position = typeof target === 'object' ? target?.position : undefined
+  const budget = typeof target === 'object' ? target?.budget : undefined
   await request('POST', scoped(`/issues/${issue.key}/move`), {
     statusId,
     ...(position === undefined ? {} : { position }),
+    ...(budget === undefined ? {} : { budget }),
   })
   return presented(await request('GET', scoped(`/issues/${issue.key}`)))
 }

@@ -57,6 +57,11 @@ final readonly class AdvanceIssue
         $this->move($issue, $target, 'runner');
     }
 
+    public function targetFor(Issue $issue, ?AgentOutcome $outcome = null): ?Status
+    {
+        return $this->nextTarget($issue, $outcome);
+    }
+
     /** Moves the issue through its agent transition once a published run ends. */
     public function afterRun(Agent $agent, Issue $issue, ?AgentOutcome $outcome = null): void
     {
@@ -141,7 +146,7 @@ final readonly class AdvanceIssue
         }
 
         $target = $this->choose($targets, $outcome);
-        if (! $current->decomposes() && $this->hasUndoneSubtasks($issue)) {
+        if (! $current->decomposes() && ! $target->decomposes() && $this->hasUndoneSubtasks($issue)) {
             return null;
         }
         if ($target->archivesOnEntry() && $this->delivery !== null && ! $this->delivery->canDeliver($issue)) {
@@ -158,6 +163,16 @@ final readonly class AdvanceIssue
     {
         if (count($targets) === 1) {
             return $targets[array_key_first($targets)]['status'];
+        }
+        if ($outcome !== null) {
+            $expected = str_replace('_', '-', $outcome->type()->value);
+            $exact = array_values(array_filter(
+                $targets,
+                static fn(array $candidate): bool => $candidate['outcome'] === $expected,
+            ));
+            if (count($exact) === 1) {
+                return $exact[0]['status'];
+            }
         }
 
         $preferred = $this->preferredByOutcome($targets, $outcome);

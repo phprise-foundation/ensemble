@@ -68,7 +68,7 @@ final readonly class PromptComposer
                 $lines[] = $feedback;
             }
             $lines[] = 'Record the guidance and clear the block with `ens unblock --reason "..."`.';
-            $lines[] = 'The exhausted agent quota remains; another agent or the next day can pick the issue up.';
+            $lines[] = 'The execution failure count remains; another eligible agent or the next day can pick the issue up.';
 
             return implode("\n", $lines);
         }
@@ -91,7 +91,7 @@ final readonly class PromptComposer
             $lines[] = 'Definition of done: an explicit review decision is recorded.';
         } elseif ($capabilities->test()) {
             $lines[] = 'Test the current branch at its HEAD. You may read files and run tests. Do not edit files, commit, push, merge or deploy.';
-            $lines[] = 'Record the result with `ens test pass` or `ens test fail --reason "..."`.';
+            $lines[] = 'Record the result with `ens test pass` or `ens test fail --reason "..."`; add one `--finding "..."` per defect/checklist item.';
             $lines[] = 'Definition of done: an explicit pass/fail result is recorded.';
         } else {
             $lines[] = 'You work on the issue definition. Do not edit repository files, commit, push, merge or deploy.';

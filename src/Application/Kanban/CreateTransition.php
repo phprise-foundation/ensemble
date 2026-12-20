@@ -42,6 +42,7 @@ final readonly class CreateTransition
         TransitionActor $transitionActor,
         ?Slug $outcome,
         ?string $name = null,
+        bool $collectsBudget = false,
     ): Transition {
         $this->guard->assertManager($actor, $workspaceId);
         $this->workflows->find($workspaceId, $workflowId) ?? throw NotFoundException::workflow();
@@ -75,6 +76,7 @@ final readonly class CreateTransition
             $transitionActor,
             $outcome,
             name: $name,
+            collectsBudget: $collectsBudget,
         );
         $this->transitions->add($transition);
 

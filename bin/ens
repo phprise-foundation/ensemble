@@ -4,6 +4,10 @@
 declare(strict_types=1);
 
 $args = array_slice($argv, 1);
+if (in_array('--help', $args, true) || in_array('-h', $args, true)) {
+    fwrite(STDOUT, "usage: ens profile [physical|communication|personality|interests|background|all], ens comment --body \"...\", ens description --body \"...\", ens test pass|fail --reason \"...\" [--finding \"...\"]..., ens review approve|request-changes, ens block --reason \"...\", ens unblock --reason \"...\"\n");
+    exit(0);
+}
 $command = $args[0] ?? '';
 $sub = $args[1] ?? '';
 $options = [];
@@ -28,12 +32,16 @@ for ($index = 1; $index < count($args); $index++) {
 }
 $reason = '';
 $body = '';
+$findings = [];
 foreach ($args as $index => $argument) {
     if ($argument === '--reason') {
         $reason = $args[$index + 1] ?? '';
     }
     if ($argument === '--body') {
         $body = $args[$index + 1] ?? '';
+    }
+    if ($argument === '--finding') {
+        $findings[] = trim($args[$index + 1] ?? '');
     }
 }
 
@@ -169,9 +177,18 @@ if ($path === false || $path === '') {
     exit(1);
 }
 
-file_put_contents($path, (string) json_encode([
+$payload = [
     'outcome' => $outcome,
     'reason' => mb_substr(trim($reason), 0, 500),
-]));
+];
+if ($outcome === 'test_failed') {
+    $findings = array_values(array_filter($findings, static fn(string $finding): bool => $finding !== ''));
+    if (count($findings) > 20) {
+        fwrite(STDERR, "at most 20 findings are allowed\n");
+        exit(1);
+    }
+    $payload['findings'] = array_map(static fn(string $finding): string => mb_substr($finding, 0, 500), $findings);
+}
+file_put_contents($path, (string) json_encode($payload));
 
 echo 'Outcome registered: ' . $outcome . "\n";

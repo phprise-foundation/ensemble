@@ -1,5 +1,46 @@
 # STATE
 
+## Falhas de execução, rejeições, WIP por família e BUY IN (2026-12-20)
+
+- **Falha de execução unificada:** qualquer falha de run (budget, contexto,
+  loop, timeout, resultado ausente/inválido, bloqueio do agente, publicação/
+  infraestrutura) grava `stage_failures` por agente + issue + status + dia
+  (UTC), bloqueia a issue e chama o unblocker. Desbloquear não zera a
+  contagem; a próxima tentativa usa o mesmo agente com modelo +1 (Lite ->
+  Flash -> Plus; no topo da cadeia permanece o topo). A terceira falha do dia
+  trava o agente naquela issue/status até o próximo dia, mesmo após
+  desbloqueio; outro agente elegível pode assumir com contagem própria. A
+  contagem reseta diariamente sem cron, pela chave `failure_day`.
+- **Rejeição não é falha:** `test_failed` em Testing cria deterministicamente
+  uma única subtask `Fix` com checklist de achados estruturados
+  (`ens test fail --reason ... --finding ...`) e move a Story para o status
+  `Rejected` (coluna Development, sem agente). Quando todos os filhos fecham,
+  a Story volta para Testing. Em Verifying, `test_failed` cria uma subtask
+  `Hotfix` e move para `Hotfixing`; ao concluir, volta para Deploying. Não há
+  limite de rejeições nem contagem de falha para o QA.
+- **Decomposição tipada:** status `decomposes` carrega `childIssueTypeId`
+  (nível seguinte; auto-seleção quando único, seleção explícita quando
+  ambíguo). O agente recebe só o tipo configurado; rejeições usam o mesmo
+  contrato (`Fix`/`Hotfix`).
+- **BUY IN:** transição `collectsBudget` (ator user, qualquer membro) exige
+  `budget.approvedUsdt` com 2 casas e grava `approved_budget_cents`, autor,
+  timestamp e evento `budget`. A issue expõe `budget` em USDT (aprovado,
+  consumido upstream/development, restante, `overBudget`) somando a árvore do
+  épico; ainda é tracking/alerta, sem bloqueio duro por budget aprovado.
+- **WIP por família:** quando o workflow tem `wip_limit`, status-level e
+  workflow-level contam apenas cards transitionais do mesmo `parent_key`;
+  workflows sem WIP continuam sem WIP. O board mostra raias por pai quando o
+  workflow tem WIP em boards de nível >= 1.
+- **Workspaces existentes:** `ReworkWorkflowMigration` idempotente adiciona
+  `Rejected`/fluxo de hotfix, outcomes `test-failed`/`test-passed`, BUY IN no
+  Epic (`assessing -> approved`), tipos filhos e raias nos workspaces atuais;
+  seeds/defaults refletem o mesmo contrato.
+- **CLI/API/UI:** `ens` aceita findings estruturados e trata `--help` sem
+  gravar comentário; status/transition/issue/run presenters expõem os novos
+  campos; painel da issue tem formulário de BUY IN em USDT e telas de
+  status/transição configuram tipo filho e coleta de orçamento.
+- Bar: **370 PHPUnit / 3612 assertions**, Psalm sem erros, **566 frontend**.
+
 ## Atualizações incrementais no board (2026-12-18)
 
 - **Sem refresh destrutivo:** `boardStore.refresh()`/`load()` fazem merge por

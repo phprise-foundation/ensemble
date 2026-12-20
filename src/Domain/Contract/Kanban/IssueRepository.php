@@ -30,9 +30,9 @@ interface IssueRepository
 
     public function maxRank(WorkspaceId $workspaceId, WorkflowId $workflowId): int;
 
-    public function countInStatus(WorkspaceId $workspaceId, StatusId $statusId): int;
+    public function countInStatus(WorkspaceId $workspaceId, StatusId $statusId, ?string $parentKey = null): int;
 
-    public function countTransitional(WorkspaceId $workspaceId, WorkflowId $workflowId): int;
+    public function countTransitional(WorkspaceId $workspaceId, WorkflowId $workflowId, ?string $parentKey = null): int;
 
     /**
      * @param StatusIds $statusIds

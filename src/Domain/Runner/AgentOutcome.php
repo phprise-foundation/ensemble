@@ -6,9 +6,11 @@ namespace App\Domain\Runner;
 
 final readonly class AgentOutcome
 {
+    /** @param list<string> $findings */
     private function __construct(
         private AgentOutcomeType $type,
         private string $reason,
+        private array $findings = [],
     ) {
     }
 
@@ -22,9 +24,16 @@ final readonly class AgentOutcome
         return new self(AgentOutcomeType::Invalid, $reason);
     }
 
-    public static function of(AgentOutcomeType $type, string $reason): self
+    /** @param list<string> $findings */
+    public static function of(AgentOutcomeType $type, string $reason, array $findings = []): self
     {
-        return new self($type, $reason);
+        return new self($type, $reason, $findings);
+    }
+
+    /** @return list<string> */
+    public function findings(): array
+    {
+        return $this->findings;
     }
 
     public function type(): AgentOutcomeType

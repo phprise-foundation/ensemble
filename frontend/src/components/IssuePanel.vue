@@ -73,6 +73,8 @@ const commentPayload = computed(() => comment.value.trim())
 const commentLength = computed(() => countCharacters(commentPayload.value))
 const commentOver = computed(() => limitExceeded(commentLength.value, COMMENT_LIMIT))
 const commentError = ref('')
+const buyInTransition = ref(null)
+const buyInBudget = ref('')
 const fieldsDraft = ref({})
 const fieldsSaving = ref(false)
 const fieldsError = ref('')
@@ -526,12 +528,47 @@ onMounted(() => {
 onUnmounted(() => clearInterval(commentsTimer))
 
 async function applyTransition(transition) {
+  if (transition.collectsBudget) {
+    buyInTransition.value = transition
+    buyInBudget.value = ''
+    return
+  }
   const statusId = transition.toStatusId ?? transition.to
   await boardStore.moveIssue(issue.value.id, { statusId, columnId: boardStore.columnOf(statusId) })
 }
 
+async function confirmBuyIn() {
+  const transition = buyInTransition.value
+  if (!transition) return
+  const value = buyInBudget.value.trim()
+  if (!/^\d+(\.\d{1,2})?$/.test(value)) {
+    toast.error('Enter an approved budget in USDT with up to two decimals.')
+    return
+  }
+  const statusId = transition.toStatusId ?? transition.to
+  try {
+    await boardStore.moveIssue(issue.value.id, {
+      statusId,
+      columnId: boardStore.columnOf(statusId),
+      budget: { approvedUsdt: value },
+    })
+    buyInTransition.value = null
+  } catch (failure) {
+    toast.error(failure.message)
+  }
+}
+
+function cancelBuyIn() {
+  buyInTransition.value = null
+}
+
 async function changeStatus(event) {
   const statusId = event.target.value
+  const transition = transitions.value.find((candidate) => (candidate.toStatusId ?? candidate.to) === statusId)
+  if (transition) {
+    await applyTransition(transition)
+    return
+  }
   await boardStore.moveIssue(issue.value.id, { columnId: boardStore.columnOf(statusId), statusId })
 }
 
@@ -828,7 +865,16 @@ async function submitComment() {
       </button>
     </div>
 
-    <label v-else-if="transitions.length >= 3" class="field">
+    <div v-if="buyInTransition" class="field">
+      <span>Approved budget (USDT)</span>
+      <input v-model="buyInBudget" inputmode="decimal" placeholder="10.00" aria-label="Approved budget in USDT" />
+      <div class="status-actions">
+        <button class="button" @click="confirmBuyIn">Confirm BUY IN</button>
+        <button class="button ghost" @click="cancelBuyIn">Cancel</button>
+      </div>
+    </div>
+
+    <label v-if="transitions.length >= 3" class="field">
       <span>Status</span>
       <div class="field-status">
         <StatusBadge :status="status" />

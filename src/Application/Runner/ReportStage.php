@@ -16,6 +16,7 @@ use App\Domain\Kanban\IssueEvent;
 use App\Domain\Kanban\IssueEventId;
 use App\Domain\Kanban\IssueEventType;
 use App\Domain\Kanban\Status;
+use App\Domain\Runner\ExecutionFailureKind;
 use App\Domain\Team\Agent;
 use App\Domain\Team\AgentId;
 use App\Domain\Team\Role;
@@ -51,7 +52,7 @@ final readonly class ReportStage
     public function failed(Issue $issue, string $summary, string $detail): void
     {
         $unblocker = $this->unblockerOf($issue->workspaceId());
-        $issue->block(true);
+        $issue->block(true, $summary);
         if ($unblocker !== null) {
             $issue->assign($unblocker);
         }
@@ -60,6 +61,53 @@ final readonly class ReportStage
         $mention = $unblocker === null ? '' : "\n@" . $this->agentName($issue->workspaceId(), $unblocker) . ' please unblock.';
         $body = mb_substr('Run failed: ' . $summary . ($detail === '' ? '' : "\n" . $detail), 0, 900) . $mention;
         $this->comment($issue, $body, 'Run failed: ' . $summary);
+    }
+
+    public function executionFailed(
+        Issue $issue,
+        Agent $agent,
+        Status $status,
+        ExecutionFailureKind $kind,
+        int $failures,
+        int $limit,
+        string $modelUsed,
+        ?string $nextModel,
+    ): void {
+        $unblocker = $this->unblockerOf($issue->workspaceId());
+        $locked = $failures >= $limit;
+        $reason = sprintf(
+            'execution %s failed (%s, attempt %d/%d)%s',
+            $status->name(),
+            $kind->value,
+            $failures,
+            $limit,
+            $locked ? '; agent locked for this issue/status today' : '',
+        );
+        $issue->block(true, $reason);
+        if ($unblocker !== null) {
+            $issue->assign($unblocker);
+        }
+        $this->issues->update($issue);
+
+        $mention = $unblocker === null ? '' : "\n@" . $this->agentName($issue->workspaceId(), $unblocker) . ' please unblock.';
+        $detail = sprintf(
+            'Agent: %s. Model: %s. Failure: %s. Next model: %s.',
+            $agent->name(),
+            $modelUsed,
+            $kind->value,
+            $nextModel ?? 'none (locked until next UTC day)',
+        );
+        $body = mb_substr('Run failed: ' . $reason . "\n" . $detail, 0, 900) . $mention;
+        $this->comment($issue, $body, 'Run failed: ' . $reason);
+    }
+
+    public function rejectionCreated(Issue $issue, Issue $child, Agent $agent): void
+    {
+        $this->agentComment(
+            $issue,
+            $agent,
+            '**' . $agent->name() . ' (Quality Assurance):** Rejection opened fix subtask ' . $child->key()->value() . ' — ' . $child->summary(),
+        );
     }
 
     public function unblocked(Issue $issue, Agent $agent, Role $role, string $reason): void

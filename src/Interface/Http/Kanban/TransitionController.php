@@ -66,6 +66,7 @@ final readonly class TransitionController
             TransitionActor::fromString(JsonBody::string($body, 'actor') ?? TransitionActor::Both->value),
             $outcome === null || $outcome === '' ? null : new Slug($outcome),
             JsonBody::string($body, 'name'),
+            JsonBody::boolean($body, 'collectsBudget') ?? false,
         );
 
         return $this->responder->respond(['transition' => $this->presenter->present($transition)], 201);
@@ -108,6 +109,8 @@ final readonly class TransitionController
                 $outcome === null || $outcome === '' ? null : new Slug($outcome),
                 $nameProvided,
                 $nameProvided ? JsonBody::string($body, 'name') : null,
+                array_key_exists('collectsBudget', $body),
+                JsonBody::boolean($body, 'collectsBudget'),
             )),
         ]);
     }

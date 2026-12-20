@@ -224,10 +224,11 @@ final class YamlWorkspaceDefaults implements WorkspaceDefaults
      */
     private function seedWorkflows(WorkspaceId $workspaceId, array $roles, array $data): array
     {
-        $map = [];
+        $definitions = [];
+        $allIssueTypes = [];
         foreach ($this->listOfMaps($data['workflows'] ?? null, 'workflows') as $item) {
             $key = $this->text($item, 'key', 'workflows.key');
-            if (isset($map[$key])) {
+            if (isset($definitions[$key])) {
                 throw new ValidationException('defaults', sprintf('Duplicate workflow key "%s".', $key));
             }
             $workflow = new Workflow(
@@ -257,12 +258,19 @@ final class YamlWorkspaceDefaults implements WorkspaceDefaults
                 );
                 $this->issueTypes->add($issueType);
                 $issueTypes[$typeKey] = $issueType;
+                $allIssueTypes[$typeKey] = $issueType;
                 $usedColors[] = $color;
             }
+            $definitions[$key] = ['item' => $item, 'workflow' => $workflow, 'issueTypes' => $issueTypes];
+        }
 
-            $statuses = $this->seedStatuses($workspaceId, $workflow, $roles, $this->listOfMaps($item['statuses'] ?? null, 'workflows.statuses'));
+        $map = [];
+        foreach ($definitions as $key => $definition) {
+            $workflow = $definition['workflow'];
+            $item = $definition['item'];
+            $issueTypes = $definition['issueTypes'];
+            $statuses = $this->seedStatuses($workspaceId, $workflow, $roles, $issueTypes, $allIssueTypes, $this->listOfMaps($item['statuses'] ?? null, 'workflows.statuses'));
             $this->seedTransitions($workspaceId, $workflow, $statuses, $this->listOfMaps($item['transitions'] ?? null, 'workflows.transitions'));
-
             $map[$key] = ['workflow' => $workflow, 'issueTypes' => $issueTypes, 'statuses' => $statuses];
         }
 
@@ -271,10 +279,12 @@ final class YamlWorkspaceDefaults implements WorkspaceDefaults
 
     /**
      * @param array<string, array{id: RoleId, model: string}> $roles
+     * @param array<string, IssueType> $issueTypes
+     * @param array<string, IssueType> $allIssueTypes
      * @param list<array<string, mixed>> $items
      * @return array<string, Status>
      */
-    private function seedStatuses(WorkspaceId $workspaceId, Workflow $workflow, array $roles, array $items): array
+    private function seedStatuses(WorkspaceId $workspaceId, Workflow $workflow, array $roles, array $issueTypes, array $allIssueTypes, array $items): array
     {
         $map = [];
         $position = 0;
@@ -283,6 +293,7 @@ final class YamlWorkspaceDefaults implements WorkspaceDefaults
             $type = StatusType::fromString($this->text($item, 'type', 'workflows.statuses.type'));
             $color = $this->optionalText($item, 'color');
             $color = $color !== '' ? $color : $this->defaultStatusColor($key, $type);
+            $decomposes = (bool) ($item['decomposes'] ?? false);
             $status = new Status(
                 StatusId::generate(),
                 $workspaceId,
@@ -293,9 +304,10 @@ final class YamlWorkspaceDefaults implements WorkspaceDefaults
                 $color,
                 new Position($position),
                 roleIds: $this->roleIds($this->listOfStrings($item['roles'] ?? [], 'workflows.statuses.roles'), $roles),
-                decomposes: (bool) ($item['decomposes'] ?? false),
+                decomposes: $decomposes,
                 archivesOnEntry: (bool) ($item['archives_on_entry'] ?? false),
                 wipLimit: $this->optionalInt($item, 'wip_limit'),
+                childIssueTypeId: $decomposes ? $this->childIssueType($item, $issueTypes, $allIssueTypes)->id() : null,
             );
             $this->statuses->add($status);
             $map[$key] = $status;
@@ -303,6 +315,35 @@ final class YamlWorkspaceDefaults implements WorkspaceDefaults
         }
 
         return $map;
+    }
+
+    /**
+     * @param array<string, mixed> $item
+     * @param array<string, IssueType> $issueTypes
+     * @param array<string, IssueType> $allIssueTypes
+     */
+    private function childIssueType(array $item, array $issueTypes, array $allIssueTypes): IssueType
+    {
+        $keys = array_keys($issueTypes);
+        $first = $issueTypes[$keys[0]] ?? null;
+        if ($first === null) {
+            throw new ValidationException('decomposes', 'A decomposing status needs an issue type in the workflow.');
+        }
+        $expectedLevel = $first->level()->value() + 1;
+        $candidates = array_values(array_filter($allIssueTypes, static fn(IssueType $type): bool => $type->level()->value() === $expectedLevel));
+        $configured = $this->optionalText($item, 'child_issue_type');
+        if ($configured !== '') {
+            foreach ($candidates as $candidate) {
+                if ($candidate->key()->value() === $configured) {
+                    return $candidate;
+                }
+            }
+            throw new ValidationException('child_issue_type', sprintf('Unknown child issue type "%s" for this level.', $configured));
+        }
+        if (count($candidates) === 1) {
+            return $candidates[0];
+        }
+        throw new ValidationException('child_issue_type', 'A decomposing status must declare child_issue_type when multiple issue types exist at the next level.');
     }
 
     private function defaultStatusColor(string $key, StatusType $type): string
@@ -337,7 +378,9 @@ final class YamlWorkspaceDefaults implements WorkspaceDefaults
                 $from,
                 $to->id(),
                 $this->actor($this->text($item, 'actor', 'workflows.transitions.actor')),
+                outcome: $this->optionalSlug($item, 'outcome'),
                 name: $this->optionalText($item, 'name'),
+                collectsBudget: $this->bool($item, 'collects_budget'),
             ));
         }
     }
@@ -544,6 +587,14 @@ final class YamlWorkspaceDefaults implements WorkspaceDefaults
         $configured = $this->optionalText($data, 'color');
 
         return $configured === '' ? IssueTypePalette::next($used) : new IssueTypeColor($configured);
+    }
+
+    /** @param array<string, mixed> $data */
+    private function optionalSlug(array $data, string $key): ?Slug
+    {
+        $value = $this->optionalText($data, $key);
+
+        return $value === '' ? null : new Slug($value);
     }
 
     /** @param array<string, mixed> $data */

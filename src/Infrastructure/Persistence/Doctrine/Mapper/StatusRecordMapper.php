@@ -6,6 +6,7 @@ namespace App\Infrastructure\Persistence\Doctrine\Mapper;
 
 use App\Domain\Kanban\Position;
 use App\Domain\Kanban\Slug;
+use App\Domain\Kanban\IssueTypeId;
 use App\Domain\Kanban\Status;
 use App\Domain\Kanban\StatusId;
 use App\Domain\Kanban\StatusType;
@@ -33,6 +34,7 @@ final class StatusRecordMapper
             $record->decomposes(),
             $record->archivesOnEntry(),
             $record->wipLimit(),
+            $record->childIssueTypeId() === null ? null : new IssueTypeId($record->childIssueTypeId()),
         );
     }
 
@@ -52,6 +54,7 @@ final class StatusRecordMapper
             $status->decomposes(),
             $status->archivesOnEntry(),
             $status->wipLimit(),
+            $status->childIssueTypeId()?->value(),
         );
     }
 
@@ -66,6 +69,7 @@ final class StatusRecordMapper
             $status->decomposes(),
             $status->archivesOnEntry(),
             $status->wipLimit(),
+            $status->childIssueTypeId()?->value(),
         );
     }
 }

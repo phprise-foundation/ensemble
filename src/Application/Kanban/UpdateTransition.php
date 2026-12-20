@@ -40,6 +40,8 @@ final readonly class UpdateTransition
         ?Slug $outcome,
         bool $nameProvided,
         ?string $name,
+        bool $collectsBudgetProvided = false,
+        ?bool $collectsBudget = null,
     ): Transition {
         $this->guard->assertManager($actor, $workspaceId);
         $transition = $this->transitions->find($workspaceId, $id) ?? throw NotFoundException::transition();
@@ -57,6 +59,9 @@ final readonly class UpdateTransition
         $transition->changeOutcome($nextOutcome);
         if ($nameProvided) {
             $transition->rename($name);
+        }
+        if ($collectsBudgetProvided) {
+            $transition->changeCollectsBudget($collectsBudget ?? false);
         }
         $transition->touch(new DateTimeImmutable());
         $this->transitions->update($transition);

@@ -70,6 +70,15 @@ final class RunRecord
     #[ORM\Column(name: 'unblocking', type: 'boolean', options: ['default' => false])]
     private bool $unblocking = false;
 
+    #[ORM\Column(name: 'failure_kind', type: 'string', length: 32, nullable: true)]
+    private ?string $failureKind = null;
+
+    #[ORM\Column(name: 'escalation_level', type: 'smallint', options: ['default' => 0])]
+    private int $escalationLevel = 0;
+
+    #[ORM\Column(name: 'model_id', type: 'string', length: 80, nullable: true)]
+    private ?string $modelId = null;
+
     #[ORM\Column(name: 'created_at', type: 'datetime_immutable')]
     private DateTimeImmutable $createdAt;
 
@@ -93,6 +102,9 @@ final class RunRecord
         bool $budgetReached = false,
         int $quotaEpoch = 0,
         bool $unblocking = false,
+        ?string $failureKind = null,
+        int $escalationLevel = 0,
+        ?string $modelId = null,
     ) {
         $this->id = $id;
         $this->workspaceId = $workspaceId;
@@ -113,6 +125,9 @@ final class RunRecord
         $this->budgetReached = $budgetReached;
         $this->quotaEpoch = $quotaEpoch;
         $this->unblocking = $unblocking;
+        $this->failureKind = $failureKind;
+        $this->escalationLevel = $escalationLevel;
+        $this->modelId = $modelId;
     }
 
     public function id(): string
@@ -195,6 +210,9 @@ final class RunRecord
         bool $budgetReached = false,
         int $quotaEpoch = 0,
         bool $unblocking = false,
+        ?string $failureKind = null,
+        int $escalationLevel = 0,
+        ?string $modelId = null,
     ): void {
         $this->state = $state;
         $this->reason = $reason;
@@ -210,6 +228,9 @@ final class RunRecord
         $this->budgetReached = $budgetReached;
         $this->quotaEpoch = $quotaEpoch;
         $this->unblocking = $unblocking;
+        $this->failureKind = $failureKind;
+        $this->escalationLevel = $escalationLevel;
+        $this->modelId = $modelId;
     }
 
     public function pullRequestUrl(): ?string
@@ -240,5 +261,20 @@ final class RunRecord
     public function unblocking(): bool
     {
         return $this->unblocking;
+    }
+
+    public function failureKind(): ?string
+    {
+        return $this->failureKind;
+    }
+
+    public function escalationLevel(): int
+    {
+        return $this->escalationLevel;
+    }
+
+    public function modelId(): ?string
+    {
+        return $this->modelId;
     }
 }

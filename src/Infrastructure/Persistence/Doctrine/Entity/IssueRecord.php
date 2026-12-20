@@ -88,6 +88,18 @@ final class IssueRecord
     #[ORM\Column(name: 'quota_reset_epoch', type: 'integer', options: ['default' => 0])]
     private int $quotaResetEpoch;
 
+    #[ORM\Column(name: 'blocked_reason', type: 'text', nullable: true)]
+    private ?string $blockedReason;
+
+    #[ORM\Column(name: 'approved_budget_cents', type: 'bigint', nullable: true)]
+    private ?int $approvedBudgetCents;
+
+    #[ORM\Column(name: 'budget_approved_at', type: 'datetime_immutable', nullable: true)]
+    private ?DateTimeImmutable $budgetApprovedAt;
+
+    #[ORM\Column(name: 'budget_approved_by', type: 'string', length: 160, nullable: true)]
+    private ?string $budgetApprovedBy;
+
     /** @param array<string, mixed> $fieldValues */
     public function __construct(
         string $id,
@@ -113,6 +125,10 @@ final class IssueRecord
         ?string $workflowId = null,
         ?string $pendingStatusId = null,
         int $quotaResetEpoch = 0,
+        ?string $blockedReason = null,
+        ?int $approvedBudgetCents = null,
+        ?DateTimeImmutable $budgetApprovedAt = null,
+        ?string $budgetApprovedBy = null,
     ) {
         $this->id = $id;
         $this->workspaceId = $workspaceId;
@@ -137,6 +153,10 @@ final class IssueRecord
         $this->workflowId = $workflowId;
         $this->pendingStatusId = $pendingStatusId;
         $this->quotaResetEpoch = $quotaResetEpoch;
+        $this->blockedReason = $blockedReason;
+        $this->approvedBudgetCents = $approvedBudgetCents;
+        $this->budgetApprovedAt = $budgetApprovedAt;
+        $this->budgetApprovedBy = $budgetApprovedBy;
     }
 
     public function id(): string { return $this->id; }
@@ -166,6 +186,10 @@ final class IssueRecord
     public function pendingStatusId(): ?string { return $this->pendingStatusId; }
     public function archivedAt(): ?DateTimeImmutable { return $this->archivedAt; }
     public function quotaResetEpoch(): int { return $this->quotaResetEpoch; }
+    public function blockedReason(): ?string { return $this->blockedReason; }
+    public function approvedBudgetCents(): ?int { return $this->approvedBudgetCents; }
+    public function budgetApprovedAt(): ?DateTimeImmutable { return $this->budgetApprovedAt; }
+    public function budgetApprovedBy(): ?string { return $this->budgetApprovedBy; }
 
     /** @param array<string, mixed> $fieldValues */
     public function sync(
@@ -185,6 +209,10 @@ final class IssueRecord
         ?DateTimeImmutable $archivedAt = null,
         ?string $pendingStatusId = null,
         int $quotaResetEpoch = 0,
+        ?string $blockedReason = null,
+        ?int $approvedBudgetCents = null,
+        ?DateTimeImmutable $budgetApprovedAt = null,
+        ?string $budgetApprovedBy = null,
     ): void {
         $this->statusId = $statusId;
         $this->summary = $summary;
@@ -202,5 +230,9 @@ final class IssueRecord
         $this->archivedAt = $archivedAt;
         $this->pendingStatusId = $pendingStatusId;
         $this->quotaResetEpoch = $quotaResetEpoch;
+        $this->blockedReason = $blockedReason;
+        $this->approvedBudgetCents = $approvedBudgetCents;
+        $this->budgetApprovedAt = $budgetApprovedAt;
+        $this->budgetApprovedBy = $budgetApprovedBy;
     }
 }

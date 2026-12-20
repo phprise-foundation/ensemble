@@ -40,9 +40,13 @@ final class IssueRecordMapper
             $record->workflowId() === null ? null : new WorkflowId($record->workflowId()),
             $record->pendingStatusId() === null ? null : new StatusId($record->pendingStatusId()),
             $record->quotaResetEpoch(),
+            $record->blockedReason(),
+            $record->approvedBudgetCents(),
+            $record->budgetApprovedAt(),
+            $record->budgetApprovedBy(),
         );
         $issue->restoreTimestamps($record->updatedAt(), $record->enteredAt());
-        $issue->restoreBlocked($record->blocked());
+        $issue->restoreBlocked($record->blocked(), $record->blockedReason());
         $issue->restoreReadyToMerge($record->readyToMerge());
         $issue->restoreArchived($record->archivedAt());
 
@@ -75,6 +79,10 @@ final class IssueRecordMapper
             $issue->workflowId()?->value(),
             $issue->pendingStatusId()?->value(),
             $issue->quotaResetEpoch(),
+            $issue->blockedReason(),
+            $issue->approvedBudgetCents(),
+            $issue->budgetApprovedAt(),
+            $issue->budgetApprovedBy(),
         );
     }
 
@@ -97,6 +105,10 @@ final class IssueRecordMapper
             $issue->archivedAt(),
             $issue->pendingStatusId()?->value(),
             $issue->quotaResetEpoch(),
+            $issue->blockedReason(),
+            $issue->approvedBudgetCents(),
+            $issue->budgetApprovedAt(),
+            $issue->budgetApprovedBy(),
         );
     }
 }
