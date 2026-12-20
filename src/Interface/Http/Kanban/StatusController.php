@@ -11,6 +11,7 @@ use App\Application\Kanban\ReadStatus;
 use App\Application\Kanban\UpdateStatus;
 use App\Application\Security\ReadCurrentUser;
 use App\Domain\Exception\ValidationException;
+use App\Domain\Kanban\IssueTypeId;
 use App\Domain\Kanban\Position;
 use App\Domain\Kanban\Slug;
 use App\Domain\Kanban\StatusId;
@@ -72,6 +73,7 @@ final readonly class StatusController
             JsonBody::boolean($body, 'decomposes') ?? false,
             JsonBody::boolean($body, 'archivesOnEntry') ?? false,
             JsonBody::integer($body, 'wipLimit'),
+            $this->childIssueTypeFrom($body),
         );
 
         return $this->responder->respond(['status' => $this->presenter->present($status)], 201);
@@ -113,6 +115,8 @@ final readonly class StatusController
                 JsonBody::boolean($body, 'archivesOnEntry'),
                 JsonBody::integer($body, 'wipLimit'),
                 array_key_exists('wipLimit', $body),
+                $this->childIssueTypeFrom($body),
+                array_key_exists('childIssueTypeId', $body),
             )),
         ]);
     }
@@ -126,6 +130,14 @@ final readonly class StatusController
         $this->deleteStatus->execute($user, $workspaceId, $id);
 
         return $this->responder->respond(['deleted' => true]);
+    }
+
+    /** @param array<array-key, mixed> $body */
+    private function childIssueTypeFrom(array $body): ?IssueTypeId
+    {
+        $value = JsonBody::string($body, 'childIssueTypeId');
+
+        return $value === null || $value === '' ? null : new IssueTypeId($value);
     }
 
     /**

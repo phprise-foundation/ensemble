@@ -32,7 +32,16 @@ final readonly class ReadAgentOutcome
         }
 
         $reason = isset($data['reason']) && is_string($data['reason']) ? $data['reason'] : '';
+        $findings = [];
+        if (isset($data['findings']) && is_array($data['findings'])) {
+            /** @var mixed $finding */
+            foreach ($data['findings'] as $finding) {
+                if (is_string($finding) && trim($finding) !== '') {
+                    $findings[] = mb_substr(trim($finding), 0, 500);
+                }
+            }
+        }
 
-        return AgentOutcome::of($type, mb_substr($reason, 0, 500));
+        return AgentOutcome::of($type, mb_substr($reason, 0, 500), array_slice($findings, 0, 20));
     }
 }

@@ -16,6 +16,11 @@ const schema = {
   columns: [
     { key: 'type', label: 'Type' },
     { key: 'decomposes', label: 'Decomposes', format: (row) => (row.decomposes ? 'yes' : 'no') },
+    {
+      key: 'childIssueTypeId',
+      label: 'Child type',
+      format: (row) => (boardStore.state.issueTypes || []).find((type) => type.id === row.childIssueTypeId)?.name || '—',
+    },
     { key: 'archivesOnEntry', label: 'Archives', format: (row) => (row.archivesOnEntry ? 'yes' : 'no') },
     { key: 'wipLimit', label: 'WIP', format: (row) => row.wipLimit ?? '—' },
     {
@@ -44,6 +49,13 @@ const schema = {
       hint: 'The agent at this stage must create child issues of the next level',
     },
     {
+      key: 'childIssueTypeId',
+      label: 'Child issue type',
+      type: 'select',
+      options: () => (boardStore.state.issueTypes || []).map((type) => ({ value: type.id, label: type.name })),
+      hint: 'Issue type created when this status decomposes or receives a rejection',
+    },
+    {
       key: 'archivesOnEntry',
       label: 'Archive on entry',
       type: 'checkbox',
@@ -62,7 +74,7 @@ const schema = {
       options: () => boardStore.state.roles.map((role) => ({ value: role.id, label: role.name })),
     },
   ],
-  defaults: () => ({ name: '', type: 'transitional', color: '#4c9aff', roleIds: [], decomposes: false, archivesOnEntry: false, wipLimit: null }),
+  defaults: () => ({ name: '', type: 'transitional', color: '#4c9aff', roleIds: [], decomposes: false, childIssueTypeId: null, archivesOnEntry: false, wipLimit: null }),
 }
 </script>
 

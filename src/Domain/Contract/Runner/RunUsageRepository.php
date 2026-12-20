@@ -8,6 +8,7 @@ use App\Domain\Runner\AgentUsage;
 use App\Domain\Runner\RunUsage;
 use App\Domain\Runner\WorkspaceUsage;
 use App\Domain\Kanban\IssueId;
+use App\Domain\Kanban\IssueKey;
 use App\Domain\Kanban\StatusId;
 use App\Domain\Model\ModelId;
 use App\Domain\Team\AgentId;
@@ -34,4 +35,11 @@ interface RunUsageRepository
     public function chargedForWorkspace(WorkspaceId $workspaceId): int;
 
     public function summaryForWorkspace(WorkspaceId $workspaceId, ?DateTimeImmutable $since = null): WorkspaceUsage;
+
+    public function chargedForIssueTree(
+        WorkspaceId $workspaceId,
+        IssueKey $issueKey,
+        ?DateTimeImmutable $since = null,
+        ?DateTimeImmutable $before = null,
+    ): int;
 }

@@ -13,6 +13,7 @@ enum IssueEventType: string
     case Description = 'description';
     case Parent = 'parent';
     case Comment = 'comment';
+    case Budget = 'budget';
 
     public static function fromString(string $value): self
     {

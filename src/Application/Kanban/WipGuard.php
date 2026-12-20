@@ -28,9 +28,10 @@ final readonly class WipGuard
         if ($target->id()->value() === $issue->statusId()->value()) {
             return;
         }
+        $parentKey = $issue->parentKey()?->value();
         $statusLimit = $target->wipLimit();
         if ($statusLimit !== null
-            && $this->issues->countInStatus($issue->workspaceId(), $target->id()) >= $statusLimit
+            && $this->issues->countInStatus($issue->workspaceId(), $target->id(), $parentKey) >= $statusLimit
         ) {
             throw WipLimitException::status($target->name());
         }
@@ -47,19 +48,19 @@ final readonly class WipGuard
         }
         $workflowLimit = $workflow->wipLimit();
         if ($workflowLimit !== null
-            && $this->issues->countTransitional($issue->workspaceId(), $workflow->id()) >= $workflowLimit
+            && $this->issues->countTransitional($issue->workspaceId(), $workflow->id(), $parentKey) >= $workflowLimit
         ) {
             throw WipLimitException::workflow($workflow->name());
         }
     }
 
-    public function blocksEntry(WorkspaceId $workspaceId, WorkflowId $workflowId): bool
+    public function blocksEntry(WorkspaceId $workspaceId, WorkflowId $workflowId, ?string $parentKey = null): bool
     {
         $workflow = $this->workflows->find($workspaceId, $workflowId);
         if ($workflow === null || $workflow->wipLimit() === null) {
             return false;
         }
 
-        return $this->issues->countTransitional($workspaceId, $workflowId) >= $workflow->wipLimit();
+        return $this->issues->countTransitional($workspaceId, $workflowId, $parentKey) >= $workflow->wipLimit();
     }
 }

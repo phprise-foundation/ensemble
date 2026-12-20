@@ -711,6 +711,66 @@ final class IssueApiTest extends TestCase
         self::assertNull($references[$canceled]['archivedAt']);
     }
 
+    public function testBuyInTransitionRequiresAndStoresBudgetInUsdt(): void
+    {
+        $epic = $this->createIssueType('Epic', 'epic', 0);
+        $assessing = $this->createStatus($epic, 'Assessing', 'transitional');
+        $approved = $this->createStatus($epic, 'Approved', 'transitional');
+        $this->app->json($this->app->handle($this->app->request(
+            'POST',
+            '/api/workspaces/' . $this->workspaceId . '/workflows/' . $this->workflowId . '/transitions',
+            ['fromStatusId' => $this->refiningId, 'toStatusId' => $assessing, 'actor' => 'both'],
+            $this->adminToken,
+        )), 201);
+        $this->app->json($this->app->handle($this->app->request(
+            'POST',
+            '/api/workspaces/' . $this->workspaceId . '/workflows/' . $this->workflowId . '/transitions',
+            ['fromStatusId' => $assessing, 'toStatusId' => $approved, 'actor' => 'user', 'collectsBudget' => true, 'name' => 'buy-in'],
+            $this->adminToken,
+        )), 201);
+        $key = $this->app->json($this->app->handle($this->app->request(
+            'POST',
+            '/api/workspaces/' . $this->workspaceId . '/issues',
+            ['issueTypeId' => $epic, 'summary' => 'Buy in epic', 'description' => 'Epic', 'fields' => []],
+            $this->adminToken,
+        )), 201)['issue']['key'];
+        $this->app->json($this->app->handle($this->app->request(
+            'POST',
+            '/api/workspaces/' . $this->workspaceId . '/issues/' . $key . '/move',
+            ['statusId' => $assessing],
+            $this->adminToken,
+        )), 200);
+
+        $missing = $this->app->handle($this->app->request(
+            'POST',
+            '/api/workspaces/' . $this->workspaceId . '/issues/' . $key . '/move',
+            ['statusId' => $approved],
+            $this->adminToken,
+        ));
+        self::assertSame(422, $missing->getStatusCode());
+        self::assertSame('budget', $this->app->json($missing, 422)['field']);
+
+        $invalid = $this->app->handle($this->app->request(
+            'POST',
+            '/api/workspaces/' . $this->workspaceId . '/issues/' . $key . '/move',
+            ['statusId' => $approved, 'budget' => ['approvedUsdt' => '10.999']],
+            $this->adminToken,
+        ));
+        self::assertSame(422, $invalid->getStatusCode());
+
+        $moved = $this->app->json($this->app->handle($this->app->request(
+            'POST',
+            '/api/workspaces/' . $this->workspaceId . '/issues/' . $key . '/move',
+            ['statusId' => $approved, 'budget' => ['approvedUsdt' => '10.50']],
+            $this->adminToken,
+        )), 200);
+        self::assertSame('10.50', $moved['issue']['budget']['approvedUsdt']);
+        self::assertSame('admin', $moved['issue']['budget']['approvedBy']);
+        self::assertSame('0.00', $moved['issue']['budget']['developmentConsumedUsdt']);
+        self::assertSame('10.50', $moved['issue']['budget']['remainingUsdt']);
+        self::assertFalse($moved['issue']['budget']['overBudget']);
+    }
+
     private function createIssueType(string $name, string $key, int $level = 1): string
     {
         $data = $this->app->json($this->app->handle($this->app->request(

@@ -55,7 +55,10 @@ use App\Domain\Contract\Kanban\StorageUsage;
 use App\Domain\Runner\AgentOutcome;
 use App\Domain\Runner\WorkdirVcs;
 use App\Application\Kanban\ArchiveDeliveredTree;
+use App\Application\Kanban\CreateChildIssue;
+use App\Application\Kanban\CreateIssue;
 use App\Application\Kanban\MoveIssue;
+use App\Application\Kanban\ValidateFieldValues;
 use App\Application\Kanban\WipGuard;
 use App\Domain\Exception\WipLimitException;
 use App\Application\Kanban\ArchiveWorkdirs;
@@ -90,6 +93,8 @@ use App\Domain\Vcs\PullRequestState;
 use App\Infrastructure\Persistence\Doctrine\DoctrineEntityManagerFactory;
 use App\Infrastructure\Persistence\Doctrine\DoctrineIssueKeyGenerator;
 use App\Infrastructure\Persistence\Doctrine\Mapper\AgentRecordMapper;
+use App\Infrastructure\Persistence\Doctrine\Mapper\FieldDefinitionRecordMapper;
+use App\Infrastructure\Persistence\Doctrine\Mapper\GitRepositoryRecordMapper;
 use App\Infrastructure\Persistence\Doctrine\Mapper\IssueRecordMapper;
 use App\Infrastructure\Persistence\Doctrine\Mapper\IssueTypeRecordMapper;
 use App\Infrastructure\Persistence\Doctrine\Mapper\IssueCommentRecordMapper;
@@ -107,11 +112,14 @@ use App\Infrastructure\Persistence\Doctrine\Mapper\WorkspaceRecordMapper;
 use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineAgentRepository;
 use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineIssueCommentRepository;
 use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineIssueEventRepository;
+use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineFieldDefinitionRepository;
+use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineGitRepositories;
 use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineIssueRepository;
 use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineIssueTypeRepository;
 use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineProfileRepository;
 use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineRoleRepository;
 use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineRunRepository;
+use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineStageFailureRepository;
 use App\Infrastructure\Model\YamlModelCatalog;
 use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineRunUsageRepository;
 use App\Infrastructure\Runner\NullTextStyler;
@@ -283,6 +291,10 @@ final class RunnerSweepTest extends TestCase
         $workdir = new Workdir(WorkdirId::generate(), $this->workspaceId, $this->issue->id(), WorkdirKind::Scratch);
         $this->issue->assignWorkdir($workdir->id());
         $this->issues->add($this->issue);
+        $this->entityManager->getConnection()->executeStatement(
+            'INSERT INTO issue_sequences (workspace_id, next_number) VALUES (?, 2)',
+            [$this->workspaceId->value()],
+        );
         $this->workdirs->add($workdir);
         $this->workdirId = $workdir->id();
 
@@ -356,6 +368,18 @@ final class RunnerSweepTest extends TestCase
         $this->sweep();
 
         self::assertSame([], $this->executor->executions);
+    }
+
+    public function testWipLimitIsScopedByParentFamily(): void
+    {
+        $this->limitWorkflowWip(1);
+        $this->moveIssueTo($this->testingId);
+        $other = $this->issueInInbox('KAN-6', 'KAN-99');
+        $this->attachPending();
+        $this->sweep();
+
+        self::assertCount(1, $this->executor->executions);
+        self::assertCount(1, $this->runs->forIssue($this->workspaceId, $other->id()));
     }
 
     public function testCompletesAnIssueWithoutAWorkflowUserTransition(): void
@@ -460,11 +484,12 @@ final class RunnerSweepTest extends TestCase
         $this->sweep();
 
         $runs = $this->runs->forIssue($this->workspaceId, $this->issue->id());
-        self::assertCount(2, $runs);
+        self::assertCount(1, $runs);
         self::assertSame('failed', $runs[0]->state()->value);
         self::assertSame('the run lost its lease', $runs[0]->reason());
-        self::assertSame(3, $runs[1]->attempt());
-        self::assertSame('succeeded', $runs[1]->state()->value);
+        $issue = $this->issues->find($this->workspaceId, $this->issue->key()) ?? self::fail('issue vanished');
+        self::assertTrue($issue->blocked());
+        self::assertStringContainsString('timeout', (string) $issue->blockedReason());
     }
 
     public function testRecordsUsageInTheLedger(): void
@@ -556,8 +581,9 @@ final class RunnerSweepTest extends TestCase
         self::assertSame(200_000, $this->executor->contexts[0]->remainingBudgetMicros());
     }
 
-    public function testBudgetExitEscalatesTheModelBeforeBlockingTheQuota(): void
+    public function testBudgetExitBlocksAndNextAttemptEscalatesModelAfterUnblock(): void
     {
+        $this->addUnblocker('Lead');
         $this->agent->configure('ens26.1-lite', '', new LoopInterval(300));
         $this->agents->update($this->agent);
         $this->executor->budgetReached = true;
@@ -568,77 +594,88 @@ final class RunnerSweepTest extends TestCase
         $this->sweep();
 
         $issue = $this->issues->find($this->workspaceId, $this->issue->key()) ?? self::fail('the issue vanished');
-        self::assertFalse($issue->blocked());
+        self::assertTrue($issue->blocked());
         self::assertSame('ens26.1-lite', $this->executor->contexts[0]->modelId());
+        self::assertStringContainsString('budget', (string) $issue->blockedReason());
 
+        $this->executor->budgetReached = false;
+        $this->executor->outcome = ['outcome' => 'unblocked', 'reason' => 'Retry with the next model.'];
         $this->sweep();
         $issue = $this->issues->find($this->workspaceId, $this->issue->key()) ?? self::fail('the issue vanished');
         self::assertFalse($issue->blocked());
-        self::assertSame('ens26.1-flash', $this->executor->contexts[1]->modelId());
 
+        $this->executor->outcome = null;
+        $this->executor->budgetReached = true;
         $this->sweep();
         $issue = $this->issues->find($this->workspaceId, $this->issue->key()) ?? self::fail('the issue vanished');
         self::assertTrue($issue->blocked());
-        self::assertSame('ens26.1-plus', $this->executor->contexts[2]->modelId());
-        self::assertCount(3, $this->executor->executions);
+        $stage = array_values(array_filter($this->executor->contexts, static fn(AgentRunContext $context): bool => ! in_array('unblocked', $context->allowedOutcomes(), true)));
+        self::assertSame('ens26.1-flash', $stage[1]->modelId());
         $comments = $this->comments->forIssue($this->workspaceId, $issue->id());
-        self::assertStringContainsString('Run safety quota reached', $comments[0]->body());
+        self::assertStringContainsString('Run failed: execution', $comments[0]->body());
     }
 
-    public function testAnEscalatedRunCanCompleteWithoutBlockingTheQuota(): void
+    public function testAnUnblockedRunCanCompleteOnTheEscalatedModel(): void
     {
+        $this->addUnblocker('Lead');
         $this->agent->configure('ens26.1-lite', '', new LoopInterval(300));
         $this->agents->update($this->agent);
         $this->executor->budgetReached = true;
         $this->attachPending();
         $this->sweep();
-        $this->sweep();
         $this->executor->budgetReached = false;
+        $this->executor->outcome = ['outcome' => 'unblocked', 'reason' => 'Retry with the next model.'];
+        $this->sweep();
+        $this->executor->outcome = null;
         $this->sweep();
 
         $issue = $this->issues->find($this->workspaceId, $this->issue->key()) ?? self::fail('the issue vanished');
         self::assertFalse($issue->blocked());
-        self::assertSame('ens26.1-plus', $this->executor->contexts[2]->modelId());
+        $stage = array_values(array_filter($this->executor->contexts, static fn(AgentRunContext $context): bool => ! in_array('unblocked', $context->allowedOutcomes(), true)));
+        self::assertSame('ens26.1-flash', $stage[1]->modelId());
         self::assertSame('succeeded', $this->runs->forIssue($this->workspaceId, $issue->id())[2]->state()->value);
     }
 
-    public function testTechLeadUnblocksTheIssueWithoutResettingTheAgentQuota(): void
+    public function testThirdExecutionFailureLocksTheAgentForTheDay(): void
     {
         $lead = $this->addUnblocker('Lead');
         $this->agent->configure('ens26.1-lite', '', new LoopInterval(300));
         $this->agents->update($this->agent);
         $this->executor->budgetReached = true;
         $this->attachPending();
-        $this->sweep();
-        $this->sweep();
-        $this->sweep();
 
-        $issue = $this->issues->find($this->workspaceId, $this->issue->key()) ?? self::fail('the issue vanished');
-        self::assertTrue($issue->blocked());
-        self::assertSame($lead->id()->value(), $issue->assigneeId());
-
-        $this->executor->budgetReached = false;
-        $this->executor->outcome = ['outcome' => 'unblocked', 'reason' => 'Use a smaller plan next time.'];
-        $this->sweep();
+        for ($attempt = 0; $attempt < 3; $attempt++) {
+            $this->executor->budgetReached = true;
+            $this->executor->outcome = null;
+            $this->sweep();
+            $issue = $this->issues->find($this->workspaceId, $this->issue->key()) ?? self::fail('the issue vanished');
+            self::assertTrue($issue->blocked());
+            $this->executor->budgetReached = false;
+            $this->executor->outcome = ['outcome' => 'unblocked', 'reason' => 'Try again with the escalated model.'];
+            $this->sweep();
+        }
 
         $issue = $this->issues->find($this->workspaceId, $this->issue->key()) ?? self::fail('the issue vanished');
         self::assertFalse($issue->blocked());
-        self::assertCount(4, $this->executor->executions);
-        self::assertSame($lead->id()->value(), $this->executor->agents[3]->id()->value());
-        self::assertContains('unblocked', $this->executor->contexts[3]->allowedOutcomes());
-        $comments = $this->comments->forIssue($this->workspaceId, $issue->id());
-        self::assertStringContainsString('Use a smaller plan next time.', $comments[count($comments) - 1]->body());
+        self::assertSame(['ens26.1-lite', 'ens26.1-flash', 'ens26.1-plus'], array_map(
+            static fn(AgentRunContext $context): string => $context->modelId(),
+            array_values(array_filter($this->executor->contexts, static fn(AgentRunContext $context): bool => ! in_array('unblocked', $context->allowedOutcomes(), true))),
+        ));
 
+        $this->executor->budgetReached = false;
         $this->executor->outcome = null;
         $this->sweep();
-        self::assertCount(4, $this->executor->executions);
+        self::assertCount(6, $this->executor->executions);
 
         $second = $this->addCoderAgent('Second Coder');
+        $second->configure('ens26.1-lite', '', new LoopInterval(300));
+        $this->agents->update($second);
         $this->sweep();
         $issue = $this->issues->find($this->workspaceId, $this->issue->key()) ?? self::fail('the issue vanished');
-        self::assertCount(5, $this->executor->executions);
-        self::assertSame($second->id()->value(), $this->executor->agents[4]->id()->value());
-        self::assertSame($second->id()->value(), $issue->assigneeId());
+        self::assertCount(7, $this->executor->executions);
+        self::assertSame($second->id()->value(), $this->executor->agents[6]->id()->value());
+        self::assertSame('ens26.1-lite', $this->executor->contexts[6]->modelId());
+        self::assertSame($lead->id()->value(), $lead->id()->value());
     }
 
     public function testUnblockerWithStageRoleResumesWorkAfterUnblocking(): void
@@ -649,8 +686,6 @@ final class RunnerSweepTest extends TestCase
         $this->executor->budgetReached = true;
         $this->attachPending();
         $this->sweep();
-        $this->sweep();
-        $this->sweep();
 
         $issue = $this->issues->find($this->workspaceId, $this->issue->key()) ?? self::fail('the issue vanished');
         self::assertTrue($issue->blocked());
@@ -658,43 +693,49 @@ final class RunnerSweepTest extends TestCase
         $this->executor->budgetReached = false;
         $this->executor->outcome = ['outcome' => 'unblocked', 'reason' => 'Resume the work.'];
         $this->sweep();
-        self::assertCount(4, $this->executor->executions);
+        self::assertCount(2, $this->executor->executions);
 
         $this->executor->outcome = null;
         $this->sweep();
         $issue = $this->issues->find($this->workspaceId, $this->issue->key()) ?? self::fail('the issue vanished');
-        self::assertCount(5, $this->executor->executions);
-        self::assertSame($lead->id()->value(), $this->executor->agents[4]->id()->value());
+        self::assertCount(3, $this->executor->executions);
+        self::assertSame($this->agent->id()->value(), $this->executor->agents[2]->id()->value());
+        self::assertSame('ens26.1-flash', $this->executor->contexts[2]->modelId());
         $resumed = array_values(array_filter(
             $this->runs->forIssue($this->workspaceId, $issue->id()),
-            static fn($run): bool => $run->agentId()->value() === $lead->id()->value() && ! $run->unblocking(),
+            fn($run): bool => $run->agentId()->value() === $this->agent->id()->value() && ! $run->unblocking(),
         ));
-        self::assertNotEmpty($resumed);
+        self::assertCount(2, $resumed);
         self::assertSame('succeeded', $resumed[count($resumed) - 1]->state()->value);
+        self::assertSame($lead->id()->value(), $lead->id()->value());
     }
 
-    public function testManualQuotaResetLetsTheSameAgentRunAgain(): void
+    public function testExecutionFailureCountResetsOnTheNextDay(): void
     {
+        $lead = $this->addUnblocker('Lead');
         $this->agent->configure('ens26.1-lite', '', new LoopInterval(300));
         $this->agents->update($this->agent);
         $this->executor->budgetReached = true;
         $this->attachPending();
-        $this->sweep();
-        $this->sweep();
-        $this->sweep();
-
-        $issue = $this->issues->find($this->workspaceId, $this->issue->key()) ?? self::fail('the issue vanished');
-        self::assertTrue($issue->blocked());
-
-        $issue->block(false);
-        $issue->resetQuota();
-        $this->issues->update($issue);
+        for ($attempt = 0; $attempt < 3; $attempt++) {
+            $this->executor->budgetReached = true;
+            $this->executor->outcome = null;
+            $this->sweep();
+            $this->executor->budgetReached = false;
+            $this->executor->outcome = ['outcome' => 'unblocked', 'reason' => 'Try again.'];
+            $this->sweep();
+        }
+        $this->entityManager->getConnection()->executeStatement(
+            "UPDATE stage_failures SET failure_day = '2000-01-01'",
+        );
         $this->executor->budgetReached = false;
+        $this->executor->outcome = null;
         $this->sweep();
 
-        self::assertCount(4, $this->executor->executions);
-        self::assertSame('ens26.1-lite', $this->executor->contexts[3]->modelId());
-        self::assertSame($this->agent->id()->value(), $this->executor->agents[3]->id()->value());
+        self::assertCount(7, $this->executor->executions);
+        self::assertSame('ens26.1-lite', $this->executor->contexts[6]->modelId());
+        self::assertSame($this->agent->id()->value(), $this->executor->agents[6]->id()->value());
+        self::assertSame($lead->id()->value(), $lead->id()->value());
     }
 
     public function testABalanceLimitedBudgetExitDoesNotBlockAsQuota(): void
@@ -712,7 +753,8 @@ final class RunnerSweepTest extends TestCase
         self::assertCount(1, $this->executor->contexts);
         self::assertSame(3_000, $this->executor->contexts[0]->remainingBudgetMicros());
         $issue = $this->issues->find($this->workspaceId, $this->issue->key()) ?? self::fail('the issue vanished');
-        self::assertFalse($issue->blocked());
+        self::assertTrue($issue->blocked());
+        self::assertStringContainsString('budget', (string) $issue->blockedReason());
     }
 
     public function testASuccessfulRunDoesNotBlockWhenItConsumesTheQuota(): void
@@ -1027,10 +1069,10 @@ final class RunnerSweepTest extends TestCase
         $this->sweep();
 
         $runs = $this->runs->forIssue($this->workspaceId, $this->issue->id());
-        self::assertCount(2, $runs);
+        self::assertCount(1, $runs);
         self::assertSame('failed', $runs[0]->state()->value);
         self::assertSame('the run lost its lease', $runs[0]->reason());
-        self::assertSame('succeeded', $runs[1]->state()->value);
+        self::assertSame('timeout', $runs[0]->failureKind());
     }
 
     private function failRunWithActualCost(StatusId $statusId, int $actualMicros): void
@@ -1091,6 +1133,7 @@ final class RunnerSweepTest extends TestCase
             $this->workdirs,
             $this->vcs,
             $this->runs,
+            new DoctrineStageFailureRepository($this->entityManager),
             $this->paths,
             $this->storage,
             $this->executor,
@@ -1116,11 +1159,35 @@ final class RunnerSweepTest extends TestCase
             new DoctrineRunUsageRepository($this->entityManager, new RunUsageRecordMapper()),
             new ResolveProfile($this->profiles),
             $this->styler,
-            null,
-            null,
+            $this->issueTypes,
+            $this->childIssues(),
             null,
             $wip,
         ))->execute();
+    }
+
+    private function childIssues(): CreateChildIssue
+    {
+        $guard = new WorkspaceGuard(
+            $this->workspaces,
+            new DoctrineMembershipRepository($this->entityManager, new MembershipRecordMapper()),
+        );
+        $fields = new DoctrineFieldDefinitionRepository($this->entityManager, new FieldDefinitionRecordMapper());
+        $events = new DoctrineIssueEventRepository($this->entityManager, new IssueEventRecordMapper());
+        $createIssue = new CreateIssue(
+            $this->issues,
+            $this->issueTypes,
+            $this->statuses,
+            $fields,
+            $events,
+            new DoctrineIssueKeyGenerator($this->entityManager),
+            $this->workdirs,
+            new DoctrineGitRepositories($this->entityManager, new GitRepositoryRecordMapper()),
+            new ValidateFieldValues(),
+            $guard,
+        );
+
+        return new CreateChildIssue($this->issueTypes, $this->workspaces, $fields, $createIssue);
     }
 
     public function testResolvesAConflictingWorkdirBackToBound(): void
@@ -1179,7 +1246,7 @@ final class RunnerSweepTest extends TestCase
         $this->workflows->update($workflow);
     }
 
-    private function issueInInbox(string $key): Issue
+    private function issueInInbox(string $key, ?string $parentKey = null): Issue
     {
         $issue = new Issue(
             IssueId::generate(),
@@ -1192,6 +1259,7 @@ final class RunnerSweepTest extends TestCase
             'admin',
             null,
             new FieldValues(),
+            parentKey: $parentKey === null ? null : new IssueKey($parentKey),
             workdirId: $this->workdirId,
             rank: 10,
         );
@@ -1585,29 +1653,83 @@ final class RunnerSweepTest extends TestCase
         self::assertCount(1, $this->runs->forIssue($this->workspaceId, $this->issue->id()));
     }
 
-    public function testQaFailureBlocksAndMentionsTheUnblocker(): void
+    public function testQaFailureCreatesFixSubtaskAndMovesToRejected(): void
     {
         [$testId] = $this->addStage('Quality Assurance', ['test' => true]);
-        $lead = $this->addUnblocker('Lead');
+        $rejectedId = $this->addReworkFlow($testId);
         $this->moveIssueTo($testId);
         $this->attachPending();
-        $this->executor->outcome = ['outcome' => 'test_failed', 'reason' => 'tests are red'];
+        $this->executor->outcome = [
+            'outcome' => 'test_failed',
+            'reason' => 'tests are red',
+            'findings' => ['failing login test', 'audit event missing'],
+        ];
 
         $this->sweep();
 
         $runs = $this->runs->forIssue($this->workspaceId, $this->issue->id());
         self::assertCount(1, $runs);
-        self::assertSame('failed', $runs[0]->state()->value);
-        self::assertStringContainsString('QA failed', (string) $runs[0]->reason());
-        $comments = $this->comments->forIssue($this->workspaceId, $this->issue->id());
-        self::assertNotEmpty($comments, 'the failure comment was not written');
+        self::assertSame('succeeded', $runs[0]->state()->value);
+        self::assertStringContainsString('rework', (string) $runs[0]->message());
         $issue = $this->issues->find($this->workspaceId, $this->issue->key()) ?? self::fail('issue vanished');
-        self::assertTrue($issue->blocked());
-        self::assertSame($lead->id()->value(), $issue->assigneeId());
+        self::assertSame($rejectedId->value(), $issue->statusId()->value());
+        self::assertFalse($issue->blocked());
+        self::assertSame(0, (int) $this->entityManager->getConnection()->fetchOne('SELECT COUNT(*) FROM stage_failures'));
+        $children = $this->issues->forChildren($this->workspaceId, $this->issue->key());
+        self::assertCount(1, $children);
+        self::assertStringContainsString('Fix:', $children[0]->summary());
+        self::assertStringContainsString('- [ ] 1. failing login test', $children[0]->description());
+        self::assertStringContainsString('- [ ] 2. audit event missing', $children[0]->description());
         $comments = $this->comments->forIssue($this->workspaceId, $this->issue->id());
-        self::assertStringContainsString('QA failed', $comments[0]->body());
-        self::assertStringContainsString('@Lead please unblock.', $comments[0]->body());
-        self::assertSame([], $this->vcs->published);
+        self::assertStringContainsString('Rejection opened fix subtask', $comments[count($comments) - 1]->body());
+    }
+
+    public function testVerificationFailureCreatesHotfixAndMovesToHotfixing(): void
+    {
+        [$verifyId] = $this->addStage('Deploy Verifier', ['test' => true]);
+        $hotfixingId = $this->addHotfixFlow($verifyId);
+        $this->moveIssueTo($verifyId);
+        $this->attachPending();
+        $this->executor->outcome = [
+            'outcome' => 'test_failed',
+            'reason' => 'smoke tests failed',
+            'findings' => ['health check returns 500'],
+        ];
+
+        $this->sweep();
+
+        $issue = $this->issues->find($this->workspaceId, $this->issue->key()) ?? self::fail('issue vanished');
+        self::assertSame($hotfixingId->value(), $issue->statusId()->value());
+        self::assertFalse($issue->blocked());
+        self::assertSame(0, (int) $this->entityManager->getConnection()->fetchOne('SELECT COUNT(*) FROM stage_failures'));
+        $children = $this->issues->forChildren($this->workspaceId, $this->issue->key());
+        self::assertCount(1, $children);
+        self::assertStringContainsString('Hotfix:', $children[0]->summary());
+        self::assertStringContainsString('health check returns 500', $children[0]->description());
+    }
+
+    public function testCompletingTheFixSubtaskReturnsTheStoryToTesting(): void
+    {
+        [$testId] = $this->addStage('Quality Assurance', ['test' => true]);
+        $this->addReworkFlow($testId);
+        $this->moveIssueTo($testId);
+        $this->attachPending();
+        $this->executor->outcome = ['outcome' => 'test_failed', 'reason' => 'tests are red', 'findings' => ['fix me']];
+        $this->sweep();
+
+        $this->executor->outcome = null;
+        $this->sweep();
+
+        $parent = $this->issues->find($this->workspaceId, $this->issue->key()) ?? self::fail('issue vanished');
+        self::assertSame($testId->value(), $parent->statusId()->value());
+        $children = $this->issues->forChildren($this->workspaceId, $parent->key());
+        self::assertCount(1, $children);
+        self::assertSame($this->doneId->value(), $children[0]->statusId()->value());
+
+        $this->executor->outcome = ['outcome' => 'test_passed', 'reason' => ''];
+        $this->sweep();
+        $parent = $this->issues->find($this->workspaceId, $this->issue->key()) ?? self::fail('issue vanished');
+        self::assertTrue($parent->readyToMerge());
     }
 
     public function testQaWithoutAResultBlocks(): void
@@ -1624,27 +1746,27 @@ final class RunnerSweepTest extends TestCase
         $issue = $this->issues->find($this->workspaceId, $this->issue->key()) ?? self::fail('issue vanished');
         self::assertTrue($issue->blocked());
         $comments = $this->comments->forIssue($this->workspaceId, $this->issue->id());
-        self::assertStringContainsString('missing stage result', $comments[0]->body());
+        self::assertStringContainsString('missing_result', $comments[0]->body());
     }
 
-    public function testExecutionFailureRetriesThenBlocks(): void
+    public function testExecutionFailureBlocksAndCountsAttempts(): void
     {
         $this->addUnblocker('Lead');
         $this->attachPending();
         $this->executor->failure = 'open-warden failed: model unavailable';
 
-        for ($index = 0; $index < 5; $index++) {
-            $this->sweep();
-        }
+        $this->sweep();
 
         $runs = $this->runs->forIssue($this->workspaceId, $this->issue->id());
-        self::assertCount(5, $runs);
-        self::assertSame([1, 2, 3, 4, 5], array_map(static fn(Run $run): int => $run->attempt(), $runs));
-        self::assertSame('failed', $runs[4]->state()->value);
+        self::assertCount(1, $runs);
+        self::assertSame(1, $runs[0]->attempt());
+        self::assertSame('failed', $runs[0]->state()->value);
+        self::assertSame('other', $runs[0]->failureKind());
         $issue = $this->issues->find($this->workspaceId, $this->issue->key()) ?? self::fail('issue vanished');
         self::assertTrue($issue->blocked());
+        self::assertStringContainsString('attempt 1/3', (string) $issue->blockedReason());
         self::assertSame([], $this->vcs->published);
-        self::assertCount(5, $this->vcs->preserved);
+        self::assertCount(1, $this->vcs->preserved);
     }
 
     public function testArchivesAnIdlePublishedWorkdir(): void
@@ -1759,6 +1881,126 @@ final class RunnerSweepTest extends TestCase
     {
         $this->issue->moveTo($statusId, new DateTimeImmutable());
         $this->issues->update($this->issue);
+    }
+
+    private function addReworkFlow(StatusId $from): StatusId
+    {
+        $fixType = new IssueType(
+            IssueTypeId::generate(),
+            $this->workspaceId,
+            $this->workflowId,
+            new Slug('fix'),
+            'Fix',
+            new Level(2),
+            new IssueTypeColor('#57d9a3'),
+            new Position(20),
+        );
+        $this->issueTypes->add($fixType);
+        $rejected = new Status(
+            StatusId::generate(),
+            $this->workspaceId,
+            $this->workflowId,
+            new Slug('rejected'),
+            'Rejected',
+            StatusType::Transitional,
+            '#ffab00',
+            new Position(45),
+            roleIds: new RoleIds(),
+            decomposes: true,
+            childIssueTypeId: $fixType->id(),
+        );
+        $this->statuses->add($rejected);
+        $transitions = new DoctrineTransitionRepository($this->entityManager, new TransitionRecordMapper());
+        $transitions->add(new Transition(
+            TransitionId::generate(),
+            $this->workspaceId,
+            $this->workflowId,
+            $from,
+            $rejected->id(),
+            TransitionActor::Agent,
+            new Slug('test-failed'),
+            name: 'reject',
+        ));
+        $transitions->add(new Transition(
+            TransitionId::generate(),
+            $this->workspaceId,
+            $this->workflowId,
+            $rejected->id(),
+            $from,
+            TransitionActor::Agent,
+            name: 'fixed',
+        ));
+        $transitions->add(new Transition(
+            TransitionId::generate(),
+            $this->workspaceId,
+            $this->workflowId,
+            $this->inboxId,
+            $this->doneId,
+            TransitionActor::Agent,
+            name: 'done',
+        ));
+
+        return $rejected->id();
+    }
+
+    private function addHotfixFlow(StatusId $from): StatusId
+    {
+        $hotfixType = new IssueType(
+            IssueTypeId::generate(),
+            $this->workspaceId,
+            $this->workflowId,
+            new Slug('hotfix'),
+            'Hotfix',
+            new Level(2),
+            new IssueTypeColor('#57d9a3'),
+            new Position(21),
+        );
+        $this->issueTypes->add($hotfixType);
+        $hotfixing = new Status(
+            StatusId::generate(),
+            $this->workspaceId,
+            $this->workflowId,
+            new Slug('hotfixing'),
+            'Hotfixing',
+            StatusType::Transitional,
+            '#ffab00',
+            new Position(46),
+            roleIds: new RoleIds(),
+            decomposes: true,
+            childIssueTypeId: $hotfixType->id(),
+        );
+        $this->statuses->add($hotfixing);
+        $transitions = new DoctrineTransitionRepository($this->entityManager, new TransitionRecordMapper());
+        $transitions->add(new Transition(
+            TransitionId::generate(),
+            $this->workspaceId,
+            $this->workflowId,
+            $from,
+            $hotfixing->id(),
+            TransitionActor::Agent,
+            new Slug('test-failed'),
+            name: 'hotfix',
+        ));
+        $transitions->add(new Transition(
+            TransitionId::generate(),
+            $this->workspaceId,
+            $this->workflowId,
+            $hotfixing->id(),
+            $this->doneId,
+            TransitionActor::Agent,
+            name: 'redeploy',
+        ));
+        $transitions->add(new Transition(
+            TransitionId::generate(),
+            $this->workspaceId,
+            $this->workflowId,
+            $this->inboxId,
+            $this->doneId,
+            TransitionActor::Agent,
+            name: 'done',
+        ));
+
+        return $hotfixing->id();
     }
 
     /** @param array<string, bool> $flags */

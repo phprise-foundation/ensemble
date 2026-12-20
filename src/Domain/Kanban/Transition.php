@@ -14,6 +14,7 @@ final class Transition
     private TransitionActor $actor;
     private ?Slug $outcome;
     private ?string $name;
+    private bool $collectsBudget;
     private ?DateTimeImmutable $updatedAt;
 
     public function __construct(
@@ -27,6 +28,7 @@ final class Transition
         private readonly ?DateTimeImmutable $createdAt = null,
         ?DateTimeImmutable $updatedAt = null,
         ?string $name = null,
+        bool $collectsBudget = false,
     ) {
         $this->fromStatusId = $fromStatusId instanceof StatusId
             ? TransitionEndpoint::status($fromStatusId)
@@ -34,6 +36,7 @@ final class Transition
         $this->actor = $actor;
         $this->outcome = $outcome;
         $this->name = $name === null || trim($name) === '' ? null : trim($name);
+        $this->collectsBudget = $collectsBudget;
         $this->updatedAt = $updatedAt;
     }
 
@@ -75,6 +78,16 @@ final class Transition
     public function name(): ?string
     {
         return $this->name;
+    }
+
+    public function collectsBudget(): bool
+    {
+        return $this->collectsBudget;
+    }
+
+    public function changeCollectsBudget(bool $collectsBudget): void
+    {
+        $this->collectsBudget = $collectsBudget;
     }
 
     public function createdAt(): DateTimeImmutable

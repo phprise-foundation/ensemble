@@ -25,6 +25,12 @@ final class Run
 
     private bool $unblocking = false;
 
+    private ?string $failureKind = null;
+
+    private int $escalationLevel = 0;
+
+    private ?string $modelId = null;
+
     public function __construct(
         private readonly RunId $id,
         private readonly WorkspaceId $workspaceId,
@@ -45,6 +51,9 @@ final class Run
         bool $budgetReached = false,
         int $quotaEpoch = 0,
         bool $unblocking = false,
+        ?string $failureKind = null,
+        int $escalationLevel = 0,
+        ?string $modelId = null,
     ) {
         if ($state === RunState::Running && ($startedAt === null || $leaseExpiresAt === null)) {
             throw new RuntimeException('A running run requires its start time and lease.');
@@ -57,6 +66,9 @@ final class Run
         $this->budgetReached = $budgetReached;
         $this->quotaEpoch = $quotaEpoch;
         $this->unblocking = $unblocking;
+        $this->failureKind = $failureKind;
+        $this->escalationLevel = $escalationLevel;
+        $this->modelId = $modelId;
     }
 
     public function id(): RunId
@@ -162,6 +174,32 @@ final class Run
     public function unblocking(): bool
     {
         return $this->unblocking;
+    }
+
+    public function failureKind(): ?string
+    {
+        return $this->failureKind;
+    }
+
+    public function escalationLevel(): int
+    {
+        return $this->escalationLevel;
+    }
+
+    public function modelId(): ?string
+    {
+        return $this->modelId;
+    }
+
+    public function attachModel(int $escalationLevel, string $modelId): void
+    {
+        $this->escalationLevel = $escalationLevel;
+        $this->modelId = $modelId;
+    }
+
+    public function markFailureKind(string $failureKind): void
+    {
+        $this->failureKind = $failureKind;
     }
 
     public function attachQuotaEpoch(int $quotaEpoch): void

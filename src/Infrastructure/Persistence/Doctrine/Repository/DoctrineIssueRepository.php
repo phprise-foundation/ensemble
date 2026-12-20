@@ -182,9 +182,9 @@ final readonly class DoctrineIssueRepository implements IssueRepository
     }
 
     #[Override]
-    public function countInStatus(WorkspaceId $workspaceId, StatusId $statusId): int
+    public function countInStatus(WorkspaceId $workspaceId, StatusId $statusId, ?string $parentKey = null): int
     {
-        return (int) $this->entityManager
+        $query = $this->entityManager
             ->createQueryBuilder()
             ->select('COUNT(i.id)')
             ->from(IssueRecord::class, 'i')
@@ -192,15 +192,20 @@ final readonly class DoctrineIssueRepository implements IssueRepository
             ->andWhere('i.statusId = :statusId')
             ->andWhere('i.archivedAt IS NULL')
             ->setParameter('workspaceId', $workspaceId->value())
-            ->setParameter('statusId', $statusId->value())
-            ->getQuery()
-            ->getSingleScalarResult();
+            ->setParameter('statusId', $statusId->value());
+        if ($parentKey === null) {
+            $query->andWhere('i.parentKey IS NULL');
+        } else {
+            $query->andWhere('i.parentKey = :parentKey')->setParameter('parentKey', $parentKey);
+        }
+
+        return (int) $query->getQuery()->getSingleScalarResult();
     }
 
     #[Override]
-    public function countTransitional(WorkspaceId $workspaceId, WorkflowId $workflowId): int
+    public function countTransitional(WorkspaceId $workspaceId, WorkflowId $workflowId, ?string $parentKey = null): int
     {
-        return (int) $this->entityManager
+        $query = $this->entityManager
             ->createQueryBuilder()
             ->select('COUNT(i.id)')
             ->from(IssueRecord::class, 'i')
@@ -212,9 +217,14 @@ final readonly class DoctrineIssueRepository implements IssueRepository
             ->andWhere('i.archivedAt IS NULL')
             ->setParameter('workspaceId', $workspaceId->value())
             ->setParameter('workflowId', $workflowId->value())
-            ->setParameter('transitional', StatusType::Transitional->value)
-            ->getQuery()
-            ->getSingleScalarResult();
+            ->setParameter('transitional', StatusType::Transitional->value);
+        if ($parentKey === null) {
+            $query->andWhere('i.parentKey IS NULL');
+        } else {
+            $query->andWhere('i.parentKey = :parentKey')->setParameter('parentKey', $parentKey);
+        }
+
+        return (int) $query->getQuery()->getSingleScalarResult();
     }
 
     #[Override]

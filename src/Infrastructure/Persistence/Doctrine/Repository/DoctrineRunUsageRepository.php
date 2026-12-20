@@ -9,6 +9,7 @@ use App\Domain\Runner\AgentUsage;
 use App\Domain\Runner\RunUsage;
 use App\Domain\Runner\WorkspaceUsage;
 use App\Domain\Kanban\IssueId;
+use App\Domain\Kanban\IssueKey;
 use App\Domain\Kanban\StatusId;
 use App\Domain\Model\ModelId;
 use App\Domain\Tenancy\WorkspaceId;
@@ -31,6 +32,37 @@ final readonly class DoctrineRunUsageRepository implements RunUsageRepository
     {
         $this->entityManager->persist($this->mapper->newRecord($usage));
         $this->entityManager->flush();
+    }
+
+    #[Override]
+    public function chargedForIssueTree(
+        WorkspaceId $workspaceId,
+        IssueKey $issueKey,
+        ?DateTimeImmutable $since = null,
+        ?DateTimeImmutable $before = null,
+    ): int {
+        $parameters = ['workspace' => $workspaceId->value(), 'key' => $issueKey->value()];
+        $filter = '';
+        if ($since !== null) {
+            $parameters['since'] = $since->format('Y-m-d H:i:s');
+            $filter .= ' AND u.created_at >= :since';
+        }
+        if ($before !== null) {
+            $parameters['before'] = $before->format('Y-m-d H:i:s');
+            $filter .= ' AND u.created_at < :before';
+        }
+
+        return (int) $this->entityManager->getConnection()->fetchOne(
+            'WITH RECURSIVE tree AS (
+                SELECT id, key FROM issues WHERE workspace_id = :workspace AND key = :key
+                UNION ALL
+                SELECT i.id, i.key FROM issues i JOIN tree t ON i.parent_key = t.key WHERE i.workspace_id = :workspace
+             )
+             SELECT COALESCE(SUM(u.charged_cost_micros), 0)
+             FROM run_usage u JOIN tree t ON t.id = u.issue_id
+             WHERE u.workspace_id = :workspace' . $filter,
+            $parameters,
+        );
     }
 
     #[Override]

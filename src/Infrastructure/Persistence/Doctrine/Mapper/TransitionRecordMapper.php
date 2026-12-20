@@ -31,6 +31,7 @@ final class TransitionRecordMapper
             $record->createdAt(),
             $record->updatedAt(),
             $record->name(),
+            $record->collectsBudget(),
         );
     }
 
@@ -47,6 +48,7 @@ final class TransitionRecordMapper
             $transition->createdAt(),
             $transition->updatedAt(),
             $transition->name(),
+            $transition->collectsBudget(),
         );
     }
 
@@ -59,6 +61,7 @@ final class TransitionRecordMapper
             $transition->outcome()?->value(),
             $transition->name(),
             $transition->updatedAt(),
+            $transition->collectsBudget(),
         );
     }
 }

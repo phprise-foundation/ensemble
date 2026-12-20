@@ -18,6 +18,10 @@
 8. **Scale the model** — multiple boards, relationships between agents, triggers
    and automation.
 9. **Hardening** — SSE/streaming, token instead of raw password, polish.
+10. **SPE e orçamento por feature/épico** — estimativa de esforço (SPE),
+    custo previsto no BUY IN, alerta de custo excedido e liberação manual de
+    mais orçamento (hard block por orçamento aprovado após a coleta de
+    métricas históricas).
    - **Dívida QA conhecida (candidata a item):** os specs de browser
      `description-comment-limits` e `legacy-db-boot` falham no CI (etapa
      Browser E2E) também no `main` puro — repro de 2026-10-21 no 9418d86.

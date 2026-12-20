@@ -13,6 +13,7 @@ use App\Domain\Contract\Kanban\StorageUsage;
 use App\Domain\Contract\Kanban\WorkdirRepository;
 use App\Domain\Contract\Runner\RunRepository;
 use App\Domain\Contract\Runner\RunUsageRepository;
+use App\Domain\Contract\Runner\StageFailureRepository;
 use App\Domain\Contract\Runner\TextStyler;
 use App\Domain\Contract\Team\AgentRepository;
 use App\Domain\Contract\Team\RoleRepository;
@@ -31,6 +32,7 @@ use App\Domain\Runner\AgentOutcome;
 use App\Domain\Runner\AgentOutcomeType;
 use App\Domain\Runner\AgentRunContext;
 use App\Domain\Runner\CommitMessage;
+use App\Domain\Runner\ExecutionFailureKind;
 use App\Domain\Model\ModelCatalog;
 use App\Domain\Model\ModelDefinition;
 use App\Domain\Model\ModelId;
@@ -57,7 +59,7 @@ final readonly class ExecuteSweep
 {
     private const LEASE_SECONDS = 1800;
 
-    private const MAX_ATTEMPTS = 5;
+    private const MAX_EXECUTION_FAILURES = 3;
 
     private const MAX_ESCALATIONS = 2;
 
@@ -71,6 +73,7 @@ final readonly class ExecuteSweep
         private WorkdirRepository $workdirs,
         private WorkdirVcs $vcs,
         private RunRepository $runs,
+        private StageFailureRepository $stageFailures,
         private WorkdirPaths $paths,
         private StorageUsage $storage,
         private AgentExecutor $executor,
@@ -134,7 +137,7 @@ final readonly class ExecuteSweep
             }
             if ($status->type() !== StatusType::Transitional
                 && $this->wip !== null
-                && $this->wip->blocksEntry($workspaceId, $status->workflowId())
+                && $this->wip->blocksEntry($workspaceId, $status->workflowId(), $issue->parentKey()?->value())
             ) {
                 continue;
             }
@@ -178,6 +181,21 @@ final readonly class ExecuteSweep
     {
         $roles = $this->stageRoles($workspaceId, $status);
         $preferred = $this->preferredCapability($roles);
+        foreach ($this->stageFailures->forIssue($workspaceId, $issue->id(), $now) as $failure) {
+            if ($failure->statusId()->value() !== $status->id()->value() || $failure->count() >= self::MAX_EXECUTION_FAILURES) {
+                continue;
+            }
+            $failedAgent = $this->agents->find($workspaceId, $failure->agentId());
+            if ($failedAgent === null || ! $this->canAct($failedAgent, $status, $roles, $preferred, $issue, $now)) {
+                continue;
+            }
+            if ($issue->assigneeId() !== $failedAgent->id()->value()) {
+                $issue->assign($failedAgent->id()->value());
+                $this->issues->update($issue);
+            }
+
+            return $failedAgent;
+        }
         $assigneeId = $issue->assigneeId();
         if ($assigneeId !== null) {
             $assigned = $this->agents->find($workspaceId, new AgentId($assigneeId));
@@ -208,6 +226,7 @@ final readonly class ExecuteSweep
         return $agent->active()
             && $this->isStageActor($agent, $status, $roles, $preferred)
             && $this->isFree($agent)
+            && ! $this->executionLocked($agent, $issue, $status, $now)
             && ! $this->quotaExhausted($agent, $issue, $status, $now);
     }
 
@@ -393,6 +412,11 @@ final readonly class ExecuteSweep
 
             return;
         }
+        if (! $run->unblocking() && $this->executionLocked($agent, $issue, $status, $now)) {
+            $this->finishRequested($run, 'the agent is locked for this issue/status today', $now);
+
+            return;
+        }
 
         $limit = $this->limitReason($agent, $now, $issue, $status);
         if ($limit !== null) {
@@ -454,7 +478,10 @@ final readonly class ExecuteSweep
         }
 
         $latest = $this->runs->latestFor($agent->id(), $issue->id());
-        $attempt = 1;
+        $attempt = $unblocking ? 1 : $this->failuresToday($agent, $issue, $status, $now) + 1;
+        if (! $unblocking && $this->executionLocked($agent, $issue, $status, $now)) {
+            return;
+        }
         if ($latest instanceof Run && $latest->createdAt() >= $issue->enteredAt()) {
             if (! $unblocking && ! $latest->unblocking() && $latest->state() === RunState::Succeeded) {
                 if (! $capabilities->review()
@@ -469,13 +496,6 @@ final readonly class ExecuteSweep
                 }
 
                 return;
-            }
-
-            if ($latest->state() === RunState::Failed) {
-                if ($latest->attempt() >= self::MAX_ATTEMPTS) {
-                    return;
-                }
-                $attempt = $latest->attempt() + 1;
             }
         }
 
@@ -560,10 +580,15 @@ final readonly class ExecuteSweep
     }
 
     /** @return list<string> */
-    private function childTypeKeys(WorkspaceId $workspaceId, Issue $issue): array
+    private function childTypeKeys(WorkspaceId $workspaceId, Issue $issue, Status $status): array
     {
         if ($this->issueTypes === null) {
             return [];
+        }
+        if ($status->childIssueTypeId() !== null) {
+            $configured = $this->issueTypes->find($workspaceId, $status->childIssueTypeId());
+
+            return $configured === null ? [] : [$configured->key()->value()];
         }
         $type = $this->issueTypes->find($workspaceId, $issue->issueTypeId());
         if ($type === null) {
@@ -646,6 +671,7 @@ final readonly class ExecuteSweep
         ?Run $requested = null,
         bool $unblocking = false,
     ): void {
+        $escalationLevel = $unblocking ? 0 : min($this->failuresToday($agent, $issue, $status, $now), self::MAX_ESCALATIONS);
         $definition = $this->selectedModel($agent, $issue, $status, $now);
         if ($definition === null) {
             $this->report->quotaExceeded($issue, $agent, $status);
@@ -689,7 +715,7 @@ final readonly class ExecuteSweep
         $workdir = $this->workdirFor($issue) ?? throw new RuntimeException('The bound workdir vanished.');
         $role = $this->promptRole($agent, $roles);
         $capabilities = $unblocking ? RoleCapabilities::unblocking() : $this->roleCapabilities($agent, $role, $roles);
-        $childTypes = $this->childTypeKeys($workspaceId, $issue);
+        $childTypes = $this->childTypeKeys($workspaceId, $issue, $status);
         $prompt = $this->prompts->compose($workspaceId, $agent, $issue, $status, $role, $capabilities, $childTypes, $this->report->feedback($issue), $unblocking);
         $profile = $this->profiles->execute($workspaceId, $agent->profileId());
         $profilePath = $this->profileFile($agent, $profile);
@@ -702,6 +728,7 @@ final readonly class ExecuteSweep
             unblocking: $unblocking,
         );
         $run->attachQuotaEpoch($issue->quotaResetEpoch());
+        $run->attachModel($escalationLevel, $definition->id()->value());
         $workdirPath = $this->paths->ensure($workspaceId, $workdir->id());
         $outcomePath = $this->outcomePath($run);
         $commentPath = $this->commentPath($run);
@@ -848,22 +875,101 @@ final readonly class ExecuteSweep
         }
 
         @unlink($outcomePath);
+        $failureKind = null;
+        if (! $outcome->ok && ! $unblocking) {
+            $failureKind = $this->classifyFailure($outcome, $failure);
+            $run->markFailureKind($failureKind->value);
+        }
         $run->complete($outcome, new DateTimeImmutable(), $outcome->budgetReached && $quotaBound);
         $this->runs->update($run);
 
-        if ($outcome->budgetReached && $quotaBound) {
-            $this->handleQuotaBudget($agent, $issue, $status, $now);
-        }
-
-        if ($failure !== null) {
-            $this->report->failed($issue, $failure[0], $failure[1]);
+        if ($unblocking) {
+            if ($failure !== null) {
+                $this->report->failed($issue, $failure[0], $failure[1]);
+            }
 
             return;
         }
 
-        if (! $outcome->ok && $attempt >= self::MAX_ATTEMPTS) {
-            $this->report->failed($issue, 'run failed after ' . $attempt . ' attempts', $outcome->message);
+        if ($outcome->ok && $failure === null) {
+            return;
         }
+        if ($failure !== null && $failure[0] === 'rejection flow missing') {
+            $this->report->failed($issue, $failure[0], $failure[1]);
+
+            return;
+        }
+        $failureKind ??= $this->classifyFailure($outcome, $failure);
+        $failures = $this->stageFailures->record(
+            $workspaceId,
+            $agent->id(),
+            $issue->id(),
+            $status->id(),
+            $now,
+            $failureKind,
+            $failure[1] ?? $outcome->message,
+        );
+        $nextModel = $this->nextModelId($agent, $failures);
+        $this->report->executionFailed(
+            $issue,
+            $agent,
+            $status,
+            $failureKind,
+            $failures,
+            self::MAX_EXECUTION_FAILURES,
+            $definition->id()->value(),
+            $nextModel,
+        );
+    }
+
+    /** @param ?array{0: string, 1: string} $failure */
+    private function classifyFailure(Outcome $outcome, ?array $failure): ExecutionFailureKind
+    {
+        if ($outcome->budgetReached) {
+            return ExecutionFailureKind::Budget;
+        }
+        $name = strtolower($failure[0] ?? '');
+        $message = strtolower($outcome->message . ' ' . ($failure[1] ?? ''));
+        if ($name === 'missing stage result') {
+            return ExecutionFailureKind::MissingResult;
+        }
+        if ($name === 'invalid stage result') {
+            return ExecutionFailureKind::InvalidResult;
+        }
+        if ($name === 'run blocked') {
+            return ExecutionFailureKind::AgentBlocked;
+        }
+        if (str_contains($message, 'not published') || str_contains($message, 'pull request')) {
+            return ExecutionFailureKind::PublishFailed;
+        }
+        if (str_contains($message, 'timeout') || str_contains($message, 'lost its lease')) {
+            return ExecutionFailureKind::Timeout;
+        }
+        if (str_contains($message, 'context')) {
+            return ExecutionFailureKind::Context;
+        }
+        if (str_contains($message, 'loop')) {
+            return ExecutionFailureKind::Loop;
+        }
+        if (str_contains($message, 'infrastructure') || str_contains($message, 'provider') || str_contains($message, 'connection')) {
+            return ExecutionFailureKind::Infrastructure;
+        }
+
+        return ExecutionFailureKind::Other;
+    }
+
+    private function nextModelId(Agent $agent, int $failures): ?string
+    {
+        if ($failures >= self::MAX_EXECUTION_FAILURES) {
+            return null;
+        }
+        $chain = $this->escalationChain($agent);
+        if ($chain === []) {
+            return $this->catalog->resolve($agent->model())->id()->value();
+        }
+        $offset = max(0, min($failures, count($chain) - 1));
+
+        return $chain[$offset]->id()->value();
     }
 
     private function ensurePullRequest(Run $run, Issue $issue, Workdir $workdir): void
@@ -969,15 +1075,6 @@ final readonly class ExecuteSweep
         return $budget;
     }
 
-    private function handleQuotaBudget(Agent $agent, Issue $issue, Status $status, DateTimeImmutable $now): void
-    {
-        $chain = $this->escalationChain($agent);
-        $failures = $this->budgetFailures($agent, $issue, $status, $now);
-        if ($chain === [] || $failures >= count($chain)) {
-            $this->report->quotaExceeded($issue, $agent, $status);
-        }
-    }
-
     /** @return list<ModelDefinition> */
     private function escalationChain(Agent $agent): array
     {
@@ -987,15 +1084,14 @@ final readonly class ExecuteSweep
         );
     }
 
-    private function budgetFailures(Agent $agent, Issue $issue, Status $status, DateTimeImmutable $now): int
+    private function failuresToday(Agent $agent, Issue $issue, Status $status, DateTimeImmutable $now): int
     {
-        return $this->runs->budgetFailuresSince(
-            $agent->id(),
-            $issue->id(),
-            $status->id(),
-            $issue->quotaResetEpoch(),
-            $this->dayStart($now),
-        );
+        return $this->stageFailures->count($agent->workspaceId(), $agent->id(), $issue->id(), $status->id(), $now);
+    }
+
+    private function executionLocked(Agent $agent, Issue $issue, Status $status, DateTimeImmutable $now): bool
+    {
+        return $this->failuresToday($agent, $issue, $status, $now) >= self::MAX_EXECUTION_FAILURES;
     }
 
     private function dayStart(DateTimeImmutable $now): DateTimeImmutable
@@ -1023,10 +1119,17 @@ final readonly class ExecuteSweep
 
     private function selectedModel(Agent $agent, Issue $issue, Status $status, DateTimeImmutable $now): ?ModelDefinition
     {
+        $failures = $this->failuresToday($agent, $issue, $status, $now);
+        if ($failures >= self::MAX_EXECUTION_FAILURES) {
+            return null;
+        }
         $chain = $this->escalationChain($agent);
-        $failures = $this->budgetFailures($agent, $issue, $status, $now);
+        if ($chain === []) {
+            return $this->catalog->resolve($agent->model());
+        }
+        $offset = max(0, min($failures, count($chain) - 1));
 
-        return $chain[$failures] ?? null;
+        return $chain[$offset];
     }
 
     /** @param list<Role> $roles */
@@ -1144,6 +1247,39 @@ final readonly class ExecuteSweep
     /**
      * @return array{0: Outcome, 1: ?array{0: string, 1: string}}
      */
+    private function reject(Agent $agent, Issue $issue, AgentOutcome $outcome): array
+    {
+        $target = $this->advance->targetFor($issue, $outcome);
+        if ($target === null || ! $target->decomposes() || $target->childIssueTypeId() === null || $this->childIssues === null || $this->issueTypes === null) {
+            return [Outcome::failed('QA failed without a rework flow'), ['rejection flow missing', 'Configure a test-failed transition to a decomposing status with a child issue type.']];
+        }
+        $childType = $this->issueTypes->find($issue->workspaceId(), $target->childIssueTypeId());
+        if ($childType === null) {
+            return [Outcome::failed('QA failed without a rework issue type'), ['rejection flow missing', 'The configured child issue type does not exist.']];
+        }
+        $findings = $outcome->findings();
+        if ($findings === []) {
+            $findings = [trim($outcome->reason()) !== '' ? trim($outcome->reason()) : 'QA rejected the issue.'];
+        }
+        $summary = mb_substr($childType->name() . ': ' . $issue->key()->value() . ' rejection findings', 0, 80);
+        $description = 'QA rejection by ' . $agent->name() . "\n\nReason:\n" . $outcome->reason() . "\n\nChecklist:\n";
+        foreach ($findings as $index => $finding) {
+            $description .= '- [ ] ' . ($index + 1) . '. ' . $finding . "\n";
+        }
+        try {
+            $child = $this->childIssues->execute($issue, $childType->key()->value(), $summary, mb_substr($description, 0, 4095), null, [], $agent->name());
+        } catch (\Throwable $error) {
+            return [Outcome::failed('could not create rework issue: ' . $error->getMessage()), ['rejection flow missing', $error->getMessage()]];
+        }
+        $this->advance->afterRun($agent, $issue, $outcome);
+        $this->report->rejectionCreated($issue, $child, $agent);
+
+        return [Outcome::succeeded('QA rejected; rework ' . $child->key()->value() . ' created'), null];
+    }
+
+    /**
+     * @return array{0: Outcome, 1: ?array{0: string, 1: string}}
+     */
     private function stageResult(
         AgentOutcome $outcome,
         RoleCapabilities $capabilities,
@@ -1171,7 +1307,7 @@ final readonly class ExecuteSweep
 
         return match ($type) {
             AgentOutcomeType::Blocked => [Outcome::failed('blocked: ' . $reason), ['run blocked', $reason]],
-            AgentOutcomeType::TestFailed => [Outcome::failed('QA failed: ' . $reason), ['QA failed', $reason]],
+            AgentOutcomeType::TestFailed => $this->reject($agent, $issue, $outcome),
             AgentOutcomeType::ChangesRequested => $this->advanceAfter($agent, $issue, 'review requested changes', $outcome),
             AgentOutcomeType::TestPassed => $this->qaPassed($issue, $workdir),
             AgentOutcomeType::ReviewApproved => $this->reviewApproved($agent, $issue, $workdir),
@@ -1379,6 +1515,32 @@ final readonly class ExecuteSweep
     {
         foreach ($this->runs->withExpiredLeases() as $run) {
             $run->reclaim($now);
+            $issue = $this->issues->findById($run->workspaceId(), $run->issueId());
+            $statusId = $run->statusId() ?? $issue?->statusId();
+            $status = $statusId === null ? null : $this->statuses->find($run->workspaceId(), $statusId);
+            $agent = $this->agents->find($run->workspaceId(), $run->agentId());
+            if (! $run->unblocking() && $issue !== null && $status !== null && $agent !== null) {
+                $run->markFailureKind(ExecutionFailureKind::Timeout->value);
+                $failures = $this->stageFailures->record(
+                    $run->workspaceId(),
+                    $agent->id(),
+                    $issue->id(),
+                    $status->id(),
+                    $now,
+                    ExecutionFailureKind::Timeout,
+                    'the run lost its lease',
+                );
+                $this->report->executionFailed(
+                    $issue,
+                    $agent,
+                    $status,
+                    ExecutionFailureKind::Timeout,
+                    $failures,
+                    self::MAX_EXECUTION_FAILURES,
+                    $run->modelId() ?? $agent->model(),
+                    $this->nextModelId($agent, $failures),
+                );
+            }
             $this->runs->update($run);
         }
     }

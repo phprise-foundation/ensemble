@@ -76,6 +76,34 @@ final class EnsCommandTest extends TestCase
         self::assertFileDoesNotExist($this->outcomePath);
     }
 
+    public function testWritesStructuredFindingsForATestFailure(): void
+    {
+        [$code, $output] = $this->runCommand(
+            'test fail --reason "tests are red" --finding "login failing" --finding "audit missing"',
+            'test_passed,test_failed,blocked',
+        );
+        self::assertSame(0, $code, $output);
+
+        $data = json_decode((string) file_get_contents($this->outcomePath), true);
+        self::assertSame('test_failed', $data['outcome']);
+        self::assertSame(['login failing', 'audit missing'], $data['findings']);
+    }
+
+    public function testHelpDoesNotQueueAComment(): void
+    {
+        $commentPath = sys_get_temp_dir() . '/ensemble-comment-test-' . bin2hex(random_bytes(6)) . '.jsonl';
+        $bin = dirname(__DIR__, 4) . '/bin/ens';
+        $line = sprintf(
+            'ENS_COMMENT_FILE=%s %s %s comment --help',
+            escapeshellarg($commentPath),
+            escapeshellarg(PHP_BINARY),
+            escapeshellarg($bin),
+        );
+        exec($line . ' 2>&1', $output, $code);
+        self::assertSame(0, $code, implode("\n", $output));
+        self::assertFileDoesNotExist($commentPath);
+    }
+
     public function testRejectsAnOutcomeOutsideTheStage(): void
     {
         [$code] = $this->runCommand('review approve', 'test_passed,test_failed,blocked');

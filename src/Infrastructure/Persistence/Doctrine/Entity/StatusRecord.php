@@ -45,6 +45,9 @@ final class StatusRecord
     #[ORM\Column(name: 'archives_on_entry', type: 'boolean', options: ['default' => false])]
     private bool $archivesOnEntry;
 
+    #[ORM\Column(name: 'child_issue_type_id', type: 'string', length: 32, nullable: true)]
+    private ?string $childIssueTypeId;
+
     #[ORM\Column(name: 'wip_limit', type: 'integer', nullable: true)]
     private ?int $wipLimit;
 
@@ -68,6 +71,7 @@ final class StatusRecord
         bool $decomposes = false,
         bool $archivesOnEntry = false,
         ?int $wipLimit = null,
+        ?string $childIssueTypeId = null,
     ) {
         $this->id = $id;
         $this->workspaceId = $workspaceId;
@@ -82,6 +86,7 @@ final class StatusRecord
         $this->decomposes = $decomposes;
         $this->archivesOnEntry = $archivesOnEntry;
         $this->wipLimit = $wipLimit;
+        $this->childIssueTypeId = $childIssueTypeId;
     }
 
     public function id(): string { return $this->id; }
@@ -96,11 +101,12 @@ final class StatusRecord
     public function updatedAt(): DateTimeImmutable { return $this->updatedAt; }
 
     public function decomposes(): bool { return $this->decomposes; }
+    public function childIssueTypeId(): ?string { return $this->childIssueTypeId; }
     public function archivesOnEntry(): bool { return $this->archivesOnEntry; }
 
     public function wipLimit(): ?int { return $this->wipLimit; }
 
-    public function sync(string $name, string $type, string $color, int $position, DateTimeImmutable $updatedAt, bool $decomposes, bool $archivesOnEntry, ?int $wipLimit): void
+    public function sync(string $name, string $type, string $color, int $position, DateTimeImmutable $updatedAt, bool $decomposes, bool $archivesOnEntry, ?int $wipLimit, ?string $childIssueTypeId = null): void
     {
         $this->name = $name;
         $this->type = $type;
@@ -110,5 +116,6 @@ final class StatusRecord
         $this->decomposes = $decomposes;
         $this->archivesOnEntry = $archivesOnEntry;
         $this->wipLimit = $wipLimit;
+        $this->childIssueTypeId = $childIssueTypeId;
     }
 }

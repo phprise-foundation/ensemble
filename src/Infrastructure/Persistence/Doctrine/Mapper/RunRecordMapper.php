@@ -37,6 +37,9 @@ final class RunRecordMapper
             $record->budgetReached(),
             $record->quotaEpoch(),
             $record->unblocking(),
+            $record->failureKind(),
+            $record->escalationLevel(),
+            $record->modelId(),
         );
     }
 
@@ -62,6 +65,9 @@ final class RunRecordMapper
             $run->budgetReached(),
             $run->quotaEpoch(),
             $run->unblocking(),
+            $run->failureKind(),
+            $run->escalationLevel(),
+            $run->modelId(),
         );
     }
 
@@ -82,6 +88,9 @@ final class RunRecordMapper
             $run->budgetReached(),
             $run->quotaEpoch(),
             $run->unblocking(),
+            $run->failureKind(),
+            $run->escalationLevel(),
+            $run->modelId(),
         );
     }
 }

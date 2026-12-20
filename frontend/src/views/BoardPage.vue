@@ -63,6 +63,10 @@ const initialStatuses = computed(() =>
 const hasTasks = computed(() =>
   columns.value.some((column) => boardStore.issuesForColumn(column.id).length > 0),
 )
+const useLanes = computed(() => {
+  const workflow = (boardStore.state.workflows || []).find((candidate) => candidate.id === board.value?.workflowId)
+  return Boolean(workflow?.wipLimit) && issueTypes.value.length > 0 && issueTypes.value.every((type) => (type.level ?? 0) >= 1)
+})
 const typeFields = computed(
   () => issueTypes.value.find((type) => type.id === draft.value.typeId)?.fields ?? [],
 )
@@ -470,6 +474,7 @@ async function drop(columnId, beforeId) {
             :column-drop-target="columnDropTargetId === column.id"
             :suppress-empty="!hasTasks"
             :create-status-id="createStatusIdFor(column)"
+            :lanes="useLanes"
             @over="onColumnOver"
             @drop="drop(column.id, null)"
             @drag-start="startDrag"

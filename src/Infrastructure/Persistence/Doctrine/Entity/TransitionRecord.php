@@ -40,6 +40,9 @@ final class TransitionRecord
     #[ORM\Column(type: 'string', length: 80, nullable: true)]
     private ?string $name;
 
+    #[ORM\Column(name: 'collects_budget', type: 'boolean', options: ['default' => false])]
+    private bool $collectsBudget = false;
+
     #[ORM\Column(name: 'created_at', type: 'datetime_immutable')]
     private DateTimeImmutable $createdAt;
 
@@ -57,6 +60,7 @@ final class TransitionRecord
         DateTimeImmutable $createdAt,
         DateTimeImmutable $updatedAt,
         ?string $name = null,
+        bool $collectsBudget = false,
     ) {
         $this->id = $id;
         $this->workspaceId = $workspaceId;
@@ -68,6 +72,7 @@ final class TransitionRecord
         $this->createdAt = $createdAt;
         $this->updatedAt = $updatedAt;
         $this->name = $name;
+        $this->collectsBudget = $collectsBudget;
     }
 
     public function id(): string { return $this->id; }
@@ -78,6 +83,7 @@ final class TransitionRecord
     public function actor(): string { return $this->actor; }
     public function outcome(): ?string { return $this->outcome; }
     public function name(): ?string { return $this->name; }
+    public function collectsBudget(): bool { return $this->collectsBudget; }
     public function createdAt(): DateTimeImmutable { return $this->createdAt; }
     public function updatedAt(): DateTimeImmutable { return $this->updatedAt; }
 
@@ -88,6 +94,7 @@ final class TransitionRecord
         ?string $outcome,
         ?string $name,
         DateTimeImmutable $updatedAt,
+        bool $collectsBudget = false,
     ): void {
         $this->fromStatusId = $fromStatusId;
         $this->toStatusId = $toStatusId;
@@ -95,5 +102,6 @@ final class TransitionRecord
         $this->outcome = $outcome;
         $this->name = $name;
         $this->updatedAt = $updatedAt;
+        $this->collectsBudget = $collectsBudget;
     }
 }

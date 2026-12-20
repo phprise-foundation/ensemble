@@ -14,6 +14,7 @@ const props = defineProps({
   columnDropTarget: { type: Boolean, default: false },
   suppressEmpty: { type: Boolean, default: false },
   createStatusId: { type: String, default: null },
+  lanes: { type: Boolean, default: false },
 })
 
 const emit = defineEmits([
@@ -31,6 +32,24 @@ const emit = defineEmits([
 ])
 
 const issues = computed(() => boardStore.issuesForColumn(props.column.id))
+const issueGroups = computed(() => {
+  if (!props.lanes) {
+    return [{ key: '__all__', title: null, issues: issues.value }]
+  }
+  const groups = new Map()
+  for (const issue of issues.value) {
+    const key = issue.parentKey || '__root__'
+    if (!groups.has(key)) {
+      groups.set(key, [])
+    }
+    groups.get(key).push(issue)
+  }
+  return [...groups.entries()].map(([key, grouped]) => ({
+    key,
+    title: key === '__root__' ? 'No parent' : key,
+    issues: grouped,
+  }))
+})
 const emptyMessage = computed(() =>
   props.createStatusId ? 'No tasks in this column.' : 'No tasks here. Drag one from another column.',
 )
@@ -65,17 +84,35 @@ const requestCreate = () => emit('create', props.createStatusId)
     </header>
 
     <div class="column-body">
-      <IssueCard
-        v-for="issue in issues"
-        :key="issue.id"
-        :issue="issue"
-        :dragging="issue.id === dragIssueId"
-        :drop-target="issue.id === dropBefore"
-        @dragstart="emit('drag-start', issue)"
-        @dragend="emit('drag-end')"
-        @over="emit('card-over', issue.id)"
-        @drop="emit('card-drop', issue.id)"
-      />
+      <template v-if="lanes">
+        <div v-for="lane in issueGroups" :key="lane.key" class="column-lane" :data-lane-parent="lane.key">
+          <div class="lane-title">{{ lane.title }}</div>
+          <IssueCard
+            v-for="issue in lane.issues"
+            :key="issue.id"
+            :issue="issue"
+            :dragging="issue.id === dragIssueId"
+            :drop-target="issue.id === dropBefore"
+            @dragstart="emit('drag-start', issue)"
+            @dragend="emit('drag-end')"
+            @over="emit('card-over', issue.id)"
+            @drop="emit('card-drop', issue.id)"
+          />
+        </div>
+      </template>
+      <template v-else>
+        <IssueCard
+          v-for="issue in issues"
+          :key="issue.id"
+          :issue="issue"
+          :dragging="issue.id === dragIssueId"
+          :drop-target="issue.id === dropBefore"
+          @dragstart="emit('drag-start', issue)"
+          @dragend="emit('drag-end')"
+          @over="emit('card-over', issue.id)"
+          @drop="emit('card-drop', issue.id)"
+        />
+      </template>
       <EmptyState
         v-if="!issues.length && !suppressEmpty"
         class="column-empty"

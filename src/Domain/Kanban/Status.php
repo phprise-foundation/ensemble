@@ -18,6 +18,7 @@ final class Status
     private Position $position;
     private RoleIds $roleIds;
     private bool $decomposes;
+    private ?IssueTypeId $childIssueTypeId;
     private bool $archivesOnEntry;
     private ?DateTimeImmutable $updatedAt;
 
@@ -36,6 +37,7 @@ final class Status
         bool $decomposes = false,
         bool $archivesOnEntry = false,
         private ?int $wipLimit = null,
+        ?IssueTypeId $childIssueTypeId = null,
     ) {
         $this->name = new StringObject($this->validName($name));
         $this->type = $type;
@@ -43,6 +45,7 @@ final class Status
         $this->position = $position;
         $this->roleIds = $roleIds ?? new RoleIds();
         $this->decomposes = $decomposes;
+        $this->childIssueTypeId = $childIssueTypeId;
         $this->archivesOnEntry = $archivesOnEntry;
         $this->updatedAt = $updatedAt;
     }
@@ -80,6 +83,16 @@ final class Status
     public function decomposes(): bool
     {
         return $this->decomposes;
+    }
+
+    public function childIssueTypeId(): ?IssueTypeId
+    {
+        return $this->childIssueTypeId;
+    }
+
+    public function changeChildIssueType(?IssueTypeId $childIssueTypeId): void
+    {
+        $this->childIssueTypeId = $childIssueTypeId;
     }
 
     public function archivesOnEntry(): bool

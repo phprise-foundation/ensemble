@@ -34,6 +34,7 @@ final readonly class SnapshotController
         private WorkspacePresenter $workspaces,
         private RepositoryPresenter $repositories,
         private ModelCatalog $models,
+        private IssuePresenter $issues,
         private JsonResponder $responder,
     ) {
     }
@@ -65,7 +66,7 @@ final readonly class SnapshotController
             'transitions' => (new TransitionPresenter())->presentMany($snapshot->transitions),
             'boards' => (new BoardPresenter())->presentMany($snapshot->boards),
             'columns' => (new ColumnPresenter())->presentMany($snapshot->columns),
-            'issues' => (new IssuePresenter())->presentMany($snapshot->issues, $snapshot->workdirs),
+            'issues' => $this->issues->presentMany($snapshot->issues, $snapshot->workdirs),
             'teams' => $this->teams->presentMany($snapshot->teams),
             'roles' => $this->roles->presentMany($snapshot->roles),
             'profiles' => $this->profiles->presentMany($snapshot->profiles),

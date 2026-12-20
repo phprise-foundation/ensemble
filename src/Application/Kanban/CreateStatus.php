@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Application\Kanban;
 
 use App\Application\Tenancy\WorkspaceGuard;
+use App\Domain\Contract\Kanban\IssueTypeRepository;
 use App\Domain\Contract\Kanban\StatusRepository;
 use App\Domain\Contract\Kanban\WorkflowRepository;
 use App\Domain\Contract\Team\RoleRepository;
@@ -12,6 +13,7 @@ use App\Domain\Exception\ConflictException;
 use App\Domain\Exception\NotFoundException;
 use App\Domain\Exception\ValidationException;
 use App\Domain\Kanban\CanceledStatus;
+use App\Domain\Kanban\IssueTypeId;
 use App\Domain\Kanban\Position;
 use App\Domain\Kanban\Slug;
 use App\Domain\Kanban\Status;
@@ -30,6 +32,7 @@ final readonly class CreateStatus
         private WorkflowRepository $workflows,
         private StatusRepository $statuses,
         private RoleRepository $roles,
+        private IssueTypeRepository $issueTypes,
         private WorkspaceGuard $guard,
     ) {
     }
@@ -47,6 +50,7 @@ final readonly class CreateStatus
         bool $decomposes = false,
         bool $archivesOnEntry = false,
         ?int $wipLimit = null,
+        ?IssueTypeId $childIssueTypeId = null,
     ): Status {
         $this->guard->assertManager($actor, $workspaceId);
         $this->workflows->find($workspaceId, $workflowId) ?? throw NotFoundException::workflow();
@@ -59,6 +63,7 @@ final readonly class CreateStatus
         $this->guardInitial($workspaceId, $workflowId, $type);
         $this->guardFlags($type, $decomposes, $archivesOnEntry);
         $this->guardRoles($workspaceId, $roleIds);
+        $childIssueTypeId = $this->resolveChildIssueType($workspaceId, $workflowId, $decomposes, $childIssueTypeId);
 
         $color = $color ?? $this->defaultColor($key);
         $status = new Status(
@@ -74,10 +79,50 @@ final readonly class CreateStatus
             decomposes: $decomposes,
             archivesOnEntry: $archivesOnEntry,
             wipLimit: $wipLimit,
+            childIssueTypeId: $childIssueTypeId,
         );
         $this->statuses->add($status);
 
         return $status;
+    }
+
+    private function resolveChildIssueType(
+        WorkspaceId $workspaceId,
+        WorkflowId $workflowId,
+        bool $decomposes,
+        ?IssueTypeId $childIssueTypeId,
+    ): ?IssueTypeId {
+        if (! $decomposes) {
+            if ($childIssueTypeId !== null) {
+                throw new ValidationException('childIssueTypeId', 'Only a decomposing status can have a child issue type.');
+            }
+
+            return null;
+        }
+        $workflowTypes = $this->issueTypes->forWorkflow($workspaceId, $workflowId);
+        if ($workflowTypes === []) {
+            return $childIssueTypeId;
+        }
+        $expectedLevel = $workflowTypes[0]->level()->value() + 1;
+        if ($childIssueTypeId !== null) {
+            $type = $this->issueTypes->find($workspaceId, $childIssueTypeId);
+            if ($type === null || $type->level()->value() !== $expectedLevel) {
+                throw new ValidationException('childIssueTypeId', 'The child issue type must be exactly one level below the status issue type.');
+            }
+
+            return $childIssueTypeId;
+        }
+        $candidates = array_values(array_filter(
+            $this->issueTypes->forWorkspace($workspaceId),
+            static fn($type): bool => $type->level()->value() === $expectedLevel,
+        ));
+        if (count($candidates) === 1) {
+            return $candidates[0]->id();
+        }
+        if ($candidates === []) {
+            return null;
+        }
+        throw new ValidationException('childIssueTypeId', 'Choose the child issue type for this decomposing status.');
     }
 
     private function defaultColor(Slug $key): string

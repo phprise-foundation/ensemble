@@ -27,6 +27,10 @@ final class Issue
     private DateTimeImmutable $enteredAt;
     private ?DateTimeImmutable $archivedAt;
     private int $quotaResetEpoch;
+    private ?string $blockedReason;
+    private ?int $approvedBudgetCents;
+    private ?DateTimeImmutable $budgetApprovedAt;
+    private ?string $budgetApprovedBy;
 
     public function __construct(
         private readonly IssueId $id,
@@ -47,6 +51,10 @@ final class Issue
         private readonly ?WorkflowId $workflowId = null,
         private ?StatusId $pendingStatusId = null,
         int $quotaResetEpoch = 0,
+        ?string $blockedReason = null,
+        ?int $approvedBudgetCents = null,
+        ?DateTimeImmutable $budgetApprovedAt = null,
+        ?string $budgetApprovedBy = null,
     ) {
         $this->summary = new StringObject($this->validSummary($summary));
         $this->description = new StringObject($this->validDescription($description));
@@ -64,6 +72,10 @@ final class Issue
         $this->enteredAt = $this->createdAt();
         $this->archivedAt = $archivedAt;
         $this->quotaResetEpoch = $quotaResetEpoch;
+        $this->blockedReason = $blockedReason;
+        $this->approvedBudgetCents = $approvedBudgetCents;
+        $this->budgetApprovedAt = $budgetApprovedAt;
+        $this->budgetApprovedBy = $budgetApprovedBy;
     }
 
     public function id(): IssueId
@@ -251,14 +263,46 @@ final class Issue
         $this->worker = '';
     }
 
-    public function block(bool $blocked): void
+    public function block(bool $blocked, ?string $reason = null): void
     {
         $this->blocked = $blocked;
+        $this->blockedReason = $blocked ? ($reason ?? $this->blockedReason) : null;
     }
 
-    public function restoreBlocked(bool $blocked): void
+    public function restoreBlocked(bool $blocked, ?string $reason = null): void
     {
         $this->blocked = $blocked;
+        $this->blockedReason = $reason;
+    }
+
+    public function blockedReason(): ?string
+    {
+        return $this->blockedReason;
+    }
+
+    public function approvedBudgetCents(): ?int
+    {
+        return $this->approvedBudgetCents;
+    }
+
+    public function budgetApprovedAt(): ?DateTimeImmutable
+    {
+        return $this->budgetApprovedAt;
+    }
+
+    public function budgetApprovedBy(): ?string
+    {
+        return $this->budgetApprovedBy;
+    }
+
+    public function approveBudget(int $cents, DateTimeImmutable $at, string $approvedBy): void
+    {
+        if ($cents < 0) {
+            throw new ValidationException('budget', 'The approved budget must not be negative.');
+        }
+        $this->approvedBudgetCents = $cents;
+        $this->budgetApprovedAt = $at;
+        $this->budgetApprovedBy = $approvedBy;
     }
 
     public function quotaResetEpoch(): int
