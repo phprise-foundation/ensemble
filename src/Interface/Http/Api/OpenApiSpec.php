@@ -187,17 +187,18 @@ final readonly class OpenApiSpec
     private function workspaceChatMessagesOperation(RouteDefinition $route): array
     {
         $operation = $this->baseOperation($route);
-        $operation['parameters'][] = [
+        $parameters = $this->parameters($route->path());
+        $parameters[] = [
             'name' => 'before',
             'in' => 'query',
             'required' => false,
             'description' => 'Cursor with the id of the oldest loaded message.',
             'schema' => ['type' => 'string'],
         ];
+        $operation['parameters'] = $parameters;
         $operation['responses'] = [
             '200' => $this->jsonResponse('Chronological page of messages', 'WorkspaceChatPage'),
             '401' => $this->errorResponse('Authentication required'),
-            '403' => $this->errorResponse('Access denied'),
             '404' => $this->errorResponse('Workspace not found'),
             '422' => $this->errorResponse('Validation failed'),
         ];
@@ -220,7 +221,6 @@ final readonly class OpenApiSpec
         $operation['responses'] = [
             '201' => $this->jsonResponse('Message created', 'WorkspaceChatSent'),
             '401' => $this->errorResponse('Authentication required'),
-            '403' => $this->errorResponse('Access denied'),
             '404' => $this->errorResponse('Workspace not found'),
             '422' => $this->errorResponse('Validation failed'),
         ];
