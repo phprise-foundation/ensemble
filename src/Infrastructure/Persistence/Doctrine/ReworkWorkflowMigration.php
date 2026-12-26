@@ -91,24 +91,24 @@ final readonly class ReworkWorkflowMigration
 
         $deploying = $this->status($workspaceId, $workflowId, 'deploying');
         if ($deploying !== null) {
-            $this->upsertTransition($workspaceId, $workflowId, $testing, $deploying, 'system', 'deploy', false, $now, 'test-passed');
-            $this->upsertTransition($workspaceId, $workflowId, $testing, $rejected, 'system', 'reject', false, $now, 'test-failed');
-            $this->upsertTransition($workspaceId, $workflowId, $rejected, $testing, 'system', 'fixed', false, $now);
+            $this->upsertTransition($workspaceId, $workflowId, $testing, $deploying, 'agent', 'deploy', false, $now, 'test-passed');
+            $this->upsertTransition($workspaceId, $workflowId, $testing, $rejected, 'agent', 'reject', false, $now, 'test-failed');
+            $this->upsertTransition($workspaceId, $workflowId, $rejected, $testing, 'agent', 'fixed', false, $now);
         }
         $verifying = $this->status($workspaceId, $workflowId, 'verifying');
         $implemented = $this->status($workspaceId, $workflowId, 'implemented');
         $reverting = $this->status($workspaceId, $workflowId, 'reverting');
         if ($verifying !== null && $implemented !== null) {
-            $this->upsertTransition($workspaceId, $workflowId, $verifying, $implemented, 'system', 'close', false, $now, 'test-passed');
+            $this->upsertTransition($workspaceId, $workflowId, $verifying, $implemented, 'agent', 'close', false, $now, 'test-passed');
         }
         if ($verifying !== null && $reverting !== null) {
             $this->upsertTransition($workspaceId, $workflowId, $verifying, $reverting, 'user', 'revert', false, $now);
         }
         if ($verifying !== null) {
-            $this->upsertTransition($workspaceId, $workflowId, $verifying, $hotfixing, 'system', 'hotfix', false, $now, 'test-failed');
+            $this->upsertTransition($workspaceId, $workflowId, $verifying, $hotfixing, 'agent', 'hotfix', false, $now, 'test-failed');
         }
         if ($deploying !== null) {
-            $this->upsertTransition($workspaceId, $workflowId, $hotfixing, $deploying, 'system', 'redeploy', false, $now);
+            $this->upsertTransition($workspaceId, $workflowId, $hotfixing, $deploying, 'agent', 'redeploy', false, $now);
         }
         $reverted = $this->status($workspaceId, $workflowId, 'reverted');
         if ($reverted !== null) {

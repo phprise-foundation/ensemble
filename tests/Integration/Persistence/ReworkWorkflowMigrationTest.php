@@ -72,11 +72,13 @@ final class ReworkWorkflowMigrationTest extends TestCase
             [$storyWorkflow, '20000000000000000000000000000002', $rejected['id']],
         );
         self::assertNotFalse($testingRejected);
+        self::assertSame('agent', $testingRejected['actor']);
         self::assertSame('test-failed', $testingRejected['outcome']);
         $deployPass = $connection->fetchAssociative(
             'SELECT * FROM transitions WHERE workflow_id = ? AND from_status_id = ? AND to_status_id = ?',
             [$storyWorkflow, '20000000000000000000000000000002', '20000000000000000000000000000003'],
         );
+        self::assertSame('agent', $deployPass['actor']);
         self::assertSame('test-passed', $deployPass['outcome']);
         $buyIn = $connection->fetchAssociative(
             'SELECT * FROM transitions WHERE workflow_id = ? AND from_status_id = ? AND to_status_id = ?',

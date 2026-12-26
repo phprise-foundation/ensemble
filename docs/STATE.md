@@ -1,5 +1,17 @@
 # STATE
 
+## Correção de transições legadas com actor system (2026-12-26)
+
+- **Causa:** a `ReworkWorkflowMigration` gravava `actor='system'` nas
+  transições de rework; `TransitionActor::fromString()` só aceitava `user`,
+  `agent` ou `both`, então o snapshot em produção falhava com 422 e o board
+  não carregava os workspaces.
+- **Correção:** `TransitionActor::fromString()` mapeia o legado `system`
+  para `TransitionActor::Agent`; a migração passa a gravar `agent`.
+- Testes: `TransitionActorTest` e assertions de ator em
+  `ReworkWorkflowMigrationTest`; unidade (136) e integração relevante (17)
+  verdes, Psalm sem erros.
+
 ## Falhas de execução, rejeições, WIP por família e BUY IN (2026-12-20)
 
 - **Falha de execução unificada:** qualquer falha de run (budget, contexto,
