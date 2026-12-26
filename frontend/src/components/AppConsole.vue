@@ -3,6 +3,7 @@ import { onMounted, onUnmounted, ref } from 'vue'
 import ConsoleInput from './ConsoleInput.vue'
 import ConsoleOutput from './ConsoleOutput.vue'
 import AgentMonitor from './AgentMonitor.vue'
+import ChatPanel from './ChatPanel.vue'
 import { consoleStore } from '../store/console.js'
 
 const props = defineProps({
@@ -84,6 +85,16 @@ onUnmounted(() => {
         >
           Agents
         </button>
+        <button
+          type="button"
+          class="console-tab"
+          role="tab"
+          :aria-selected="activeTab === 'chat'"
+          :class="{ active: activeTab === 'chat' }"
+          @click="activeTab = 'chat'"
+        >
+          Chat
+        </button>
       </div>
       <button class="icon-btn" type="button" title="Close console" aria-label="Close console" @click="emit('close')">
         ×
@@ -93,6 +104,7 @@ onUnmounted(() => {
       <ConsoleOutput />
       <ConsoleInput />
     </template>
-    <AgentMonitor v-else />
+    <AgentMonitor v-else-if="activeTab === 'agents'" />
+    <ChatPanel v-else-if="activeTab === 'chat'" />
   </section>
 </template>
