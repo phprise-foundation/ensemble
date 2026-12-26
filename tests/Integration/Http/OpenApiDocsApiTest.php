@@ -38,9 +38,35 @@ final class OpenApiDocsApiTest extends TestCase
         );
         self::assertSame(['bearerAuth' => []], $spec['paths']['/api/docs/openapi.json']['get']['security'][0]);
         $chatPath = '/api/workspaces/{workspace}/chat/messages';
-        self::assertSame('workspaceChat.messages', $spec['paths'][$chatPath]['get']['operationId']);
-        self::assertSame('workspaceChat.send', $spec['paths'][$chatPath]['post']['operationId']);
-        self::assertSame(['bearerAuth' => []], $spec['paths'][$chatPath]['get']['security'][0]);
+        $chatGet = $spec['paths'][$chatPath]['get'];
+        $chatPost = $spec['paths'][$chatPath]['post'];
+        self::assertSame('workspaceChat.messages', $chatGet['operationId']);
+        self::assertSame('workspaceChat.send', $chatPost['operationId']);
+        self::assertSame(['bearerAuth' => []], $chatGet['security'][0]);
+        self::assertContains(
+            'before',
+            array_column($chatGet['parameters'], 'name'),
+        );
+        self::assertSame(
+            '#/components/schemas/WorkspaceChatPage',
+            $chatGet['responses']['200']['content']['application/json']['schema']['$ref'],
+        );
+        self::assertSame(
+            ['200', '401', '403', '404', '422'],
+            array_keys($chatGet['responses']),
+        );
+        self::assertSame(
+            '#/components/schemas/WorkspaceChatSent',
+            $chatPost['responses']['201']['content']['application/json']['schema']['$ref'],
+        );
+        self::assertSame(
+            ['201', '401', '403', '404', '422'],
+            array_keys($chatPost['responses']),
+        );
+        self::assertSame(
+            ['messages', 'hasOlder', 'olderCursor'],
+            $spec['components']['schemas']['WorkspaceChatPage']['required'],
+        );
     }
 
     public function testOnlyAdminsReadTheOpenApiDocument(): void
