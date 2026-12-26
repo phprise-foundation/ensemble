@@ -33,6 +33,7 @@ final class WorkspaceChatBodyTest extends TestCase
             'ideographic space' => ["\u{3000}"],
             'next line' => ["\u{0085}"],
             'byte order mark' => ["\u{FEFF}"],
+            'zero width space' => ["\u{200B}"],
         ];
     }
 
