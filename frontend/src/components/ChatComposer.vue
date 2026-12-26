@@ -21,6 +21,7 @@ function applyOutcome(outcome, submitted) {
     warning.value = outcome.warning
     return
   }
+  warning.value = ''
   if (draft.value === submitted) {
     draft.value = ''
   }

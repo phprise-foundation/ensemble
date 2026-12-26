@@ -346,6 +346,29 @@ describe('Chat composer e envios', () => {
     expect(wrapper.findAll('[data-testid="chat-message"]').map((item) => item.attributes('data-message-id'))).toEqual(['m1', 'm2'])
   })
 
+  it('preserva a ordem de aceitação mesmo com horários iguais', async () => {
+    const sameTime = '2026-12-26T12:00:00.000Z'
+    let count = 0
+    await setupSend(async (body) => {
+      count += 1
+      return { message: message(count, { body, createdAt: sameTime }) }
+    })
+
+    const wrapper = mountPanel()
+    await flushPromises()
+    const input = wrapper.find('[data-testid="chat-input"]')
+    const form = wrapper.find('form')
+
+    await input.setValue('primeira')
+    await form.trigger('submit')
+    await flushPromises()
+    await input.setValue('segunda')
+    await form.trigger('submit')
+    await flushPromises()
+
+    expect(wrapper.findAll('[data-testid="chat-message"]').map((item) => item.attributes('data-message-id'))).toEqual(['m1', 'm2'])
+  })
+
   it('em erro 422/5xx mostra aviso, preserva texto e não duplica', async () => {
     await setupSend(async () => {
       const error = new Error('falha')
