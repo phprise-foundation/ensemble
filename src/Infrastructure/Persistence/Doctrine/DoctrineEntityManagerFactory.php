@@ -45,6 +45,7 @@ final readonly class DoctrineEntityManagerFactory
         (new IssueCommentSequenceMigration($connection))->run();
         $this->schemaTool($entityManager)->updateSchema($this->metadata($entityManager));
         (new IssueCommentSequenceMigration($connection))->run();
+        (new WorkspaceChatIndexMigration($connection))->run();
         if (! $hadPriority) {
             (new WorkflowPriorityMigration($connection))->run();
         }
@@ -87,6 +88,7 @@ final readonly class DoctrineEntityManagerFactory
         $tool->dropSchema($metadata);
         $tool->createSchema($metadata);
         (new IssueCommentSequenceMigration($entityManager->getConnection()))->run();
+        (new WorkspaceChatIndexMigration($entityManager->getConnection()))->run();
 
         return $entityManager;
     }
