@@ -77,10 +77,26 @@ function listOf(payload) {
   return Array.isArray(payload?.messages) ? payload.messages : []
 }
 
-function applyPage(payload, incoming) {
-  state.messages = chronological(uniqueById([...incoming, ...state.messages]))
+function applyPagination(payload) {
   state.hasOlder = Boolean(payload?.hasOlder)
   state.olderCursor = state.hasOlder ? (payload?.olderCursor ?? null) : null
+}
+
+function applyInitial(payload) {
+  state.messages = chronological(uniqueById(listOf(payload)))
+  applyPagination(payload)
+}
+
+function applyOlder(payload) {
+  state.messages = chronological(uniqueById([...listOf(payload), ...state.messages]))
+  applyPagination(payload)
+}
+
+function appendMessage(message) {
+  if (!message) {
+    return
+  }
+  state.messages = chronological(uniqueById([...state.messages, message]))
 }
 
 function fail() {
@@ -98,7 +114,7 @@ async function fetchInitial(workspaceId, current) {
     if (!isCurrent(current, workspaceId)) {
       return null
     }
-    applyPage(payload, listOf(payload))
+    applyInitial(payload)
     return payload
   } catch {
     if (!isCurrent(current, workspaceId)) {
@@ -131,7 +147,7 @@ async function fetchOlder(workspaceId, current, cursor) {
     if (!isCurrent(current, workspaceId)) {
       return null
     }
-    applyPage(payload, listOf(payload))
+    applyOlder(payload)
     return payload
   } catch {
     if (!isCurrent(current, workspaceId)) {
@@ -181,7 +197,7 @@ async function postMessage(text, workspaceId, current) {
     if (!isCurrent(current, workspaceId)) {
       return null
     }
-    applyPage({ hasOlder: state.hasOlder, olderCursor: state.olderCursor }, [payload?.message].filter(Boolean))
+    appendMessage(payload?.message)
     return { ok: true, message: payload?.message ?? null }
   } catch (error) {
     if (!isCurrent(current, workspaceId)) {
