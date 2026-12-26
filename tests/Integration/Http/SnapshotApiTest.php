@@ -52,6 +52,25 @@ final class SnapshotApiTest extends TestCase
             ['issueTypeId' => $issueType['issueType']['id'], 'name' => 'Refining', 'type' => 'initial'],
             $this->token,
         )), 201);
+        $done = $this->app->json($this->app->handle($this->app->request(
+            'POST',
+            '/api/workspaces/' . $this->workspaceId . '/workflows/' . $workflowId . '/statuses',
+            ['issueTypeId' => $issueType['issueType']['id'], 'name' => 'Done', 'type' => 'final'],
+            $this->token,
+        )), 201);
+        $transition = $this->app->json($this->app->handle($this->app->request(
+            'POST',
+            '/api/workspaces/' . $this->workspaceId . '/workflows/' . $workflowId . '/transitions',
+            [
+                'fromStatusId' => $status['status']['id'],
+                'toStatusId' => $done['status']['id'],
+                'actor' => 'agent',
+                'outcome' => 'finish',
+            ],
+            $this->token,
+        )), 201);
+        $transitionId = $transition['transition']['id'];
+        $this->app->executeStatement('UPDATE transitions SET actor = ? WHERE id = ?', ['system', $transitionId]);
         $board = $this->app->json($this->app->handle($this->app->request(
             'POST',
             '/api/workspaces/' . $this->workspaceId . '/boards',
@@ -82,6 +101,13 @@ final class SnapshotApiTest extends TestCase
         self::assertContains($workflowId, array_column($snapshot['workflows'], 'id'));
         self::assertContains($issueType['issueType']['id'], array_column($snapshot['issueTypes'], 'id'));
         self::assertContains($status['status']['id'], array_column($snapshot['statuses'], 'id'));
+        self::assertContains($done['status']['id'], array_column($snapshot['statuses'], 'id'));
+        $hydratedTransition = array_values(array_filter(
+            $snapshot['transitions'],
+            static fn(array $item): bool => $item['id'] === $transitionId,
+        ));
+        self::assertCount(1, $hydratedTransition);
+        self::assertSame('agent', $hydratedTransition[0]['actor']);
         self::assertContains($board['board']['id'], array_column($snapshot['boards'], 'id'));
         self::assertContains($column['column']['id'], array_column($snapshot['columns'], 'id'));
         self::assertSame([$issue['issue']['key']], array_column($snapshot['issues'], 'key'));

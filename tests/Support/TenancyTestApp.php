@@ -101,6 +101,14 @@ final class TenancyTestApp
         $this->bootstrap->clearEntityManager();
     }
 
+    /** @param array<string, mixed> $params */
+    public function executeStatement(string $sql, array $params = []): void
+    {
+        $this->entityManager->getConnection()->executeStatement($sql, $params);
+        $this->entityManager->clear();
+        $this->bootstrap->clearEntityManager();
+    }
+
     /** @return list<array<string, mixed>> */
     public function creditAdjustments(string $workspaceId): array
     {

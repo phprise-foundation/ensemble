@@ -232,3 +232,6 @@ secrets: `DOCKERHUB_USERNAME`/`DOCKERHUB_TOKEN` and
 - **Always** delete the branch after merge (`--delete-branch`).
 - **Always** update the state documents before opening the PR.
 - **Always** run `vendor/bin/phpunit` and `vendor/bin/psalm` before pushing.
+- **Every new or changed user flow carries a compatible regression test** in the
+  same PR; see [`REGRESSION_TESTING.md`](REGRESSION_TESTING.md). Use the
+  `no-user-flow-change` label only for changes without user-flow impact.
