@@ -30,6 +30,6 @@ final readonly class WorkspaceChatBody
 
     private static function isBlank(string $value): bool
     {
-        return preg_match('/^[\s\p{Z}\x{0085}\x{180E}\x{FEFF}]*$/u', $value) !== 0;
+        return preg_match('/^[\s\p{Z}\x{0085}\x{180E}\x{200B}\x{FEFF}]*$/u', $value) !== 0;
     }
 }
