@@ -14,6 +14,10 @@ enum TransitionActor: string
 
     public static function fromString(string $value): self
     {
+        if ($value === 'system') {
+            return self::Agent;
+        }
+
         return self::tryFrom($value) ?? throw new ValidationException('actor', 'Transition actor must be user, agent or both.');
     }
 }
