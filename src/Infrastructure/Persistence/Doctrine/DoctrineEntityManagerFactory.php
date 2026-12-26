@@ -43,6 +43,7 @@ final readonly class DoctrineEntityManagerFactory
         $hadChildIssueType = $this->hasColumn($connection, 'statuses', 'child_issue_type_id');
         (new IssueOrderingMigration($connection))->run();
         $this->schemaTool($entityManager)->updateSchema($this->metadata($entityManager));
+        (new WorkspaceChatIndexMigration($connection))->run();
         if (! $hadPriority) {
             (new WorkflowPriorityMigration($connection))->run();
         }
@@ -84,6 +85,7 @@ final readonly class DoctrineEntityManagerFactory
         $metadata = $this->metadata($entityManager);
         $tool->dropSchema($metadata);
         $tool->createSchema($metadata);
+        (new WorkspaceChatIndexMigration($entityManager->getConnection()))->run();
 
         return $entityManager;
     }

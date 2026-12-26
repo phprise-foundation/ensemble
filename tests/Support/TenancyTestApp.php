@@ -81,6 +81,26 @@ final class TenancyTestApp
         $this->bootstrap->clearEntityManager();
     }
 
+    public function expireSession(string $token): void
+    {
+        $this->entityManager->getConnection()->executeStatement(
+            'UPDATE sessions SET expires_at = :past WHERE token_hash = :hash',
+            ['past' => (new \DateTimeImmutable('-1 minute'))->format('Y-m-d H:i:s'), 'hash' => hash('sha256', $token)],
+        );
+        $this->entityManager->clear();
+        $this->bootstrap->clearEntityManager();
+    }
+
+    public function tieWorkspaceChatTimestamps(string $workspaceId): void
+    {
+        $this->entityManager->getConnection()->executeStatement(
+            'UPDATE workspace_chat_messages SET created_at = :same WHERE workspace_id = :workspace',
+            ['same' => '2026-01-01 00:00:00+00', 'workspace' => $workspaceId],
+        );
+        $this->entityManager->clear();
+        $this->bootstrap->clearEntityManager();
+    }
+
     public function impersonatedBy(string $token): ?string
     {
         $value = $this->entityManager->getConnection()->fetchOne(

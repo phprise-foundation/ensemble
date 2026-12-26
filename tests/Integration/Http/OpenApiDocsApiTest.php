@@ -37,6 +37,10 @@ final class OpenApiDocsApiTest extends TestCase
             $spec['paths']['/api/workspaces/{workspace}/credits/trial']['post']['operationId'],
         );
         self::assertSame(['bearerAuth' => []], $spec['paths']['/api/docs/openapi.json']['get']['security'][0]);
+        $chatPath = '/api/workspaces/{workspace}/chat/messages';
+        self::assertSame('workspaceChat.messages', $spec['paths'][$chatPath]['get']['operationId']);
+        self::assertSame('workspaceChat.send', $spec['paths'][$chatPath]['post']['operationId']);
+        self::assertSame(['bearerAuth' => []], $spec['paths'][$chatPath]['get']['security'][0]);
     }
 
     public function testOnlyAdminsReadTheOpenApiDocument(): void

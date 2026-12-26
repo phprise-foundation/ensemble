@@ -121,6 +121,8 @@ use App\Application\Tenancy\RemoveWorkspaceMember;
 use App\Application\Tenancy\UpdateUser;
 use App\Application\Tenancy\UpdateWorkspace;
 use App\Application\Tenancy\WorkspaceGuard;
+use App\Application\WorkspaceChat\ListWorkspaceChatMessages;
+use App\Application\WorkspaceChat\SendWorkspaceChatMessage;
 use App\Infrastructure\Authentication\ArgonPasswordHasher;
 use App\Infrastructure\Authentication\RandomTokenGenerator;
 use App\Infrastructure\Model\YamlModelCatalog;
@@ -147,6 +149,7 @@ use App\Infrastructure\Persistence\Doctrine\Mapper\TransitionRecordMapper;
 use App\Infrastructure\Persistence\Doctrine\Mapper\UserRecordMapper;
 use App\Infrastructure\Persistence\Doctrine\Mapper\WorkflowRecordMapper;
 use App\Infrastructure\Persistence\Doctrine\Mapper\WorkspaceRecordMapper;
+use App\Infrastructure\Persistence\Doctrine\Mapper\WorkspaceChatMessageRecordMapper;
 use App\Infrastructure\Persistence\Doctrine\Mapper\ProfileRecordMapper;
 use App\Infrastructure\Persistence\Doctrine\Mapper\RoleRecordMapper;
 use App\Infrastructure\Persistence\Doctrine\Mapper\TeamRecordMapper;
@@ -157,6 +160,7 @@ use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineBoardColumnReposi
 use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineBoardRepository;
 use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineFieldDefinitionRepository;
 use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineIssueCommentRepository;
+use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineWorkspaceChatMessageRepository;
 use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineIssueEventRepository;
 use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineIssueRepository;
 use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineInvitationRepository;
@@ -225,6 +229,8 @@ use App\Interface\Http\Tenancy\UserController;
 use App\Interface\Http\Tenancy\UserPresenter;
 use App\Interface\Http\Tenancy\WorkspaceController;
 use App\Interface\Http\Tenancy\WorkspacePresenter;
+use App\Interface\Http\Tenancy\WorkspaceChatController;
+use App\Interface\Http\Tenancy\WorkspaceChatMessagePresenter;
 use Doctrine\ORM\EntityManagerInterface;
 use App\Interface\Http\Security\SecretController;
 use App\Interface\Http\Security\SecretPresenter;
@@ -292,9 +298,14 @@ final readonly class TenancyBootstrap
         $columnPresenter = new ColumnPresenter();
         $issueRepository = new DoctrineIssueRepository($entityManager, new IssueRecordMapper());
         $issueComments = new DoctrineIssueCommentRepository($entityManager, new IssueCommentRecordMapper());
+        $workspaceChatMessages = new DoctrineWorkspaceChatMessageRepository(
+            $entityManager,
+            new WorkspaceChatMessageRecordMapper(),
+        );
         $issueEvents = new DoctrineIssueEventRepository($entityManager, new IssueEventRecordMapper());
         $issueKeys = new DoctrineIssueKeyGenerator($entityManager);
         $validateFieldValues = new ValidateFieldValues();
+        $workspaceChatPresenter = new WorkspaceChatMessagePresenter();
         $issueCommentPresenter = new IssueCommentPresenter();
         $issueEventPresenter = new IssueEventPresenter();
         $teams = new DoctrineTeamRepository($entityManager, new TeamRecordMapper());
@@ -688,6 +699,13 @@ final readonly class TenancyBootstrap
                 $this->responder,
             ),
             new OpenApiController($currentUser, $guard, $this->responder),
+            new WorkspaceChatController(
+                $currentUser,
+                new ListWorkspaceChatMessages($workspaceChatMessages, $guard),
+                new SendWorkspaceChatMessage($workspaceChatMessages, $guard),
+                $workspaceChatPresenter,
+                $this->responder,
+            ),
         );
     }
 }
