@@ -74,6 +74,7 @@ final readonly class TenancyRouter
         private InvitationController $invitations,
         private TrialCreditController $trialCredits,
         private OpenApiController $docs,
+        private WorkspaceChatController $workspaceChat,
     ) {
     }
 
@@ -174,6 +175,8 @@ final readonly class TenancyRouter
             $method === 'GET' && $this->isActivity($segments) => $this->activity->show($request, $this->workspaceId($segments)),
             $method === 'GET' && $this->isSnapshot($segments) => $this->snapshots->show($request, $this->workspaceId($segments)),
             $method === 'GET' && $this->isUsage($segments) => $this->usage->show($request, $this->workspaceId($segments)),
+            $method === 'GET' && $this->isWorkspaceChatMessages($segments) => $this->workspaceChat->messages($request, $this->workspaceId($segments)),
+            $method === 'POST' && $this->isWorkspaceChatMessages($segments) => $this->workspaceChat->send($request, $this->workspaceId($segments)),
             $method === 'POST' && $this->isIssueRuns($segments) => $this->runHistory->request($request, $this->workspaceId($segments), $this->issueKey($segments)),
             $method === 'GET' && $this->isIssueRuns($segments) => $this->runHistory->list($request, $this->workspaceId($segments), $this->issueKey($segments)),
             $method === 'GET' && $this->isTeams($segments) => $this->teams->list($request, $this->workspaceId($segments)),
@@ -606,6 +609,16 @@ final readonly class TenancyRouter
             && $segments[0] === 'api'
             && $segments[1] === 'workspaces'
             && $segments[3] === 'usage';
+    }
+
+    /** @param list<string> $segments */
+    private function isWorkspaceChatMessages(array $segments): bool
+    {
+        return count($segments) === 5
+            && $segments[0] === 'api'
+            && $segments[1] === 'workspaces'
+            && $segments[3] === 'chat'
+            && $segments[4] === 'messages';
     }
 
     /** @param list<string> $segments */

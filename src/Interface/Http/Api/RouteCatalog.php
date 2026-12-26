@@ -83,6 +83,8 @@ final class RouteCatalog
             new RouteDefinition('GET', '/api/workspaces/{workspace}/activity', 'activity.show', RouteAuth::Member, 'Read activity', 'Activity'),
             new RouteDefinition('GET', '/api/workspaces/{workspace}/snapshot', 'snapshots.show', RouteAuth::Member, 'Read snapshot', 'Snapshots'),
             new RouteDefinition('GET', '/api/workspaces/{workspace}/usage', 'usage.show', RouteAuth::Member, 'Read usage', 'Usage'),
+            new RouteDefinition('GET', '/api/workspaces/{workspace}/chat/messages', 'workspaceChat.messages', RouteAuth::Member, 'List workspace chat messages', 'Chat'),
+            new RouteDefinition('POST', '/api/workspaces/{workspace}/chat/messages', 'workspaceChat.send', RouteAuth::Member, 'Send workspace chat message', 'Chat'),
             new RouteDefinition('POST', '/api/workspaces/{workspace}/issues/{issueKey}/runs', 'runHistory.request', RouteAuth::Manager, 'Request issue run', 'Runs'),
             new RouteDefinition('GET', '/api/workspaces/{workspace}/issues/{issueKey}/runs', 'runHistory.list', RouteAuth::Manager, 'List runs', 'Runs'),
             new RouteDefinition('GET', '/api/workspaces/{workspace}/teams', 'teams.list', RouteAuth::Member, 'List teams', 'Teams'),
