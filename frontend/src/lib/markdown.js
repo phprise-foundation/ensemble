@@ -39,9 +39,9 @@ function inline(value) {
   })
   text = text.replace(/\*\*\*([^*]+)\*\*\*/g, '<strong><em>$1</em></strong>')
   text = text.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-  text = text.replace(/__([^_]+)__/g, '<strong>$1</strong>')
+  text = text.replace(/(^|[^\w])__([^_\n]+)__(?!\w)/g, '$1<strong>$2</strong>')
   text = text.replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>')
-  text = text.replace(/(^|[^_])_([^_\n]+)_/g, '$1<em>$2</em>')
+  text = text.replace(/(^|[^\w])_([^_\n]+)_(?!\w)/g, '$1<em>$2</em>')
   text = text.replace(/~~([^~]+)~~/g, '<del>$1</del>')
 
   return text.replace(new RegExp(`${TOKEN}(\\d+)${TOKEN}`, 'g'), (_, index) => tokens[Number(index)] ?? '')

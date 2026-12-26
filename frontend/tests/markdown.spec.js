@@ -72,6 +72,13 @@ describe('markdown renderer', () => {
     expect(html).toBe('<p>Run EWS-9 now</p>')
     expect(html).not.toContain('<code>')
   })
+
+  it('does not treat underscores inside identifiers as emphasis', () => {
+    const html = renderMarkdown('window.__kan85Xss = true')
+
+    expect(html).toBe('<p>window.__kan85Xss = true</p>')
+    expect(html).not.toContain('<strong>')
+  })
 })
 
 describe('markdown typography', () => {

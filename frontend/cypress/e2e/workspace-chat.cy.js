@@ -390,10 +390,12 @@ describe('chat por workspace', () => {
     openChat()
     cy.get('[data-testid="chat-error"]').should('not.exist')
 
-    cy.request({
-      method: 'DELETE',
-      url: `/api/workspaces/${workspace}/members/${userId}`,
-      headers: authorization(adminToken),
+    cy.then(() => {
+      cy.request({
+        method: 'DELETE',
+        url: `/api/workspaces/${workspace}/members/${userId}`,
+        headers: authorization(adminToken),
+      })
     })
 
     selectWorkspace(() => workspace)
