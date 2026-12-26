@@ -52,7 +52,7 @@ final class OpenApiDocsApiTest extends TestCase
             $chatGet['responses']['200']['content']['application/json']['schema']['$ref'],
         );
         self::assertSame(
-            ['200', '401', '403', '404', '422'],
+            [200, 401, 404, 422],
             array_keys($chatGet['responses']),
         );
         self::assertSame(
@@ -60,7 +60,7 @@ final class OpenApiDocsApiTest extends TestCase
             $chatPost['responses']['201']['content']['application/json']['schema']['$ref'],
         );
         self::assertSame(
-            ['201', '401', '403', '404', '422'],
+            [201, 401, 404, 422],
             array_keys($chatPost['responses']),
         );
         self::assertSame(

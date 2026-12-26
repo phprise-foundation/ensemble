@@ -3,6 +3,22 @@
 > Reference for the board **Copilot** (the always-on chat agent embedded in the
 > UI). Keep this in sync with `STATE.md` and `ROADMAP.md`.
 
+## Chat por workspace ≠ Copilot
+
+Não misture os dois chats:
+
+| | Copilot | Chat por workspace |
+|---|---|---|
+| Rotas | `GET/POST /api/chat` | `GET/POST /api/workspaces/{workspace}/chat/messages` |
+| Persistência | `JsonChatRepository` (arquivo JSON) | PostgreSQL/Doctrine (`workspace_chat_messages`) |
+| Escopo | histórico único do board | isolado por workspace e restrito a membros (`404` para não-membro) |
+| Agente/LLM | `ChatAgent` (`EchoChatAgent`/`HttpChatAgent`) | mensagens humanas, sem LLM |
+| UI | drawer do Copilot | aba **Chat** do painel inferior (`ChatPanel.vue`) |
+
+O restante deste documento descreve apenas o **Copilot**. O contrato, as
+decisões e a matriz de testes do chat por workspace estão em
+`docs/KAN-78-guide.md`.
+
 ## Overview
 
 The board exposes a Copilot conversation:

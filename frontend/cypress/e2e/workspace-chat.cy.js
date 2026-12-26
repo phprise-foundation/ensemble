@@ -1,4 +1,5 @@
 let adminToken
+const createdWorkspaces = []
 
 function authorization(token) {
   return { Authorization: `Bearer ${token}` }
@@ -13,6 +14,10 @@ function createWorkspace(name, prefix) {
       body: { name, prefix },
     })
     .its('body.workspace.id')
+    .then((id) => {
+      createdWorkspaces.push(id)
+      return id
+    })
 }
 
 function createUser(login, password, displayName) {
@@ -47,14 +52,21 @@ function openAs(token) {
 }
 
 function openChat() {
-  cy.get('.console-toggle').click()
+  cy.get('.console-toggle').then(($toggle) => {
+    if ($toggle.attr('aria-expanded') === 'false') {
+      cy.wrap($toggle).click()
+    }
+  })
   cy.get('#app-console').should('be.visible')
   cy.get('.console-tab').contains('Chat').click()
   cy.get('[data-testid="chat-panel"]').should('be.visible')
 }
 
 function selectWorkspace(workspaceId) {
-  cy.get('select.workspace-switch').should('be.visible').select(workspaceId)
+  cy.then(() => {
+    const resolved = typeof workspaceId === 'function' ? workspaceId() : workspaceId
+    cy.get('select.workspace-switch').should('be.visible').select(resolved)
+  })
 }
 
 function seedMessage(workspaceId, token, body) {
@@ -106,6 +118,18 @@ describe('chat por workspace', () => {
 
   beforeEach(() => {
     cy.viewport(1280, 800)
+  })
+
+  afterEach(() => {
+    const workspaces = createdWorkspaces.splice(0)
+    workspaces.forEach((workspace) => {
+      cy.request({
+        method: 'DELETE',
+        url: `/api/workspaces/${workspace}`,
+        headers: authorization(adminToken),
+        failOnStatusCode: false,
+      })
+    })
   })
 
   it('mostra para outro membro a mensagem enviada com autor e horário após reabrir e recarregar', () => {
@@ -178,7 +202,7 @@ describe('chat por workspace', () => {
       .then(() => seedMessages(workspaceB, adminToken, numberedBodies('B', 1, 2)))
       .then(() => openAs(adminToken))
 
-    selectWorkspace(workspaceA)
+    selectWorkspace(() => workspaceA)
     openChat()
     cy.get('[data-testid="chat-message"]').should('have.length', 20)
     cy.get('[data-testid="chat-older"]').should('be.visible')
@@ -189,13 +213,13 @@ describe('chat por workspace', () => {
     cy.get('[data-testid="chat-older"]').should('not.exist')
     messageBodies().should('deep.equal', numberedBodies('A', 1, 22))
 
-    selectWorkspace(workspaceB)
+    selectWorkspace(() => workspaceB)
     cy.get('[data-testid="chat-message"]').should('have.length', 2)
     cy.get('[data-testid="chat-older"]').should('not.exist')
     cy.get('[data-testid="chat-feed"]').should('not.contain.text', 'A-')
     messageBodies().should('deep.equal', numberedBodies('B', 1, 2))
 
-    selectWorkspace(workspaceA)
+    selectWorkspace(() => workspaceA)
     cy.get('[data-testid="chat-message"]').should('have.length', 20)
     cy.get('[data-testid="chat-older"]').should('be.visible')
     cy.get('[data-testid="chat-feed"]').should('not.contain.text', 'B-')
@@ -212,7 +236,7 @@ describe('chat por workspace', () => {
       })
       .then(() => openAs(adminToken))
 
-    selectWorkspace(workspace)
+    selectWorkspace(() => workspace)
     openChat()
     cy.get('[data-testid="chat-message"]').should('have.length', 20)
     cy.get('[data-testid="chat-older"]').should('be.visible')
@@ -243,7 +267,7 @@ describe('chat por workspace', () => {
         return openAs(adminToken)
       })
 
-    selectWorkspace(workspace)
+    selectWorkspace(() => workspace)
     openChat()
     cy.get('[data-testid="chat-empty"]').should('be.visible')
 
@@ -307,7 +331,7 @@ describe('chat por workspace', () => {
       })
       .then(() => openAs(adminToken))
 
-    selectWorkspace(workspace)
+    selectWorkspace(() => workspace)
     openChat()
     cy.get('[data-testid="chat-message"]').should('have.length', 1)
 
@@ -357,7 +381,7 @@ describe('chat por workspace', () => {
       .then(() => loginAs('kan85carla', 'carla12345'))
       .then((token) => {
         carlaToken = token
-        openAs(carlaToken)
+        return openAs(carlaToken)
       })
 
     cy.e2eContext().then((context) => {
@@ -372,7 +396,7 @@ describe('chat por workspace', () => {
       headers: authorization(adminToken),
     })
 
-    selectWorkspace(workspace)
+    selectWorkspace(() => workspace)
     cy.get('[data-testid="chat-error"]')
       .should('be.visible')
       .and('contain.text', 'Não foi possível acessar o chat')

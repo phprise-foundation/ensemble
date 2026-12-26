@@ -53,7 +53,7 @@ final class OpenApiSpecTest extends TestCase
             $get['responses']['200']['content']['application/json']['schema']['$ref'],
         );
         self::assertSame(
-            ['200', '401', '403', '404', '422'],
+            [200, 401, 404, 422],
             array_keys($get['responses']),
         );
         self::assertSame(
@@ -65,7 +65,7 @@ final class OpenApiSpecTest extends TestCase
             $post['responses']['201']['content']['application/json']['schema']['$ref'],
         );
         self::assertSame(
-            ['201', '401', '403', '404', '422'],
+            [201, 401, 404, 422],
             array_keys($post['responses']),
         );
         self::assertSame(
