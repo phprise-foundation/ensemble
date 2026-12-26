@@ -79,9 +79,14 @@ jobs:
           docker image prune -f --filter "until=168h" >/dev/null
           EOS
 
+  production-smoke:
+    needs: vps
+    uses: ./.github/workflows/production-smoke.yml
+    secrets: inherit
+
   release:
     runs-on: ubuntu-latest
-    needs: vps
+    needs: [vps, production-smoke]
     steps:
       - uses: actions/checkout@v4
       - name: GitHub release

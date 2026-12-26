@@ -1,0 +1,38 @@
+name: Production smoke
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_call:
+    secrets:
+      ENSEMBLE_SMOKE_TOKEN:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CYPRESS_INSTALL_BINARY: "0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install frontend dependencies
+        run: npm ci --no-audit --no-fund
+        working-directory: frontend
+      - name: Check system Chrome
+        run: google-chrome --version
+      - name: Run production smoke
+        env:
+          ENSEMBLE_BASE_URL: https://ensemble.phprise.org
+          ENSEMBLE_SMOKE_TOKEN: ${{ secrets.ENSEMBLE_SMOKE_TOKEN }}
+        run: npm run test:smoke:prod
+        working-directory: frontend

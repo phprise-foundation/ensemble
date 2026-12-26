@@ -3,6 +3,22 @@ on:
   pull_request:
 
 jobs:
+  regression-policy:
+    if: ${{ !contains(github.event.pull_request.labels.*.name, 'no-user-flow-change') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Require regression test for changed flows
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: node frontend/scripts/check-regression-tests.mjs
+
   frontend:
     runs-on: ubuntu-latest
     services:

@@ -1,5 +1,26 @@
 # STATE
 
+## Política de regressão e smoke de produção (2026-12-26)
+
+- **Regra obrigatória:** todo fluxo de usuário novo ou alterado deve incluir ou
+  corrigir um teste de regressão compatível no mesmo PR; migrações exigem teste
+  de integração que rode a migração e leia o resultado pelo caminho do usuário.
+  O CI aplica a checagem em `frontend/scripts/check-regression-tests.mjs`;
+  exceções sem impacto de fluxo usam a label `no-user-flow-change`.
+- **Smoke de produção:** suite Playwright em `frontend/prod-smoke/smoke.pw.js`
+  (`npm run test:smoke:prod`) valida health + runner online, login inválido sem
+  5xx, tela de login sem erros e, com `ENSEMBLE_SMOKE_TOKEN`, snapshot 200 e
+  workspace visível no sidebar. Roda no release após o deploy, a cada 30 min e
+  manualmente.
+- **Estudo de ferramenta:** benchmark local de um smoke de login deu
+  Playwright 1.66 + Chrome do sistema em 1,71 s / 219 MB contra Cypress 16.2 +
+  Electron em 7,16 s / 534 MB. Decisão: Playwright para smoke e novos fluxos;
+  Cypress legado permanece e será migrado quando o fluxo for tocado.
+  Detalhes em `docs/REGRESSION_TESTING.md`.
+- **Regressão do bug de produção:** `SnapshotApiTest` agora grava uma transição
+  legada com `actor='system'` e exige snapshot 200 com o ator hidratado como
+  `agent`.
+
 ## Correção de transições legadas com actor system (2026-12-26)
 
 - **Causa:** a `ReworkWorkflowMigration` gravava `actor='system'` nas

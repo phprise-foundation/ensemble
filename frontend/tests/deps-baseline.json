@@ -6,6 +6,7 @@
     "vue-router"
   ],
   "devDependencies": [
+    "@playwright/test",
     "@vitejs/plugin-vue",
     "@vue/test-utils",
     "cypress",

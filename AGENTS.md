@@ -106,6 +106,9 @@ mandatory. In short:
 - Run static analysis with `vendor/bin/psalm`.
 - A feature is only done when it has a test that exercises it **as a caller would
   use it** (a service call or an HTTP request), not merely "it didn't throw".
+  Every new or changed user flow must include or fix its compatible regression
+  test, and production smoke must stay green; see
+  [`docs/REGRESSION_TESTING.md`](docs/REGRESSION_TESTING.md).
 - Before writing infrastructure by hand, check whether `phprise/common` or
   `guzzlehttp/psr7` already cover the case.
 
