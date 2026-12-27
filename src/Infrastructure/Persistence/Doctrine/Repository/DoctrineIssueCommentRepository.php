@@ -77,6 +77,10 @@ final readonly class DoctrineIssueCommentRepository implements IssueCommentRepos
             ->getQuery()
             ->getResult();
 
+        if ($records === []) {
+            return new AgentCommentFeed([], $cursor);
+        }
+
         return $this->feedFrom($records);
     }
 

@@ -172,7 +172,12 @@ final class ConsoleFeedApiTest extends TestCase
         $empty = $this->feedData(['after' => $incremental['cursor']]);
 
         self::assertSame([], $empty['comments']);
-        self::assertSame('0', $empty['cursor']);
+        self::assertSame($incremental['cursor'], $empty['cursor']);
+
+        $stillEmpty = $this->feedData(['after' => $empty['cursor']]);
+
+        self::assertSame([], $stillEmpty['comments']);
+        self::assertSame($incremental['cursor'], $stillEmpty['cursor']);
     }
 
     public function testRejectsUnauthenticatedRequestsWith401(): void
