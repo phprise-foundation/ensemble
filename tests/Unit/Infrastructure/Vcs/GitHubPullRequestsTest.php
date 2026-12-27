@@ -23,6 +23,7 @@ use App\Domain\Vcs\BaseBranch;
 use App\Domain\Vcs\GitHubSlug;
 use App\Domain\Vcs\GitRepository;
 use App\Domain\Vcs\GitRepositoryId;
+use App\Domain\Vcs\PrivacyMode;
 use App\Domain\Vcs\Provider;
 use App\Domain\Runner\CommitMessage;
 use App\Domain\Vcs\RepositoryUrl;
@@ -105,6 +106,56 @@ final class GitHubPullRequestsTest extends TestCase
         self::assertSame('feat(Kaio/APP-1): Ship the runner', $this->http->requests[1]['payload']['title']);
         self::assertStringContainsString('Wire the automatic pull request.', $this->http->requests[1]['payload']['body']);
         self::assertStringContainsString('Agent: Kaio', $this->http->requests[1]['payload']['body']);
+    }
+
+    public function testCreatesAnAnonymousPullRequestWithoutInternalIdentity(): void
+    {
+        $this->repositories->repository = $this->repository();
+        $this->http->responses = [
+            new GitHubResponse(200, '[]'),
+            new GitHubResponse(201, '{"html_url":"https://github.com/acme/app/pull/7"}'),
+        ];
+        $workdir = new Workdir(
+            WorkdirId::generate(),
+            $this->workspaceId,
+            IssueId::generate(),
+            WorkdirKind::Repository,
+            $this->repositoryId,
+            'feat/ship-the-runner',
+            WorkdirState::Bound,
+            privacyMode: PrivacyMode::Anonymous,
+        );
+
+        $result = $this->client()->open($workdir, $this->issue, $this->message());
+
+        self::assertFalse($result->isFailed());
+        $payload = $this->http->requests[1]['payload'];
+        self::assertSame('feat: Ship the runner', $payload['title']);
+        self::assertSame('Ship the runner', $payload['body']);
+        $rendered = $payload['title'] . "\n" . $payload['body'];
+        foreach (['APP-1', 'Kaio', 'Coder', 'Agent', 'Role', 'Ensemble', 'kaio@'] as $forbidden) {
+            self::assertStringNotContainsString($forbidden, $rendered);
+        }
+    }
+
+    public function testSuppressesPullRequestCommentsInAnonymousMode(): void
+    {
+        $this->repositories->repository = $this->repository();
+        $workdir = new Workdir(
+            WorkdirId::generate(),
+            $this->workspaceId,
+            IssueId::generate(),
+            WorkdirKind::Repository,
+            $this->repositoryId,
+            'feat/ship-the-runner',
+            WorkdirState::Bound,
+            privacyMode: PrivacyMode::Anonymous,
+        );
+
+        $result = $this->client()->comment($workdir, 7, '**Kaio (Coder):** done');
+
+        self::assertTrue($result->ok);
+        self::assertCount(0, $this->http->requests);
     }
 
     public function testReusesAnExistingPullRequest(): void

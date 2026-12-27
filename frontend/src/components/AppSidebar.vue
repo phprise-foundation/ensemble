@@ -290,7 +290,7 @@ const PRIVACY_MODES = [
   { value: 'anonymous', label: 'Anonymous' },
 ]
 
-const PRIVACY_MODE_HINT = 'Applies to new work only; existing artifacts are not rewritten.'
+const PRIVACY_MODE_HINT = 'Applies to new work only; existing artifacts are not rewritten. Anonymous sources need an automation/bot token: branches, commits, PRs and merges are neutral, but the provider token owner still authors PRs and comments.'
 
 const secretOptions = () => [
   { value: '', label: 'None' },

@@ -1379,6 +1379,45 @@ final class RunnerSweepTest extends TestCase
         self::assertSame('succeeded', $runs[0]->state()->value);
     }
 
+    public function testAnonymousSweepPublishesNeutralMessageAndKeepsBoardComments(): void
+    {
+        $this->attachPending(PrivacyMode::Anonymous);
+        $this->executor->comments = ['A refinement from the coder'];
+
+        $this->sweep();
+
+        self::assertCount(1, $this->vcs->messages);
+        $message = $this->vcs->messages[0];
+        self::assertSame('feat: Ship the runner', $message->subject());
+        self::assertSame('', $message->body());
+        self::assertSame('Automation', $message->authorName());
+        self::assertSame('automation@noreply.invalid', $message->authorEmail());
+        self::assertSame(['KAN-1'], $this->pullRequests->opened);
+        self::assertSame([], $this->pullRequests->commented);
+        self::assertCount(1, $this->comments->forIssue($this->workspaceId, $this->issue->id()));
+    }
+
+    public function testAnonymousSweepBlocksPublishWhenInternalFilesChange(): void
+    {
+        $this->attachPending(PrivacyMode::Anonymous);
+        $path = $this->paths->path($this->workspaceId, $this->workdirId);
+        mkdir($path . '/.ens', 0775, true);
+        file_put_contents($path . '/.ens/rules.md', 'internal');
+
+        try {
+            $this->sweep();
+
+            self::assertSame([], $this->vcs->publishedBranches);
+            self::assertSame([], $this->pullRequests->opened);
+            $run = $this->runs->forIssue($this->workspaceId, $this->issue->id())[0];
+            self::assertSame('failed', $run->state()->value);
+            self::assertStringContainsString('.ens', (string) $run->reason());
+        } finally {
+            unlink($path . '/.ens/rules.md');
+            rmdir($path . '/.ens');
+        }
+    }
+
     public function testAlreadyStartedArtifactsKeepTheirPrivacyModeAndBranch(): void
     {
         $repository = $this->repository(PrivacyMode::Anonymous);
@@ -2314,6 +2353,9 @@ final class RecordedPullRequests implements PullRequests
     /** @var list<string> */
     public array $opened = [];
 
+    /** @var list<CommitMessage> */
+    public array $openedMessages = [];
+
     public ?string $failure = null;
 
     /** @var list<string> */
@@ -2323,6 +2365,7 @@ final class RecordedPullRequests implements PullRequests
     public function open(Workdir $workdir, Issue $issue, CommitMessage $message): PullRequestResult
     {
         $this->opened[] = $issue->key()->value();
+        $this->openedMessages[] = $message;
 
         return $this->failure === null
             ? PullRequestResult::opened('https://github.com/acme/app/pull/1')

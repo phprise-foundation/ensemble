@@ -25,6 +25,12 @@ const providers = [
       The token value is encrypted and never displayed again.
     </p>
 
+    <p class="muted pad">
+      <strong>Anonymous delivery still acts as the token owner:</strong> Git commits use neutral author/committer
+      metadata, but pull requests and comments are authored by the account that owns the token. For anonymous
+      sources, use a dedicated automation/bot account token; Ensemble does not spoof the provider identity.
+    </p>
+
     <div class="integration-tabs pad">
       <button
         v-for="item in providers"

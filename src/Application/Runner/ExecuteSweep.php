@@ -31,7 +31,7 @@ use App\Domain\Runner\AgentExecutor;
 use App\Domain\Runner\AgentOutcome;
 use App\Domain\Runner\AgentOutcomeType;
 use App\Domain\Runner\AgentRunContext;
-use App\Domain\Runner\CommitMessage;
+use App\Domain\Runner\DeliveryPolicy;
 use App\Domain\Runner\ExecutionFailureKind;
 use App\Domain\Model\ModelCatalog;
 use App\Domain\Model\ModelDefinition;
@@ -809,6 +809,7 @@ final readonly class ExecuteSweep
         @unlink($descriptionPath);
         $failure = null;
         $workPublished = false;
+        $deliveryBlocked = false;
         $createdChildren = 0;
         if ($outcome->ok && $this->childIssues !== null) {
             try {
@@ -833,23 +834,32 @@ final readonly class ExecuteSweep
                     $outcome = Outcome::failed('blocked: ' . $blocked->reason());
                     $failure = ['run blocked', $blocked->reason()];
                 } else {
-                    $commit = CommitMessage::forAgent($issue, $agent, $role, $status, $workdir->branch()?->value() ?? '');
-                    $published = $this->vcs->publish($workdir, $workdirPath, $commit);
-                    if (! $published->ok) {
-                        $outcome = Outcome::failed('the branch was not published: ' . $published->message);
+                    $blockedPath = $this->blockedInternalPath($workdir, $workdirPath);
+                    if ($blockedPath !== null) {
+                        $outcome = Outcome::failed('anonymous delivery blocked internal files: ' . $blockedPath);
+                        $failure = ['internal files changed', 'Anonymous delivery cannot change internal files: ' . $blockedPath];
+                        $deliveryBlocked = true;
                     } else {
-                        $workPublished = true;
-                        if ($workdir->ownerIssueId()->value() !== $issue->id()->value()) {
-                            $this->advance->afterRun($agent, $issue);
+                        $policy = DeliveryPolicy::forWorkdir($workdir);
+                        $branch = $workdir->branch()?->value() ?? '';
+                        $commit = $policy->commit($issue, $agent, $role, $status, $branch);
+                        $published = $this->vcs->publish($workdir, $workdirPath, $commit);
+                        if (! $published->ok) {
+                            $outcome = Outcome::failed('the branch was not published: ' . $published->message);
                         } else {
-                            $delivery = $this->pullRequests->open($workdir, $issue, $commit);
-                            if ($delivery->isFailed()) {
-                                $outcome = Outcome::failed($delivery->message());
-                            } else {
-                                if ($delivery->url() !== null) {
-                                    $run->attachPullRequest($delivery->url());
-                                }
+                            $workPublished = true;
+                            if ($workdir->ownerIssueId()->value() !== $issue->id()->value()) {
                                 $this->advance->afterRun($agent, $issue);
+                            } else {
+                                $delivery = $this->pullRequests->open($workdir, $issue, $commit);
+                                if ($delivery->isFailed()) {
+                                    $outcome = Outcome::failed($delivery->message());
+                                } else {
+                                    if ($delivery->url() !== null) {
+                                        $run->attachPullRequest($delivery->url());
+                                    }
+                                    $this->advance->afterRun($agent, $issue);
+                                }
                             }
                         }
                     }
@@ -880,6 +890,7 @@ final readonly class ExecuteSweep
 
         if ($capabilities->implement()
             && ! $workPublished
+            && ! $deliveryBlocked
             && $workdir->kind() === WorkdirKind::Repository
             && $workdir->state() !== WorkdirState::Conflict
         ) {
@@ -1013,9 +1024,7 @@ final readonly class ExecuteSweep
         if ($branch === null) {
             return;
         }
-        $message = CommitMessage::system(
-            CommitMessage::typeForBranch($branch) . '(' . $issue->key()->value() . '): ' . $issue->summary(),
-        );
+        $message = DeliveryPolicy::forWorkdir($workdir)->deliveryCommit($issue, $branch);
         $delivery = $this->pullRequests->open($workdir, $issue, $message);
         if ($delivery->url() !== null) {
             $run->attachPullRequest($delivery->url());
@@ -1463,10 +1472,86 @@ final readonly class ExecuteSweep
         return $path;
     }
 
+    private function blockedInternalPath(Workdir $workdir, string $path): ?string
+    {
+        if ($workdir->privacyMode() !== PrivacyMode::Anonymous) {
+            return null;
+        }
+        if (file_exists($path . '/.git')) {
+            return $this->gitInternalPath($path);
+        }
+
+        return $this->rootInternalPath($path);
+    }
+
+    private function rootInternalPath(string $path): ?string
+    {
+        foreach (['.ens', '.ensemble', '.agents', 'AGENTS.md', 'ENSEMBLE.md'] as $name) {
+            if (file_exists($path . '/' . $name)) {
+                return $name;
+            }
+        }
+
+        return null;
+    }
+
+    private function gitInternalPath(string $path): ?string
+    {
+        $pipe = proc_open(
+            ['git', '-c', 'safe.directory=*', 'status', '--porcelain', '--untracked-files=all'],
+            [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+            $pipes,
+            $path,
+            ['GIT_TERMINAL_PROMPT' => '0', 'HOME' => (string) getenv('HOME'), 'PATH' => (string) getenv('PATH')],
+        );
+        if ($pipe === false) {
+            return '.git';
+        }
+        $stdout = stream_get_contents($pipes[1]);
+        $stderr = stream_get_contents($pipes[2]);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+        proc_close($pipe);
+        foreach (explode("\n", ($stdout === false ? '' : $stdout) . ($stderr === false ? '' : $stderr)) as $line) {
+            $file = $this->changedFile($line);
+            if ($file !== null && $this->isInternalPath($file)) {
+                return $file;
+            }
+        }
+
+        return null;
+    }
+
+    private function changedFile(string $line): ?string
+    {
+        if (strlen($line) < 4) {
+            return null;
+        }
+        $file = trim(substr($line, 3));
+        $arrow = strrpos($file, ' -> ');
+        if ($arrow !== false) {
+            $file = trim(substr($file, $arrow + 4));
+        }
+
+        return trim($file, '"');
+    }
+
+    private function isInternalPath(string $path): bool
+    {
+        $parts = explode('/', str_replace('\\', '/', $path));
+        foreach (['.ens', '.ensemble', '.agents', 'AGENTS.md', 'ENSEMBLE.md'] as $name) {
+            if (in_array($name, $parts, true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /** @param list<string> $bodies */
     private function mirrorComments(Workdir $workdir, Run $run, array $bodies): void
     {
-        if ($bodies === []) {
+        if ($bodies === [] || ! DeliveryPolicy::forWorkdir($workdir)->commentsAllowed()) {
             return;
         }
 

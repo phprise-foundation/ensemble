@@ -20,11 +20,12 @@ use App\Domain\Kanban\IssueKey;
 use App\Domain\Kanban\Status;
 use App\Domain\Kanban\Workdir;
 use App\Domain\Kanban\StatusType;
-use App\Domain\Runner\CommitMessage;
+use App\Domain\Runner\DeliveryPolicy;
 use App\Domain\Team\AgentId;
 use App\Domain\Tenancy\User;
 use App\Domain\Tenancy\WorkspaceId;
 use App\Domain\Vcs\MergeResult;
+use App\Domain\Vcs\PrivacyMode;
 use App\Domain\Vcs\PullRequests;
 use App\Domain\Vcs\PullRequestState;
 
@@ -80,12 +81,11 @@ final readonly class MergePullRequest
         $target = $this->doneStatus($workspaceId, $issue);
 
         $branch = $workdir->branch()?->value() ?? '';
-        $mergeTitle = $this->mergeCommitTitle($issue, $implementerName, $branch, $number);
-        $mergeBody = implode("\n", [
-            'Implemented by: ' . $implementerName,
-            'Merged by: ' . $actor->login()->value(),
-            'Issue: ' . $issue->key()->value(),
-        ]);
+        $policy = DeliveryPolicy::forWorkdir($workdir);
+        $mergeTitle = $workdir->privacyMode() === PrivacyMode::Anonymous
+            ? $policy->mergeTitle($issue, $implementerName, $branch, $number)
+            : $this->mergeCommitTitle($issue, $implementerName, $branch, $number);
+        $mergeBody = $policy->mergeBody($issue, $implementerName, $actor->login()->value());
         $merge = $this->pullRequests->merge($workdir, $number, $method, $mergeTitle, $mergeBody);
         if ($merge->isFailed()) {
             throw new ConflictException($this->mergeFailure($merge, $url));
@@ -199,11 +199,7 @@ final readonly class MergePullRequest
 
     private function mergeCommitTitle(Issue $issue, string $implementerName, string $branch, int $number): string
     {
-        return mb_substr(
-            CommitMessage::typeForBranch($branch) . '(' . $implementerName . '/' . $issue->key()->value() . '): ' . $issue->summary() . ' (#' . $number . ')',
-            0,
-            240,
-        );
+        return DeliveryPolicy::default()->mergeTitle($issue, $implementerName, $branch, $number);
     }
 
     /** @return array{0: string, 1: AgentId} */
@@ -218,9 +214,7 @@ final readonly class MergePullRequest
             }
         }
         $branch = $workdir->branch()?->value() ?? '';
-        $message = CommitMessage::system(
-            CommitMessage::typeForBranch($branch) . '(' . $issue->key()->value() . '): ' . $issue->summary(),
-        );
+        $message = DeliveryPolicy::forWorkdir($workdir)->deliveryCommit($issue, $branch);
         $opened = $this->pullRequests->open($workdir, $issue, $message);
         if ($opened->url() === null) {
             throw new ValidationException(
