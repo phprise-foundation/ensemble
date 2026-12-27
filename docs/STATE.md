@@ -1,5 +1,26 @@
 # STATE
 
+## Privacidade por origem e entrega anônima (2026-12-27)
+
+- **Decisão:** o modo de privacidade (`default` | `anonymous`) é propriedade da
+  source/repositório conectado; sem configuração vale `default`. No primeiro
+  início de qualquer etapa do workdir (sweep normal ou run solicitado), o runner
+  congela `privacyMode` e a branch no workdir antes de preparar a branch; etapas
+  derivadas herdam o mesmo snapshot e a mudança de source só vale para novos
+  trabalhos. Em modo anônimo, branch, commits (autor/committer
+  `Automation <automation@noreply.invalid>`), PR, merge e comentários seguem o
+  contrato neutro de `DeliveryPolicy`, sem identidade humana/interna; o quadro
+  interno (comentários, histórico, runs) é preservado e arquivos internos
+  (`.ens`, `.ensemble`, `.agents`, `AGENTS.md`, `ENSEMBLE.md`) não podem ser
+  criados/alterados (bloqueio visível). PRs e comentários no GitHub continuam
+  atribuídos ao dono do token, por isso origens anônimas exigem credencial de
+  automação/bot; reescrita de histórico fica fora de escopo. Implementação em
+  KAN-87/KAN-88; contrato, BDD e cobertura documentados em `docs/KAN-67-guide.md`
+  (KAN-89).
+- **Próximo passo:** revisar e aprovar a KAN-89 no fluxo normal do board e
+  seguir com as pendências da entrega (ex.: PAT → GitHub App e inbound PR
+  comment mirroring), sem reabrir o contrato congelado.
+
 ## Política de regressão e smoke de produção (2026-12-26)
 
 - **Regra obrigatória:** todo fluxo de usuário novo ou alterado deve incluir ou

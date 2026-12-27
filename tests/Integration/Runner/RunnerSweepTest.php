@@ -1414,6 +1414,11 @@ final class RunnerSweepTest extends TestCase
         self::assertSame(['KAN-1'], $this->pullRequests->opened);
         self::assertSame([], $this->pullRequests->commented);
         self::assertCount(1, $this->comments->forIssue($this->workspaceId, $this->issue->id()));
+        $events = new DoctrineIssueEventRepository($this->entityManager, new IssueEventRecordMapper());
+        $history = $events->forIssue($this->workspaceId, $this->issue->id());
+        $commentEvents = array_values(array_filter($history, static fn($event): bool => $event->type() === IssueEventType::Comment));
+        self::assertCount(1, $commentEvents);
+        self::assertSame('Kaio', $commentEvents[0]->actor());
     }
 
     public function testAnonymousSweepBlocksPublishWhenInternalFilesChange(): void

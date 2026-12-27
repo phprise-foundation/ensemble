@@ -226,7 +226,13 @@ Gates:
    read model behind the real-time board and console agent monitor. UI slice
    (2026-11-02): Ensemble brand/logo, safe Markdown renderer and full-width
    Markdown editor across every multi-line field, and merge-conflict branch
-   sync (Update/Keep branch/Keep base) from the issue panel. Open: inbound PR
+   sync (Update/Keep branch/Keep base) from the issue panel. Privacy by source
+   (default/anonymous mode, workdir snapshot at first stage, neutral external
+   artifacts, preserved internal board, blocked internal files) landed in
+   KAN-87/88 and is documented with its contract in `docs/KAN-67-guide.md`
+   (KAN-89); GitHub PR/comment authorship remains the token owner, so anonymous
+   sources need an automation/bot credential and history rewrite is out of
+   scope. Open: inbound PR
    comment mirroring, deploy/post-merge smoke, PAT vs GitHub App.
 5. **Use gate** — on a private GitHub repository, a configured agent delivers,
    reviews, merges and deploys with no manual API/terminal step; failures are
