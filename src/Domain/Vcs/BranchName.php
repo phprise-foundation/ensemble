@@ -20,14 +20,27 @@ final readonly class BranchName
         return self::forValues($issue->key(), $issue->summary(), $type);
     }
 
+    public static function forIssueInMode(Issue $issue, IssueType $type, PrivacyMode $mode): self
+    {
+        if ($mode === PrivacyMode::Anonymous) {
+            return new self(self::prefix($type) . '/' . self::slug($issue->summary()));
+        }
+
+        return self::forIssue($issue, $type);
+    }
+
     public static function forValues(IssueKey $key, string $summary, IssueType $type): self
+    {
+        return new self(self::prefix($type) . '/' . $key->value() . '-' . self::slug($summary));
+    }
+
+    private static function slug(string $summary): string
     {
         $ascii = function_exists('iconv') ? @iconv('UTF-8', 'ASCII//TRANSLIT', $summary) : false;
         $source = is_string($ascii) && $ascii !== '' ? $ascii : $summary;
         $slug = rtrim(substr(Slug::fromName($source)->value(), 0, 55), '-');
-        $slug = $slug === '' ? 'change' : $slug;
 
-        return new self(self::prefix($type) . '/' . $key->value() . '-' . $slug);
+        return $slug === '' ? 'change' : $slug;
     }
 
     public function value(): string

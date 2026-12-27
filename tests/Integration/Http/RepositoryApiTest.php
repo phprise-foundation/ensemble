@@ -188,6 +188,121 @@ final class RepositoryApiTest extends TestCase
         self::assertSame(403, $write->getStatusCode());
     }
 
+    public function testPrivacyModeDefaultsToDefaultAndCanBeChanged(): void
+    {
+        $created = $this->app->json($this->app->handle($this->app->request(
+            'POST',
+            $this->repositoryPath(),
+            [
+                'name' => 'App',
+                'provider' => 'github',
+                'url' => 'https://github.com/acme/app.git',
+                'privacyMode' => 'anonymous',
+            ],
+            $this->adminToken,
+        )), 201);
+        $repository = $created['repository'];
+        self::assertSame('anonymous', $repository['privacyMode']);
+
+        $preserved = $this->app->json($this->app->handle($this->app->request(
+            'PATCH',
+            $this->repositoryPath() . '/' . $repository['id'],
+            ['name' => 'App monorepo'],
+            $this->adminToken,
+        )));
+        self::assertSame('anonymous', $preserved['repository']['privacyMode']);
+
+        $updated = $this->app->json($this->app->handle($this->app->request(
+            'PATCH',
+            $this->repositoryPath() . '/' . $repository['id'],
+            ['privacyMode' => 'default'],
+            $this->adminToken,
+        )));
+        self::assertSame('default', $updated['repository']['privacyMode']);
+
+        $default = $this->app->json($this->app->handle($this->app->request(
+            'POST',
+            $this->repositoryPath(),
+            [
+                'name' => 'Second',
+                'provider' => 'github',
+                'url' => 'https://github.com/acme/second.git',
+            ],
+            $this->adminToken,
+        )), 201);
+        self::assertSame('default', $default['repository']['privacyMode']);
+    }
+
+    public function testRejectsInvalidPrivacyModeWithField(): void
+    {
+        $values = ['private', null, 123, true];
+        foreach ($values as $value) {
+            $response = $this->app->handle($this->app->request(
+                'POST',
+                $this->repositoryPath(),
+                [
+                    'name' => 'App ' . md5(var_export($value, true)),
+                    'provider' => 'github',
+                    'url' => 'https://github.com/acme/app.git',
+                    'privacyMode' => $value,
+                ],
+                $this->adminToken,
+            ));
+            self::assertSame(422, $response->getStatusCode());
+            self::assertSame('privacyMode', $this->app->json($response, 422)['field']);
+        }
+
+        $id = $this->createRepository('App');
+        $patch = $this->app->handle($this->app->request(
+            'PATCH',
+            $this->repositoryPath() . '/' . $id,
+            ['privacyMode' => 'private'],
+            $this->adminToken,
+        ));
+        self::assertSame(422, $patch->getStatusCode());
+        self::assertSame('privacyMode', $this->app->json($patch, 422)['field']);
+    }
+
+    public function testPrivacyModesAreIsolatedBetweenRepositories(): void
+    {
+        $first = $this->app->json($this->app->handle($this->app->request(
+            'POST',
+            $this->repositoryPath(),
+            [
+                'name' => 'First',
+                'provider' => 'github',
+                'url' => 'https://github.com/acme/first.git',
+                'privacyMode' => 'anonymous',
+            ],
+            $this->adminToken,
+        )), 201)['repository'];
+        $second = $this->app->json($this->app->handle($this->app->request(
+            'POST',
+            $this->repositoryPath(),
+            [
+                'name' => 'Second',
+                'provider' => 'github',
+                'url' => 'https://github.com/acme/second.git',
+                'privacyMode' => 'anonymous',
+            ],
+            $this->adminToken,
+        )), 201)['repository'];
+
+        $this->app->json($this->app->handle($this->app->request(
+            'PATCH',
+            $this->repositoryPath() . '/' . $first['id'],
+            ['privacyMode' => 'default'],
+            $this->adminToken,
+        )));
+        $reloaded = $this->app->json($this->app->handle($this->app->request(
+            'GET',
+            $this->repositoryPath() . '/' . $second['id'],
+            [],
+            $this->adminToken,
+        )));
+        self::assertSame('anonymous', $reloaded['repository']['privacyMode']);
+    }
+
     private function createWorkspace(string $name, string $prefix): string
     {
         $data = $this->app->json($this->app->handle($this->app->request(

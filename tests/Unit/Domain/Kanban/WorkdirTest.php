@@ -14,6 +14,7 @@ use App\Domain\Kanban\WorkdirState;
 use App\Domain\Tenancy\WorkspaceId;
 use App\Domain\Vcs\BaseBranch;
 use App\Domain\Vcs\GitRepositoryId;
+use App\Domain\Vcs\PrivacyMode;
 use PHPUnit\Framework\TestCase;
 
 final class WorkdirTest extends TestCase
@@ -90,5 +91,42 @@ final class WorkdirTest extends TestCase
 
         $this->expectException(ConflictException::class);
         $workdir->bind(GitRepositoryId::generate(), new BaseBranch('agent/ALP-2'));
+    }
+
+    public function testLegacyWorkdirUsesDefaultPrivacyMode(): void
+    {
+        $workdir = new Workdir(
+            WorkdirId::generate(),
+            $this->workspaceId,
+            $this->issueId,
+            WorkdirKind::Repository,
+            GitRepositoryId::generate(),
+            'feat/ALP-1-ship',
+            WorkdirState::Pending,
+        );
+
+        self::assertSame(PrivacyMode::Default, $workdir->privacyMode());
+    }
+
+    public function testFreezesPrivacyModeAndBranchOnlyOnce(): void
+    {
+        $workdir = new Workdir(
+            WorkdirId::generate(),
+            $this->workspaceId,
+            $this->issueId,
+            WorkdirKind::Repository,
+            GitRepositoryId::generate(),
+            'feat/ALP-1-ship',
+            WorkdirState::Pending,
+            privacyMode: null,
+        );
+
+        $workdir->freezePrivacyMode(PrivacyMode::Anonymous, new BaseBranch('feat/ship'));
+        self::assertSame(PrivacyMode::Anonymous, $workdir->privacyMode());
+        self::assertSame('feat/ship', $workdir->branch()?->value());
+
+        $workdir->freezePrivacyMode(PrivacyMode::Default, new BaseBranch('feat/ALP-1-ship'));
+        self::assertSame(PrivacyMode::Anonymous, $workdir->privacyMode());
+        self::assertSame('feat/ship', $workdir->branch()?->value());
     }
 }

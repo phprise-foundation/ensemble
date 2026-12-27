@@ -152,7 +152,7 @@ final readonly class CreateIssue
         }
         $repositoryId ??= $parentWorkdir?->repositoryId();
         $workdir = $repositoryId === null
-            ? new Workdir(WorkdirId::generate(), $workspaceId, $issueId, WorkdirKind::Scratch)
+            ? new Workdir(WorkdirId::generate(), $workspaceId, $issueId, WorkdirKind::Scratch, privacyMode: null)
             : $this->repositoryWorkdir($workspaceId, $issueId, $key, $repositoryId, $issueType, $summary);
         $this->workdirs->add($workdir);
 
@@ -176,6 +176,7 @@ final readonly class CreateIssue
             WorkdirKind::Repository,
             $repositoryId,
             BranchName::forValues($key, $summary, $issueType)->value(),
+            privacyMode: null,
         );
     }
 

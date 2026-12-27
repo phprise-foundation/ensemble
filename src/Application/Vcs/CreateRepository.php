@@ -15,6 +15,7 @@ use App\Domain\Tenancy\User;
 use App\Domain\Tenancy\WorkspaceId;
 use App\Domain\Vcs\GitRepository;
 use App\Domain\Vcs\GitRepositoryId;
+use App\Domain\Vcs\PrivacyMode;
 use App\Domain\Vcs\Provider;
 use App\Domain\Exception\LimitReachedException;
 
@@ -36,6 +37,7 @@ final readonly class CreateRepository
         string $url,
         string $baseBranch,
         ?WorkspaceSecretId $secretId,
+        PrivacyMode $privacyMode = PrivacyMode::Default,
     ): GitRepository {
         $this->guard->assertManager($actor, $workspaceId);
         $workspace = $this->workspaces->find($workspaceId) ?? throw NotFoundException::workspace();
@@ -51,6 +53,7 @@ final readonly class CreateRepository
             $url,
             $baseBranch,
             $secretId,
+            privacyMode: $privacyMode,
         );
         if ($this->repositories->findByName($workspaceId, $repository->name()) !== null) {
             throw ConflictException::duplicateName('repository');

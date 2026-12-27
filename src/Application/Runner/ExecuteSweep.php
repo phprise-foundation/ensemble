@@ -51,6 +51,10 @@ use App\Domain\Team\Role;
 use App\Domain\Team\RoleCapabilities;
 use App\Domain\Tenancy\PlanLimits;
 use App\Domain\Tenancy\WorkspaceId;
+use App\Domain\Contract\Vcs\GitRepositories;
+use App\Domain\Vcs\BaseBranch;
+use App\Domain\Vcs\BranchName;
+use App\Domain\Vcs\PrivacyMode;
 use App\Domain\Vcs\PullRequests;
 use DateTimeImmutable;
 use RuntimeException;
@@ -71,6 +75,7 @@ final readonly class ExecuteSweep
         private StatusRepository $statuses,
         private IssueRepository $issues,
         private WorkdirRepository $workdirs,
+        private GitRepositories $repositories,
         private WorkdirVcs $vcs,
         private RunRepository $runs,
         private StageFailureRepository $stageFailures,
@@ -437,6 +442,7 @@ final readonly class ExecuteSweep
             return;
         }
 
+        $this->freezePrivacy($workdir);
         $reason = $this->prepare($workdir);
         if ($reason !== null) {
             $this->finishRequested($run, $reason, $now);
@@ -518,6 +524,7 @@ final readonly class ExecuteSweep
             return;
         }
 
+        $this->freezePrivacy($workdir);
         $reason = $unblocking ? null : $this->prepare($workdir);
         if ($reason !== null) {
             $this->skip($workspaceId, $agent, $issue, $reason, $latest, $now);
@@ -649,6 +656,28 @@ final readonly class ExecuteSweep
         @unlink($path);
 
         return $path;
+    }
+
+    private function freezePrivacy(Workdir $workdir): void
+    {
+        $repositoryId = $workdir->repositoryId();
+        if ($workdir->privacyMode() !== null || $workdir->kind() !== WorkdirKind::Repository || $repositoryId === null) {
+            return;
+        }
+        $repository = $this->repositories->find($workdir->workspaceId(), $repositoryId);
+        $mode = $repository?->privacyMode() ?? PrivacyMode::Default;
+        $workdir->freezePrivacyMode($mode, $this->frozenBranch($workdir, $mode));
+        $this->workdirs->update($workdir);
+    }
+
+    private function frozenBranch(Workdir $workdir, PrivacyMode $privacyMode): BaseBranch
+    {
+        $root = $this->issues->findById($workdir->workspaceId(), $workdir->ownerIssueId())
+            ?? throw new RuntimeException('The workdir owner issue vanished.');
+        $type = $this->issueTypes?->find($workdir->workspaceId(), $root->issueTypeId())
+            ?? throw new RuntimeException('The workdir owner issue type vanished.');
+
+        return new BaseBranch(BranchName::forIssueInMode($root, $type, $privacyMode)->value());
     }
 
     private function workdirFor(Issue $issue): ?Workdir

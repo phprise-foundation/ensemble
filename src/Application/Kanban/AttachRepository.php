@@ -66,7 +66,7 @@ final readonly class AttachRepository
             return $this->workdirs->find($workspaceId, $existing) ?? throw NotFoundException::issue();
         }
 
-        $workdir = new Workdir(WorkdirId::generate(), $workspaceId, $issue->id(), WorkdirKind::Scratch);
+        $workdir = new Workdir(WorkdirId::generate(), $workspaceId, $issue->id(), WorkdirKind::Scratch, privacyMode: null);
         $this->workdirs->add($workdir);
         $issue->assignWorkdir($workdir->id());
         $this->issues->update($issue);

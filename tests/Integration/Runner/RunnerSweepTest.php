@@ -85,8 +85,11 @@ use App\Application\Tenancy\WorkspaceGuard;
 use App\Domain\Tenancy\PlanLimits;
 use App\Domain\Tenancy\WorkspaceId;
 use App\Domain\Tenancy\WorkspacePrefix;
+use App\Domain\Vcs\GitRepository;
 use App\Domain\Vcs\GitRepositoryId;
 use App\Domain\Vcs\MergeResult;
+use App\Domain\Vcs\PrivacyMode;
+use App\Domain\Vcs\Provider;
 use App\Domain\Vcs\PullRequestResult;
 use App\Domain\Vcs\PullRequests;
 use App\Domain\Vcs\PullRequestState;
@@ -139,6 +142,7 @@ final class RunnerSweepTest extends TestCase
 {
     private DoctrineIssueRepository $issues;
     private DoctrineWorkdirRepository $workdirs;
+    private DoctrineGitRepositories $repositories;
     private DoctrineRunRepository $runs;
     private DoctrineAgentRepository $agents;
     private DoctrineStatusRepository $statuses;
@@ -194,6 +198,7 @@ final class RunnerSweepTest extends TestCase
         $teams = new DoctrineTeamRepository($this->entityManager, new TeamRecordMapper());
         $this->statuses = new DoctrineStatusRepository($this->entityManager, new StatusRecordMapper());
         $this->workdirs = new DoctrineWorkdirRepository($this->entityManager, new WorkdirRecordMapper());
+        $this->repositories = new DoctrineGitRepositories($this->entityManager, new GitRepositoryRecordMapper());
         $this->issues = new DoctrineIssueRepository($this->entityManager, new IssueRecordMapper());
         $this->runs = new DoctrineRunRepository($this->entityManager, new RunRecordMapper());
         $this->agents = new DoctrineAgentRepository($this->entityManager, new AgentRecordMapper());
@@ -1131,6 +1136,7 @@ final class RunnerSweepTest extends TestCase
             $this->statuses,
             $this->issues,
             $this->workdirs,
+            $this->repositories,
             $this->vcs,
             $this->runs,
             new DoctrineStageFailureRepository($this->entityManager),
@@ -1307,31 +1313,134 @@ final class RunnerSweepTest extends TestCase
         $this->sweep();
     }
 
+    public function testFreezesAnonymousModeBeforePreparing(): void
+    {
+        $this->attachPending(PrivacyMode::Anonymous);
+        $this->sweep();
+
+        $workdir = $this->workdirs->find($this->workspaceId, $this->workdirId) ?? self::fail('workdir vanished');
+        self::assertSame(PrivacyMode::Anonymous, $workdir->privacyMode());
+        self::assertSame('feat/ship-the-runner', $workdir->branch()?->value());
+        self::assertSame(['feat/ship-the-runner'], $this->vcs->preparedBranches);
+        self::assertSame(['feat/ship-the-runner'], $this->vcs->publishedBranches);
+    }
+
+    public function testChangingRepositoryBeforeStartUsesCurrentMode(): void
+    {
+        $this->attachPending(PrivacyMode::Anonymous);
+        $this->changePrivacyMode(PrivacyMode::Default);
+        $this->sweep();
+
+        $workdir = $this->workdirs->find($this->workspaceId, $this->workdirId) ?? self::fail('workdir vanished');
+        self::assertSame(PrivacyMode::Default, $workdir->privacyMode());
+        self::assertSame('feat/KAN-1-ship-the-runner', $workdir->branch()?->value());
+        self::assertSame(['feat/KAN-1-ship-the-runner'], $this->vcs->preparedBranches);
+    }
+
+    public function testChangingRepositoryAfterStartDoesNotAffectStartedWork(): void
+    {
+        $this->attachPending(PrivacyMode::Anonymous);
+        $this->sweep();
+        $this->changePrivacyMode(PrivacyMode::Default);
+        $this->sweep();
+
+        $workdir = $this->workdirs->find($this->workspaceId, $this->workdirId) ?? self::fail('workdir vanished');
+        self::assertSame(PrivacyMode::Anonymous, $workdir->privacyMode());
+        self::assertSame('feat/ship-the-runner', $workdir->branch()?->value());
+        self::assertSame(['feat/ship-the-runner'], $this->vcs->preparedBranches);
+    }
+
+    public function testDerivedIssueInheritsFrozenPrivacyMode(): void
+    {
+        $this->attachPending(PrivacyMode::Anonymous);
+        $this->sweep();
+        $this->changePrivacyMode(PrivacyMode::Default);
+        $child = $this->issueInInbox('KAN-2', $this->issue->key()->value());
+        $this->sweep();
+
+        $workdir = $this->workdirs->find($this->workspaceId, $this->workdirId) ?? self::fail('workdir vanished');
+        self::assertSame(PrivacyMode::Anonymous, $workdir->privacyMode());
+        self::assertSame('feat/ship-the-runner', $workdir->branch()?->value());
+        $runs = $this->runs->forIssue($this->workspaceId, $child->id());
+        self::assertCount(1, $runs);
+        self::assertSame('succeeded', $runs[0]->state()->value);
+    }
+
+    public function testAlreadyStartedArtifactsKeepTheirPrivacyModeAndBranch(): void
+    {
+        $repository = $this->repository(PrivacyMode::Anonymous);
+        $this->workdirs->update(new Workdir(
+            $this->workdirId,
+            $this->workspaceId,
+            $this->issue->id(),
+            WorkdirKind::Repository,
+            $repository->id(),
+            'feat/existing-artifact',
+            WorkdirState::Bound,
+            privacyMode: PrivacyMode::Default,
+        ));
+        $this->sweep();
+
+        $workdir = $this->workdirs->find($this->workspaceId, $this->workdirId) ?? self::fail('workdir vanished');
+        self::assertSame(PrivacyMode::Default, $workdir->privacyMode());
+        self::assertSame('feat/existing-artifact', $workdir->branch()?->value());
+        self::assertSame([], $this->vcs->preparedBranches);
+        self::assertSame(['feat/existing-artifact'], $this->vcs->publishedBranches);
+    }
+
+    private function changePrivacyMode(PrivacyMode $privacyMode): void
+    {
+        $workdir = $this->workdirs->find($this->workspaceId, $this->workdirId) ?? self::fail('workdir vanished');
+        $repositoryId = $workdir->repositoryId() ?? self::fail('workdir has no repository');
+        $repository = $this->repositories->find($this->workspaceId, $repositoryId) ?? self::fail('repository vanished');
+        $repository->changePrivacyMode($privacyMode);
+        $this->repositories->update($repository);
+    }
+
     private function bindWorkdir(): void
     {
+        $repository = $this->repository(PrivacyMode::Default);
         $bound = new Workdir(
             $this->workdirId,
             $this->workspaceId,
             $this->issue->id(),
             WorkdirKind::Repository,
-            GitRepositoryId::generate(),
+            $repository->id(),
             'agent/KAN-1',
             WorkdirState::Bound,
         );
         $this->workdirs->update($bound);
     }
 
-    private function attachPending(): void
+    private function attachPending(PrivacyMode $privacyMode = PrivacyMode::Default): void
     {
+        $repository = $this->repository($privacyMode);
         $this->workdirs->update(new Workdir(
             $this->workdirId,
             $this->workspaceId,
             $this->issue->id(),
             WorkdirKind::Repository,
-            GitRepositoryId::generate(),
+            $repository->id(),
             'agent/KAN-1',
             WorkdirState::Pending,
+            privacyMode: null,
         ));
+    }
+
+    private function repository(PrivacyMode $privacyMode): GitRepository
+    {
+        $repository = new GitRepository(
+            GitRepositoryId::generate(),
+            $this->workspaceId,
+            'repo-' . bin2hex(random_bytes(4)),
+            Provider::GitHub,
+            'https://github.com/acme/app.git',
+            'main',
+            privacyMode: $privacyMode,
+        );
+        $this->repositories->add($repository);
+
+        return $repository;
     }
 
     public function testABusyAgentIsNotPickedForAnotherIssue(): void
@@ -2082,6 +2191,12 @@ final class RecordedVcs implements WorkdirVcs
 {
     /** @var list<string> */
     public array $prepared = [];
+
+    /** @var list<?string> */
+    public array $preparedBranches = [];
+
+    /** @var list<?string> */
+    public array $publishedBranches = [];
 
     /** @var list<string> */
     public array $published = [];

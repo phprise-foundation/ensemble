@@ -9,6 +9,7 @@ use App\Domain\Exception\ValidationException;
 use App\Domain\Tenancy\WorkspaceId;
 use App\Domain\Vcs\BaseBranch;
 use App\Domain\Vcs\GitRepositoryId;
+use App\Domain\Vcs\PrivacyMode;
 use DateTimeImmutable;
 
 final class Workdir
@@ -21,6 +22,7 @@ final class Workdir
     private WorkdirStorage $storage;
     private ?DateTimeImmutable $lastActivityAt;
     private ?string $snapshotKey;
+    private ?PrivacyMode $privacyMode;
 
     public function __construct(
         private readonly WorkdirId $id,
@@ -35,6 +37,7 @@ final class Workdir
         ?WorkdirStorage $storage = null,
         ?DateTimeImmutable $lastActivityAt = null,
         ?string $snapshotKey = null,
+        ?PrivacyMode $privacyMode = PrivacyMode::Default,
     ) {
         if ($kind === WorkdirKind::Scratch && ($repositoryId !== null || $branch !== null)) {
             throw new ValidationException('workdir', 'A scratch workdir cannot carry a repository or a branch.');
@@ -56,6 +59,7 @@ final class Workdir
         $this->storage = $storage ?? WorkdirStorage::Hot;
         $this->lastActivityAt = $lastActivityAt;
         $this->snapshotKey = $snapshotKey;
+        $this->privacyMode = $privacyMode;
     }
 
     public function id(): WorkdirId
@@ -116,6 +120,22 @@ final class Workdir
     public function snapshotKey(): ?string
     {
         return $this->snapshotKey;
+    }
+
+    public function privacyMode(): ?PrivacyMode
+    {
+        return $this->privacyMode;
+    }
+
+    public function freezePrivacyMode(PrivacyMode $privacyMode, BaseBranch $branch): void
+    {
+        if ($this->privacyMode !== null) {
+            return;
+        }
+
+        $this->privacyMode = $privacyMode;
+        $this->branch = $branch;
+        $this->touch(new DateTimeImmutable());
     }
 
     public function markActive(DateTimeImmutable $at): void

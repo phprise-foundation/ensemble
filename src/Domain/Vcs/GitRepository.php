@@ -17,6 +17,7 @@ final class GitRepository
     private BaseBranch $baseBranch;
     private ?WorkspaceSecretId $secretId;
     private ?DateTimeImmutable $updatedAt;
+    private PrivacyMode $privacyMode;
 
     public function __construct(
         private readonly GitRepositoryId $id,
@@ -28,12 +29,14 @@ final class GitRepository
         ?WorkspaceSecretId $secretId = null,
         private readonly ?DateTimeImmutable $createdAt = null,
         ?DateTimeImmutable $updatedAt = null,
+        PrivacyMode $privacyMode = PrivacyMode::Default,
     ) {
         $this->name = new StringObject($this->validName($name));
         $this->url = new RepositoryUrl($url);
         $this->baseBranch = new BaseBranch($baseBranch);
         $this->secretId = $secretId;
         $this->updatedAt = $updatedAt;
+        $this->privacyMode = $privacyMode;
     }
 
     public function id(): GitRepositoryId
@@ -69,6 +72,16 @@ final class GitRepository
     public function secretId(): ?WorkspaceSecretId
     {
         return $this->secretId;
+    }
+
+    public function privacyMode(): PrivacyMode
+    {
+        return $this->privacyMode;
+    }
+
+    public function changePrivacyMode(PrivacyMode $privacyMode): void
+    {
+        $this->privacyMode = $privacyMode;
     }
 
     public function createdAt(): DateTimeImmutable

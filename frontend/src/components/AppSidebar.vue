@@ -285,6 +285,13 @@ const PROVIDERS = [
   { value: 'bitbucket', label: 'Bitbucket' },
 ]
 
+const PRIVACY_MODES = [
+  { value: 'default', label: 'Default' },
+  { value: 'anonymous', label: 'Anonymous' },
+]
+
+const PRIVACY_MODE_HINT = 'Applies to new work only; existing artifacts are not rewritten.'
+
 const secretOptions = () => [
   { value: '', label: 'None' },
   ...boardStore.state.secrets.map((secret) => ({ value: secret.id, label: secret.name })),
@@ -294,13 +301,14 @@ function addSource() {
   void boardStore.loadSecrets().catch(() => {})
   openEditor(
     'source',
-    { id: '', name: '', provider: 'github', url: '', baseBranch: 'main', workspaceId: workspaceId.value, secretId: '' },
+    { id: '', name: '', provider: 'github', url: '', baseBranch: 'main', workspaceId: workspaceId.value, privacyMode: 'default', secretId: '' },
     'New source',
     [
       { key: 'name', label: 'Name' },
       { key: 'provider', label: 'Provider', type: 'select', options: PROVIDERS },
       { key: 'url', label: 'HTTPS URL', hint: 'https://github.com/owner/repository' },
       { key: 'baseBranch', label: 'Base branch', hint: 'defaults to main' },
+      { key: 'privacyMode', label: 'Privacy mode', type: 'select', options: PRIVACY_MODES, hint: PRIVACY_MODE_HINT },
       { key: 'secretId', label: 'Credential (optional)', type: 'select', options: secretOptions, hint: 'Create the token in Secrets → Integrations' },
     ],
   )
@@ -308,10 +316,11 @@ function addSource() {
 
 function editSource(source) {
   void boardStore.loadSecrets().catch(() => {})
-  openEditor('source', { ...source, secretId: source.secretId ?? '', __existing: true }, 'Edit source', [
+  openEditor('source', { ...source, privacyMode: source.privacyMode ?? 'default', secretId: source.secretId ?? '', __existing: true }, 'Edit source', [
     { key: 'name', label: 'Name' },
     { key: 'url', label: 'HTTPS URL' },
     { key: 'baseBranch', label: 'Base branch' },
+    { key: 'privacyMode', label: 'Privacy mode', type: 'select', options: PRIVACY_MODES, hint: PRIVACY_MODE_HINT },
     { key: 'secretId', label: 'Credential (optional)', type: 'select', options: secretOptions },
   ])
 }
