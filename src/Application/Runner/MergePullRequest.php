@@ -25,7 +25,6 @@ use App\Domain\Team\AgentId;
 use App\Domain\Tenancy\User;
 use App\Domain\Tenancy\WorkspaceId;
 use App\Domain\Vcs\MergeResult;
-use App\Domain\Vcs\PrivacyMode;
 use App\Domain\Vcs\PullRequests;
 use App\Domain\Vcs\PullRequestState;
 
@@ -82,9 +81,7 @@ final readonly class MergePullRequest
 
         $branch = $workdir->branch()?->value() ?? '';
         $policy = DeliveryPolicy::forWorkdir($workdir);
-        $mergeTitle = $workdir->privacyMode() === PrivacyMode::Anonymous
-            ? $policy->mergeTitle($issue, $implementerName, $branch, $number)
-            : $this->mergeCommitTitle($issue, $implementerName, $branch, $number);
+        $mergeTitle = $this->mergeTitle($workdir, $issue, $implementerName, $branch, $number);
         $mergeBody = $policy->mergeBody($issue, $implementerName, $actor->login()->value());
         $merge = $this->pullRequests->merge($workdir, $number, $method, $mergeTitle, $mergeBody);
         if ($merge->isFailed()) {
@@ -197,9 +194,9 @@ final readonly class MergePullRequest
         return $message . ' Pull request: ' . $url;
     }
 
-    private function mergeCommitTitle(Issue $issue, string $implementerName, string $branch, int $number): string
+    private function mergeTitle(Workdir $workdir, Issue $issue, string $implementerName, string $branch, int $number): string
     {
-        return DeliveryPolicy::default()->mergeTitle($issue, $implementerName, $branch, $number);
+        return DeliveryPolicy::forWorkdir($workdir)->mergeTitle($issue, $implementerName, $branch, $number);
     }
 
     /** @return array{0: string, 1: AgentId} */

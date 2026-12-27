@@ -57,7 +57,11 @@ use App\Domain\Vcs\BranchName;
 use App\Domain\Vcs\PrivacyMode;
 use App\Domain\Vcs\PullRequests;
 use DateTimeImmutable;
+use FilesystemIterator;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
 use RuntimeException;
+use SplFileInfo;
 
 final readonly class ExecuteSweep
 {
@@ -785,6 +789,9 @@ final readonly class ExecuteSweep
             $childTypes,
             $definition->id()->value(),
         );
+        $internalState = $workdir->privacyMode() === PrivacyMode::Anonymous
+            ? $this->internalState($workdirPath)
+            : [];
         $outcome = $this->executor->execute($agent, $workdirPath, $prompt, $context);
         $this->recordUsage($run, $agent, $outcome, $definition->id());
 
@@ -824,6 +831,14 @@ final readonly class ExecuteSweep
             $outcome = Outcome::failed('the stage must create at least one child issue');
             $failure = ['missing child issues', 'Create at least one child with ens issue create.'];
         }
+        if ($capabilities->implement() && $workdir->kind() === WorkdirKind::Repository) {
+            $blockedPath = $this->blockedInternalPath($workdir, $internalState, $workdirPath);
+            if ($blockedPath !== null) {
+                $outcome = Outcome::failed('anonymous delivery blocked internal files: ' . $blockedPath);
+                $failure = ['internal files changed', 'Anonymous delivery cannot change internal files: ' . $blockedPath];
+                $deliveryBlocked = true;
+            }
+        }
         if ($outcome->ok) {
             if ($capabilities->implement()) {
                 $blocked = $this->outcomes->execute($outcomePath);
@@ -834,32 +849,25 @@ final readonly class ExecuteSweep
                     $outcome = Outcome::failed('blocked: ' . $blocked->reason());
                     $failure = ['run blocked', $blocked->reason()];
                 } else {
-                    $blockedPath = $this->blockedInternalPath($workdir, $workdirPath);
-                    if ($blockedPath !== null) {
-                        $outcome = Outcome::failed('anonymous delivery blocked internal files: ' . $blockedPath);
-                        $failure = ['internal files changed', 'Anonymous delivery cannot change internal files: ' . $blockedPath];
-                        $deliveryBlocked = true;
+                    $policy = DeliveryPolicy::forWorkdir($workdir);
+                    $branch = $workdir->branch()?->value() ?? '';
+                    $commit = $policy->commit($issue, $agent, $role, $status, $branch);
+                    $published = $this->vcs->publish($workdir, $workdirPath, $commit);
+                    if (! $published->ok) {
+                        $outcome = Outcome::failed('the branch was not published: ' . $published->message);
                     } else {
-                        $policy = DeliveryPolicy::forWorkdir($workdir);
-                        $branch = $workdir->branch()?->value() ?? '';
-                        $commit = $policy->commit($issue, $agent, $role, $status, $branch);
-                        $published = $this->vcs->publish($workdir, $workdirPath, $commit);
-                        if (! $published->ok) {
-                            $outcome = Outcome::failed('the branch was not published: ' . $published->message);
+                        $workPublished = true;
+                        if ($workdir->ownerIssueId()->value() !== $issue->id()->value()) {
+                            $this->advance->afterRun($agent, $issue);
                         } else {
-                            $workPublished = true;
-                            if ($workdir->ownerIssueId()->value() !== $issue->id()->value()) {
-                                $this->advance->afterRun($agent, $issue);
+                            $delivery = $this->pullRequests->open($workdir, $issue, $commit);
+                            if ($delivery->isFailed()) {
+                                $outcome = Outcome::failed($delivery->message());
                             } else {
-                                $delivery = $this->pullRequests->open($workdir, $issue, $commit);
-                                if ($delivery->isFailed()) {
-                                    $outcome = Outcome::failed($delivery->message());
-                                } else {
-                                    if ($delivery->url() !== null) {
-                                        $run->attachPullRequest($delivery->url());
-                                    }
-                                    $this->advance->afterRun($agent, $issue);
+                                if ($delivery->url() !== null) {
+                                    $run->attachPullRequest($delivery->url());
                                 }
+                                $this->advance->afterRun($agent, $issue);
                             }
                         }
                     }
@@ -1472,80 +1480,94 @@ final readonly class ExecuteSweep
         return $path;
     }
 
-    private function blockedInternalPath(Workdir $workdir, string $path): ?string
+    /** @return array<string, string> */
+    private function internalState(string $path): array
+    {
+        $state = [];
+        foreach (['.ens', '.ensemble', '.agents', 'AGENTS.md', 'ENSEMBLE.md'] as $name) {
+            $target = $path . '/' . $name;
+            if (is_file($target)) {
+                $state[$name] = (string) hash_file('sha256', $target);
+            } elseif (is_dir($target)) {
+                $state[$name . '/'] = 'directory';
+                $this->collectInternalState($target, $name, $state);
+            }
+        }
+        ksort($state);
+
+        return $state;
+    }
+
+    /** @param array<string, string> $state */
+    private function collectInternalState(string $target, string $prefix, array &$state): void
+    {
+        $iterator = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($target, FilesystemIterator::SKIP_DOTS),
+            RecursiveIteratorIterator::SELF_FIRST,
+        );
+        /** @var SplFileInfo $file */
+        foreach ($iterator as $file) {
+            $relative = $prefix . '/' . $iterator->getSubPathName();
+            if ($file->isDir()) {
+                $state[$relative . '/'] = 'directory';
+            } else {
+                $state[$relative] = (string) hash_file('sha256', $file->getPathname());
+            }
+        }
+    }
+
+    /** @param array<string, string> $before */
+    private function blockedInternalPath(Workdir $workdir, array $before, string $path): ?string
     {
         if ($workdir->privacyMode() !== PrivacyMode::Anonymous) {
             return null;
         }
+        $after = $this->internalState($path);
         if (file_exists($path . '/.git')) {
-            return $this->gitInternalPath($path);
+            return $this->firstInternalChange($before, $after);
         }
 
-        return $this->rootInternalPath($path);
+        return $this->firstPresentInternalPath($after);
     }
 
-    private function rootInternalPath(string $path): ?string
+    /** @param array<string, string> $state */
+    private function firstPresentInternalPath(array $state): ?string
     {
-        foreach (['.ens', '.ensemble', '.agents', 'AGENTS.md', 'ENSEMBLE.md'] as $name) {
-            if (file_exists($path . '/' . $name)) {
-                return $name;
-            }
-        }
-
-        return null;
-    }
-
-    private function gitInternalPath(string $path): ?string
-    {
-        $pipe = proc_open(
-            ['git', '-c', 'safe.directory=*', 'status', '--porcelain', '--untracked-files=all'],
-            [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
-            $pipes,
-            $path,
-            ['GIT_TERMINAL_PROMPT' => '0', 'HOME' => (string) getenv('HOME'), 'PATH' => (string) getenv('PATH')],
-        );
-        if ($pipe === false) {
-            return '.git';
-        }
-        $stdout = stream_get_contents($pipes[1]);
-        $stderr = stream_get_contents($pipes[2]);
-        fclose($pipes[1]);
-        fclose($pipes[2]);
-        proc_close($pipe);
-        foreach (explode("\n", ($stdout === false ? '' : $stdout) . ($stderr === false ? '' : $stderr)) as $line) {
-            $file = $this->changedFile($line);
-            if ($file !== null && $this->isInternalPath($file)) {
+        foreach (array_keys($state) as $file) {
+            if (! str_ends_with($file, '/')) {
                 return $file;
             }
         }
+        foreach (array_keys($state) as $file) {
+            return rtrim($file, '/');
+        }
 
         return null;
     }
 
-    private function changedFile(string $line): ?string
+    /**
+     * @param array<string, string> $before
+     * @param array<string, string> $after
+     */
+    private function firstInternalChange(array $before, array $after): ?string
     {
-        if (strlen($line) < 4) {
-            return null;
+        foreach ($after as $file => $hash) {
+            if (! str_ends_with($file, '/') && ($before[$file] ?? null) !== $hash) {
+                return $file;
+            }
         }
-        $file = trim(substr($line, 3));
-        $arrow = strrpos($file, ' -> ');
-        if ($arrow !== false) {
-            $file = trim(substr($file, $arrow + 4));
+        foreach ($after as $file => $hash) {
+            if (str_ends_with($file, '/') && ($before[$file] ?? null) !== $hash) {
+                return rtrim($file, '/');
+            }
         }
-
-        return trim($file, '"');
-    }
-
-    private function isInternalPath(string $path): bool
-    {
-        $parts = explode('/', str_replace('\\', '/', $path));
-        foreach (['.ens', '.ensemble', '.agents', 'AGENTS.md', 'ENSEMBLE.md'] as $name) {
-            if (in_array($name, $parts, true)) {
-                return true;
+        foreach (array_keys($before) as $file) {
+            if (! array_key_exists($file, $after)) {
+                return rtrim($file, '/');
             }
         }
 
-        return false;
+        return null;
     }
 
     /** @param list<string> $bodies */

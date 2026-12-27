@@ -1437,6 +1437,28 @@ final class RunnerSweepTest extends TestCase
         }
     }
 
+    public function testAnonymousSweepBlocksPreserveWhenFailedStageChangesInternalFiles(): void
+    {
+        $this->attachPending(PrivacyMode::Anonymous);
+        $path = $this->paths->path($this->workspaceId, $this->workdirId);
+        $this->executor->failure = 'the stage failed';
+        $this->executor->internalWrite = '.ens/rules.md';
+
+        try {
+            $this->sweep();
+
+            self::assertSame([], $this->vcs->preserved);
+            self::assertSame([], $this->vcs->publishedBranches);
+            self::assertSame([], $this->pullRequests->opened);
+            $run = $this->runs->forIssue($this->workspaceId, $this->issue->id())[0];
+            self::assertSame('failed', $run->state()->value);
+            self::assertStringContainsString('.ens', (string) $run->reason());
+        } finally {
+            @unlink($path . '/.ens/rules.md');
+            @rmdir($path . '/.ens');
+        }
+    }
+
     public function testAlreadyStartedArtifactsKeepTheirPrivacyModeAndBranch(): void
     {
         $repository = $this->repository(PrivacyMode::Anonymous);
@@ -2452,6 +2474,8 @@ final class RecordedExecutor implements AgentExecutor
 
     public ?string $description = null;
 
+    public ?string $internalWrite = null;
+
     #[Override]
     public function execute(Agent $agent, string $workdirPath, string $prompt, AgentRunContext $context): Outcome
     {
@@ -2459,6 +2483,10 @@ final class RecordedExecutor implements AgentExecutor
         $this->contexts[] = $context;
         $this->prompts[] = $prompt;
         $this->agents[] = $agent;
+        if ($this->internalWrite !== null) {
+            mkdir(dirname($workdirPath . '/' . $this->internalWrite), 0775, true);
+            file_put_contents($workdirPath . '/' . $this->internalWrite, 'internal');
+        }
 
         if ($this->failure !== null) {
             return Outcome::failed($this->failure);

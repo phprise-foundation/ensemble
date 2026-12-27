@@ -44,9 +44,13 @@ final class DeliveryPolicyTest extends TestCase
         self::assertSame('feat: Ship the runner', $policy->mergeTitle($issue, 'Kaio', 'feat/ship-the-runner', 7));
         self::assertSame('Ship the runner', $policy->mergeBody($issue, 'Kaio', 'admin'));
         self::assertFalse($policy->commentsAllowed());
-        self::assertSame('feat: preserve work', $policy->preserveCommit('feat/ship-the-runner')->subject());
-        $rendered = $commit->subject() . "\n" . $commit->body() . "\n" . $policy->pullRequestBody($issue, $commit) . "\n" . $policy->mergeBody($issue, 'Kaio', 'admin');
-        foreach (['KAN-88', 'Kaio', 'Coder', 'Ensemble', 'Implemented by', 'Merged by', 'Issue:'] as $forbidden) {
+        $preserve = $policy->preserveCommit('feat/ship-the-runner');
+        self::assertSame('feat: preserve work', $preserve->subject());
+        self::assertSame('', $preserve->body());
+        self::assertSame('Automation', $preserve->authorName());
+        self::assertSame('automation@noreply.invalid', $preserve->authorEmail());
+        $rendered = $commit->subject() . "\n" . $commit->body() . "\n" . $preserve->subject() . "\n" . $policy->pullRequestBody($issue, $commit) . "\n" . $policy->mergeBody($issue, 'Kaio', 'admin');
+        foreach (['KAN-88', 'Kaio', 'Coder', 'Ensemble', 'Implemented by', 'Merged by', 'Issue:', '(#'] as $forbidden) {
             self::assertStringNotContainsString($forbidden, $rendered);
         }
     }
@@ -58,7 +62,16 @@ final class DeliveryPolicyTest extends TestCase
         $message = $policy->deliveryCommit($issue, 'feat/KAN-88-ship-the-runner');
 
         self::assertSame('feat(KAN-88): Ship the runner', $message->subject());
+        self::assertSame('', $message->body());
+        self::assertSame('Ensemble', $message->authorName());
+        self::assertSame('ensemble@ensemble.local', $message->authorEmail());
         self::assertSame('wip: preserve work on feat/KAN-88-ship-the-runner', $policy->preserveCommit('feat/KAN-88-ship-the-runner')->subject());
+        self::assertSame(
+            "Internal issue description with agent and process details.\n\n",
+            $policy->pullRequestBody($issue, $message),
+        );
+        self::assertSame('feat(Kaio/KAN-88): Ship the runner (#7)', $policy->mergeTitle($issue, 'Kaio', 'feat/KAN-88-ship-the-runner', 7));
+        self::assertSame("Implemented by: Kaio\nMerged by: admin\nIssue: KAN-88", $policy->mergeBody($issue, 'Kaio', 'admin'));
         self::assertTrue($policy->commentsAllowed());
     }
 
