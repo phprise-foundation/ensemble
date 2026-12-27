@@ -1325,6 +1325,25 @@ final class RunnerSweepTest extends TestCase
         self::assertSame(['feat/ship-the-runner'], $this->vcs->publishedBranches);
     }
 
+    public function testRequestedRunFreezesModeBeforePreparing(): void
+    {
+        $this->attachPending(PrivacyMode::Anonymous);
+        $this->runs->add(new Run(
+            RunId::generate(),
+            $this->workspaceId,
+            $this->agent->id(),
+            $this->issue->id(),
+        ));
+
+        $this->sweep();
+
+        $workdir = $this->workdirs->find($this->workspaceId, $this->workdirId) ?? self::fail('workdir vanished');
+        self::assertSame(PrivacyMode::Anonymous, $workdir->privacyMode());
+        self::assertSame('feat/ship-the-runner', $workdir->branch()?->value());
+        self::assertSame(['feat/ship-the-runner'], $this->vcs->preparedBranches);
+        self::assertSame(['feat/ship-the-runner'], $this->vcs->publishedBranches);
+    }
+
     public function testChangingRepositoryBeforeStartUsesCurrentMode(): void
     {
         $this->attachPending(PrivacyMode::Anonymous);

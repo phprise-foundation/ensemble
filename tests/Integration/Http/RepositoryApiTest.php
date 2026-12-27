@@ -253,14 +253,16 @@ final class RepositoryApiTest extends TestCase
         }
 
         $id = $this->createRepository('App');
-        $patch = $this->app->handle($this->app->request(
-            'PATCH',
-            $this->repositoryPath() . '/' . $id,
-            ['privacyMode' => 'private'],
-            $this->adminToken,
-        ));
-        self::assertSame(422, $patch->getStatusCode());
-        self::assertSame('privacyMode', $this->app->json($patch, 422)['field']);
+        foreach ($values as $value) {
+            $patch = $this->app->handle($this->app->request(
+                'PATCH',
+                $this->repositoryPath() . '/' . $id,
+                ['privacyMode' => $value],
+                $this->adminToken,
+            ));
+            self::assertSame(422, $patch->getStatusCode());
+            self::assertSame('privacyMode', $this->app->json($patch, 422)['field']);
+        }
     }
 
     public function testPrivacyModesAreIsolatedBetweenRepositories(): void
