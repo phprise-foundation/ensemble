@@ -11,6 +11,7 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Table(name: 'agents')]
 #[ORM\Index(name: 'idx_agents_workspace', columns: ['workspace_id'])]
 #[ORM\Index(name: 'idx_agents_team', columns: ['team_id'])]
+#[ORM\Index(name: 'idx_agents_workspace_name', columns: ['workspace_id', 'name'])]
 final class AgentRecord
 {
     #[ORM\Id]

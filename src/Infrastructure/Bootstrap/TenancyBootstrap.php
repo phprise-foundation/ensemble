@@ -37,6 +37,7 @@ use App\Application\Kanban\ListStatuses;
 use App\Application\Kanban\ListTransitions;
 use App\Application\Kanban\ListIssueTypes;
 use App\Application\Kanban\ListWorkflows;
+use App\Application\Kanban\ReadConsoleFeed;
 use App\Application\Kanban\ReadBoard;
 use App\Application\Kanban\ReadColumn;
 use App\Application\Kanban\ReorderColumns;
@@ -189,6 +190,7 @@ use App\Interface\Http\Kanban\ActivityController;
 use App\Interface\Http\Kanban\BoardController;
 use App\Interface\Http\Kanban\BoardPresenter;
 use App\Interface\Http\Kanban\ColumnController;
+use App\Interface\Http\Kanban\ConsoleFeedController;
 use App\Interface\Http\Kanban\ColumnPresenter;
 use App\Interface\Http\Kanban\FieldDefinitionController;
 use App\Interface\Http\Kanban\FieldDefinitionPresenter;
@@ -662,6 +664,12 @@ final readonly class TenancyBootstrap
                 $guard,
                 $runUsage,
                 new WorkspaceStorage($workdirs, new VarWorkdirPaths($workdirRoot)),
+                $this->responder,
+            ),
+            new ConsoleFeedController(
+                $currentUser,
+                new ReadConsoleFeed($issueComments, $guard),
+                $issueCommentPresenter,
                 $this->responder,
             ),
             new InvitationController(
