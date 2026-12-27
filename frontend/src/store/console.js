@@ -1,5 +1,6 @@
 import { reactive } from 'vue'
-import { boardStore } from './board.js'
+import { request, token } from '../api/client.js'
+import { session } from './session.js'
 
 const POLL_INTERVAL_MS = 5000
 const SYSTEM_ACTOR = 'system'
@@ -9,12 +10,16 @@ const state = reactive({
   busy: false,
   unread: 0,
   polling: false,
+  cursor: '',
+  loaded: false,
 })
 
 let seq = 0
 let timer = null
 let inFlight = null
 let failureReported = false
+let activeContext = null
+let generation = 0
 const seen = new Set()
 
 function stampOf(comment) {
@@ -33,11 +38,11 @@ function fingerprint(text) {
   return hash.toString(36)
 }
 
-function keyOf(issueId, comment) {
+function keyOf(comment) {
   if (comment.id !== undefined && comment.id !== null) {
-    return `${issueId}:${comment.id}`
+    return `id:${comment.id}`
   }
-  return `${issueId}:${comment.author}@${stampOf(comment) ?? ''}#${fingerprint(textOf(comment))}`
+  return `${comment.author}@${stampOf(comment) ?? ''}#${fingerprint(textOf(comment))}`
 }
 
 function instantOf(value) {
@@ -66,29 +71,70 @@ function visible(comment) {
   return comment.author !== 'user'
 }
 
-function entriesOf(issue) {
-  const comments = (issue.comments ?? []).filter(visible)
-  return comments.map((comment) => ({ key: keyOf(issue.id, comment), comment }))
-}
-
-function isNew(entry) {
-  return !seen.has(entry.key)
+function entriesOf(comments) {
+  const entries = (comments ?? []).filter(visible)
+  return entries.map((comment) => ({ key: keyOf(comment), comment }))
 }
 
 function absorb(entries) {
   for (const entry of entries) {
-    if (isNew(entry)) {
-      appendEntry(entry.comment)
+    if (seen.has(entry.key)) {
+      continue
     }
-  }
-  for (const entry of entries) {
     seen.add(entry.key)
+    appendEntry(entry.comment)
   }
 }
 
-async function collect() {
-  const entries = (boardStore.state.issues ?? []).flatMap(entriesOf)
-  absorb(entries)
+function contextOf() {
+  return `${token() ?? ''}|${session.workspaceId ?? ''}`
+}
+
+function resetFeed() {
+  generation += 1
+  state.messages = []
+  state.unread = 0
+  state.cursor = ''
+  state.loaded = false
+  inFlight = null
+  failureReported = false
+  seen.clear()
+}
+
+function syncContext() {
+  const context = contextOf()
+  if (activeContext === null) {
+    activeContext = context
+    return
+  }
+  if (context === activeContext) {
+    return
+  }
+  activeContext = context
+  resetFeed()
+}
+
+function feedPath() {
+  const workspace = encodeURIComponent(session.workspaceId ?? '')
+  const base = `/api/workspaces/${workspace}/console/feed`
+  if (!state.loaded) {
+    return base
+  }
+  return `${base}?after=${encodeURIComponent(state.cursor)}`
+}
+
+async function collect(myGeneration) {
+  if (!session.workspaceId) {
+    return
+  }
+  const payload = await request('GET', feedPath())
+  if (myGeneration !== generation) {
+    return
+  }
+  absorb(entriesOf(payload?.comments))
+  const nextCursor = payload?.cursor ?? (state.loaded ? state.cursor : '0')
+  state.cursor = String(nextCursor)
+  state.loaded = true
 }
 
 function reportFailure(error) {
@@ -99,21 +145,32 @@ function reportFailure(error) {
   consoleStore.append({
     actor: SYSTEM_ACTOR,
     kind: 'error',
-    text: `Failed to read the board: ${error?.message ?? error}`,
+    text: `Failed to read the console feed: ${error?.message ?? error}`,
     at: new Date().toISOString(),
   })
 }
 
 function run() {
-  inFlight = collect()
+  const myGeneration = generation
+  const operation = collect(myGeneration)
+  const tracked = operation
     .then(() => {
-      failureReported = false
+      if (myGeneration === generation) {
+        failureReported = false
+      }
     })
-    .catch(reportFailure)
+    .catch((error) => {
+      if (myGeneration === generation) {
+        reportFailure(error)
+      }
+    })
     .finally(() => {
-      inFlight = null
+      if (inFlight === tracked) {
+        inFlight = null
+      }
     })
-  return inFlight
+  inFlight = tracked
+  return tracked
 }
 
 export async function pollTick() {
@@ -140,8 +197,12 @@ export const consoleStore = {
   },
 
   resetDedupe() {
+    generation += 1
     seen.clear()
+    inFlight = null
     failureReported = false
+    state.cursor = ''
+    state.loaded = false
   },
 
   recordError(text) {
@@ -163,7 +224,11 @@ export const consoleStore = {
   },
 
   pollOnce() {
-    return inFlight ?? run()
+    syncContext()
+    if (inFlight) {
+      return inFlight
+    }
+    return run()
   },
 
   start() {

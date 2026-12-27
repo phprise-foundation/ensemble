@@ -5,16 +5,14 @@ import App from '../src/App.vue'
 import ConsoleInput from '../src/components/ConsoleInput.vue'
 import ConsoleOutput from '../src/components/ConsoleOutput.vue'
 import { consoleStore } from '../src/store/console.js'
+import { session } from '../src/store/session.js'
+import { boardStore } from '../src/store/board.js'
 import { DEFAULT_CONSOLE_HEIGHT } from '../src/store/consoleHeight.js'
 
 vi.mock('../src/store/board.js', () => ({
   boardStore: {
     load: vi.fn(),
-    state: {
-      get issues() {
-        return board.issues
-      },
-    },
+    state: {},
     workspace: { value: { id: 'ws', name: 'Workspace' } },
     boardsOf: () => [],
     workflowsOf: () => [],
@@ -29,7 +27,14 @@ vi.mock('../src/store/board.js', () => ({
   },
 }))
 
-const board = vi.hoisted(() => ({ issues: [] }))
+const feed = vi.hoisted(() => ({
+  responses: [],
+  requests: [],
+  workspaces: [
+    { id: 'ws', name: 'Workspace' },
+    { id: 'ws-2', name: 'Workspace 2' },
+  ],
+}))
 const client = vi.hoisted(() => ({ tokenValue: 't', request: vi.fn() }))
 
 vi.mock('../src/api/client.js', () => ({
@@ -45,13 +50,25 @@ client.request.mockImplementation(async (method, path) => {
     return { user: { login: 'admin', displayName: 'Admin' } }
   }
   if (path === '/api/workspaces') {
-    return { workspaces: [{ id: 'ws', name: 'Workspace' }] }
+    return { workspaces: feed.workspaces }
+  }
+  if (path.includes('/console/feed')) {
+    feed.requests.push(path)
+    const next = feed.responses.shift()
+    if (next instanceof Error) {
+      throw next
+    }
+    return next ?? { comments: [], cursor: '0' }
   }
   throw new Error(`unexpected ${method} ${path}`)
 })
 
-function setIssues(list) {
-  board.issues = list
+function queueFeed(...responses) {
+  feed.responses.push(...responses)
+}
+
+function feedComment(id, author, body, createdAt = '2026-10-19T10:00:00.000Z') {
+  return { id, author, body, createdAt }
 }
 
 vi.mock('vue-router', () => ({
@@ -142,10 +159,19 @@ async function settle() {
   await nextTick()
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   consoleStore.stop()
   consoleStore.clear()
-  setIssues([])
+  consoleStore.resetDedupe()
+  client.tokenValue = 't'
+  feed.responses.length = 0
+  feed.requests.length = 0
+  feed.workspaces = [
+    { id: 'ws', name: 'Workspace' },
+    { id: 'ws-2', name: 'Workspace 2' },
+  ]
+  delete document.hidden
+  await session.load()
 })
 
 function dispatchPointer(type, target, clientY) {
@@ -359,100 +385,321 @@ describe('AppConsole resizing', () => {
   })
 })
 
-describe('console reopen', () => {
-  it('uses createdAt from the API and renders it in the client local timezone', async () => {
-    const at = '2026-10-19T12:00:00.000Z'
-    setIssues([
-      { id: 'KANB-1', summary: 'item', statusId: 'coding', comments: [{ id: 'c-time', author: 'Vivy', body: 'timestamp', createdAt: at }] },
-    ])
+describe('console feed', () => {
+  it('faz a carga inicial no endpoint do workspace e mapeia os comentários em ordem', async () => {
+    queueFeed({
+      comments: [
+        feedComment('c1', 'Vivy', 'primeira', '2026-10-19T09:00:00-03:00'),
+        feedComment('c2', 'David', 'segunda'),
+      ],
+      cursor: '2',
+    })
 
     await consoleStore.pollOnce()
 
-    expect(consoleStore.state.messages.at(-1).at).to.equal(at)
+    expect(feed.requests).toEqual(['/api/workspaces/ws/console/feed'])
+    expect(consoleStore.state.cursor).toBe('2')
+    expect(consoleStore.state.messages.map(({ actor, kind, text }) => ({ actor, kind, text }))).toEqual([
+      { actor: 'Vivy', kind: 'agent', text: 'primeira' },
+      { actor: 'David', kind: 'agent', text: 'segunda' },
+    ])
+    expect(consoleStore.state.messages[0].at).toBe('2026-10-19T12:00:00.000Z')
+  })
+
+  it('consulta apenas novos depois do cursor e ignora ids já vistos sem duplicar', async () => {
+    const first = feedComment('c1', 'Vivy', 'um')
+    const second = feedComment('c2', 'Vivy', 'dois')
+    const third = feedComment('c3', 'David', 'três')
+    queueFeed({ comments: [first, second], cursor: '2' })
+    await consoleStore.pollOnce()
+
+    queueFeed(
+      { comments: [second, third], cursor: '4' },
+      { comments: [], cursor: '5' },
+    )
+    await consoleStore.pollOnce()
+    expect(feed.requests[1]).toBe('/api/workspaces/ws/console/feed?after=2')
+    expect(consoleStore.state.messages.map((message) => message.text)).toEqual(['um', 'dois', 'três'])
+
+    await consoleStore.pollOnce()
+    expect(feed.requests[2]).toBe('/api/workspaces/ws/console/feed?after=4')
+    expect(consoleStore.state.messages.map((message) => message.text)).toEqual(['um', 'dois', 'três'])
+    expect(consoleStore.state.cursor).toBe('5')
+  })
+
+  it('preserva mais de 10 mensagens e anexa novos sem recarregar nem reordenar', async () => {
+    const initial = Array.from({ length: 10 }, (_, index) =>
+      feedComment(`c${index + 1}`, 'Vivy', `mensagem ${index + 1}`, `2026-10-19T10:00:${String(index).padStart(2, '0')}.000Z`),
+    )
+    queueFeed({ comments: initial, cursor: '10' })
+    await consoleStore.pollOnce()
+
+    const extra = Array.from({ length: 3 }, (_, index) =>
+      feedComment(`c${index + 11}`, 'David', `mensagem ${index + 11}`, `2026-10-19T10:01:${String(index).padStart(2, '0')}.000Z`),
+    )
+    queueFeed({ comments: extra, cursor: '13' })
+    await consoleStore.pollOnce()
+
+    expect(consoleStore.state.messages.map((message) => message.text)).toEqual(
+      Array.from({ length: 13 }, (_, index) => `mensagem ${index + 1}`),
+    )
+    expect(feed.requests).toHaveLength(2)
+    expect(feed.requests[1]).toBe('/api/workspaces/ws/console/feed?after=10')
+  })
+
+  it('mantém a ordem recebida no empate e usa autor, at e hash como fallback de dedupe', async () => {
+    const tie = '2026-10-19T10:00:00.000Z'
+    const untagged = (body) => ({ author: 'Vivy', body, createdAt: tie })
+    queueFeed({
+      comments: [untagged('alpha'), untagged('beta'), feedComment('c3', 'David', 'delta', tie)],
+      cursor: '3',
+    })
+    await consoleStore.pollOnce()
+    expect(consoleStore.state.messages.map((message) => message.text)).toEqual(['alpha', 'beta', 'delta'])
+
+    queueFeed({
+      comments: [untagged('alpha'), feedComment('c4', 'Vivy', 'epsilon', tie)],
+      cursor: '5',
+    })
+    await consoleStore.pollOnce()
+    expect(consoleStore.state.messages.map((message) => message.text)).toEqual([
+      'alpha',
+      'beta',
+      'delta',
+      'epsilon',
+    ])
+  })
+
+  it('mantém mensagens e registra erro de poll uma vez sem vazar comentários', async () => {
+    queueFeed({ comments: [feedComment('c1', 'Vivy', 'segredo')], cursor: '1' })
+    await consoleStore.pollOnce()
+
+    queueFeed(new Error('falha de rede'), new Error('falha de rede'))
+    await consoleStore.pollOnce()
+    await consoleStore.pollOnce()
+
+    const errors = consoleStore.state.messages.filter((message) => message.kind === 'error')
+    expect(errors).toHaveLength(1)
+    expect(errors[0].text).toContain('Failed to read the console feed')
+    expect(errors[0].text).not.toContain('segredo')
+    expect(consoleStore.state.messages.filter((message) => message.kind === 'agent').map((message) => message.text)).toEqual([
+      'segredo',
+    ])
+    expect(consoleStore.state.cursor).toBe('1')
+  })
+
+  it('limpa apenas a sessão local mantendo seen, cursor, loaded e polling', async () => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true })
+    const first = feedComment('c1', 'Vivy', 'apagada')
+    const second = feedComment('c2', 'David', 'nova')
+    queueFeed({ comments: [first], cursor: '1' })
+    await consoleStore.pollOnce()
+    consoleStore.start()
+    queueFeed({ comments: [first, second], cursor: '2' })
+
+    try {
+      expect(consoleStore.state.polling).toBe(true)
+      consoleStore.clear()
+
+      expect(consoleStore.state.messages).toEqual([])
+      expect(consoleStore.state.unread).toBe(0)
+      expect(consoleStore.state.cursor).toBe('1')
+      expect(consoleStore.state.loaded).toBe(true)
+      expect(consoleStore.state.polling).toBe(true)
+
+      await consoleStore.pollOnce()
+      expect(feed.requests[1]).toBe('/api/workspaces/ws/console/feed?after=1')
+      expect(consoleStore.state.messages.map((message) => message.text)).toEqual(['nova'])
+      expect(consoleStore.state.cursor).toBe('2')
+    } finally {
+      consoleStore.stop()
+      delete document.hidden
+    }
+  })
+
+  it('zera o feed e refaz a carga inicial quando o token da sessão muda', async () => {
+    queueFeed(
+      { comments: [feedComment('c1', 'Vivy', 'sessão antiga')], cursor: '1' },
+      { comments: [feedComment('c9', 'David', 'sessão nova')], cursor: '4' },
+    )
+    await consoleStore.pollOnce()
+
+    client.tokenValue = 't2'
+    await consoleStore.pollOnce()
+
+    expect(feed.requests[1]).toBe('/api/workspaces/ws/console/feed')
+    expect(consoleStore.state.messages.map((message) => message.text)).toEqual(['sessão nova'])
+    expect(consoleStore.state.cursor).toBe('4')
+  })
+
+  it('zera o feed e refaz a carga inicial quando o workspace muda', async () => {
+    queueFeed(
+      { comments: [feedComment('c1', 'Vivy', 'workspace antigo')], cursor: '1' },
+      { comments: [feedComment('c2', 'David', 'workspace novo')], cursor: '7' },
+    )
+    await consoleStore.pollOnce()
+
+    await session.switchWorkspace('ws-2')
+    await consoleStore.pollOnce()
+
+    expect(feed.requests[1]).toBe('/api/workspaces/ws-2/console/feed')
+    expect(consoleStore.state.messages.map((message) => message.text)).toEqual(['workspace novo'])
+    expect(consoleStore.state.cursor).toBe('7')
+  })
+
+  it('resetDedupe permite refazer a carga inicial em testes', async () => {
+    queueFeed(
+      { comments: [feedComment('c1', 'Vivy', 'primeira')], cursor: '1' },
+      { comments: [feedComment('c1', 'Vivy', 'primeira')], cursor: '1' },
+    )
+    await consoleStore.pollOnce()
+    consoleStore.clear()
+    consoleStore.resetDedupe()
+    await consoleStore.pollOnce()
+
+    expect(feed.requests[1]).toBe('/api/workspaces/ws/console/feed')
+    expect(consoleStore.state.messages.map((message) => message.text)).toEqual(['primeira'])
+  })
+})
+
+describe('console reopen', () => {
+  it('normaliza createdAt para ISO UTC e renderiza no fuso local', async () => {
+    const raw = '2026-10-19T09:00:00-03:00'
+    const at = '2026-10-19T12:00:00.000Z'
+    queueFeed({ comments: [feedComment('c-time', 'Vivy', 'timestamp', raw)], cursor: '1' })
+
+    await consoleStore.pollOnce()
+
+    expect(consoleStore.state.messages.at(-1).at).toBe(at)
+    expect(consoleStore.state.messages.at(-1).at).toMatch(/Z$/)
     const wrapper = mount(ConsoleOutput, { attachTo: document.body })
     await nextTick()
-    expect(wrapper.find('.console-line .console-time').text()).to.equal(new Date(at).toLocaleTimeString())
+    expect(wrapper.find('.console-line .console-time').text()).toBe(new Date(at).toLocaleTimeString())
     wrapper.unmount()
   })
 
-  it('an immediate poll after reopening fills the log with the agent comments', async () => {
-    setIssues([
-      { id: 'KANB-1', summary: 'item', statusId: 'coding', comments: [{ id: 'c1', author: 'Vivy', body: 'revisão pronta', at: '2026-10-19T10:00:00.000Z' }] },
-    ])
+  it('reabrir na mesma sessão apenas retoma o polling sem carga inicial', async () => {
+    queueFeed({ comments: [feedComment('c1', 'Vivy', 'primeira')], cursor: '1' })
     const wrapper = await mountApp()
-
     await wrapper.find('.console-toggle').trigger('click')
-    await consoleStore.pollOnce()
+    await settle()
+    await flushPromises()
+    expect(feed.requests[0]).toBe('/api/workspaces/ws/console/feed')
+    expect(consoleStore.state.messages.map((message) => message.text)).toEqual(['primeira'])
 
     pressCtrlJ()
     await settle()
-    expect(wrapper.find('#app-console').exists()).toBe(false)
     expect(consoleStore.state.polling).toBe(false)
 
+    queueFeed({ comments: [feedComment('c2', 'David', 'segunda')], cursor: '2' })
     pressCtrlJ()
     await settle()
+    await flushPromises()
 
-    expect(wrapper.find('#app-console').exists()).toBe(true)
-    expect(wrapper.findAll('.console-line').map((node) => node.find('.console-text').text())).toEqual(['revisão pronta'])
+    expect(feed.requests[1]).toBe('/api/workspaces/ws/console/feed?after=1')
+    expect(feed.requests).toHaveLength(2)
+    expect(wrapper.findAll('.console-line').map((node) => node.find('.console-text').text())).toEqual([
+      'primeira',
+      'segunda',
+    ])
     consoleStore.stop()
     wrapper.unmount()
   })
 })
 
 describe('AppConsole start', () => {
-  it('polls imediatamente ao montar: o log recebe o payload antes do primeiro tick de 5s', async () => {
-    Object.defineProperty(document, 'hidden', { configurable: true, get: () => false })
-    setIssues([
-      {
-        id: 'ISSUE-1',
-        title: 'Issue',
-        comments: [
-          { id: 'c1', author: 'Vivy', body: 'primeira', at: '2026-10-19T09:00:00.000Z' },
-          { id: 'c2', author: 'David', body: 'segunda', at: '2026-10-19T09:01:00.000Z' },
-        ],
-      },
-    ])
-
+  it('starts polling with an immediate tick when the console opens', async () => {
+    queueFeed({
+      comments: [
+        feedComment('c1', 'Vivy', 'primeira'),
+        feedComment('c2', 'David', 'segunda'),
+      ],
+      cursor: '2',
+    })
     const wrapper = await mountApp(false)
-    pressCtrlJ()
     try {
+      expect(consoleStore.state.polling).toBe(false)
+
+      pressCtrlJ()
       await settle()
+      await flushPromises()
 
       expect(consoleStore.state.polling).toBe(true)
-      expect(consoleStore.state.messages.map((message) => message.text)).toEqual([
+      expect(feed.requests[0]).toBe('/api/workspaces/ws/console/feed')
+      expect(wrapper.findAll('.console-line').map((node) => node.find('.console-text').text())).toEqual([
         'primeira',
         'segunda',
       ])
     } finally {
       wrapper.unmount()
+    }
+  })
+
+  it('reopens without duplicating messages and resumes from the saved cursor', async () => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => false })
+    queueFeed(
+      { comments: [feedComment('c1', 'Vivy', 'primeira')], cursor: '1' },
+      { comments: [feedComment('c1', 'Vivy', 'primeira')], cursor: '1' },
+    )
+    const first = await mountApp(false)
+    try {
+      await first.find('.console-toggle').trigger('click')
+      await settle()
+      await flushPromises()
+      first.unmount()
+
+      const reopened = await mountApp(false)
+      try {
+        await reopened.find('.console-toggle').trigger('click')
+        await settle()
+        await flushPromises()
+
+        expect(feed.requests[1]).toBe('/api/workspaces/ws/console/feed?after=1')
+        expect(consoleStore.state.messages.map((message) => message.text)).toEqual(['primeira'])
+      } finally {
+        consoleStore.stop()
+        reopened.unmount()
+      }
+    } finally {
+      consoleStore.stop()
       delete document.hidden
     }
   })
 
-  it('reabre a grade sem duplicar as mensagens já apresentadas', async () => {
-    consoleStore.resetDedupe()
-    Object.defineProperty(document, 'hidden', { configurable: true, get: () => false })
-    setIssues([
-      {
-        id: 'ISSUE-1',
-        title: 'Issue',
-        comments: [{ id: 'c1', author: 'Vivy', body: 'primeira', at: '2026-10-19T09:00:00.000Z' }],
-      },
-    ])
-
-    const first = await mountApp(false)
-    await first.find('.console-toggle').trigger('click')
-    await settle()
-    first.unmount()
-
-    const second = await mountApp(false)
-    await second.find('.console-toggle').trigger('click')
+  it('preserva DOM e posição de scroll do log quando issue ou board mudam', async () => {
+    queueFeed({
+      comments: [
+        feedComment('c1', 'Vivy', 'primeira'),
+        feedComment('c2', 'David', 'segunda'),
+      ],
+      cursor: '2',
+    })
+    const wrapper = await mountApp(false)
     try {
+      await wrapper.find('.console-toggle').trigger('click')
       await settle()
-      expect(consoleStore.state.messages.map((message) => message.text)).toEqual(['primeira'])
+      await flushPromises()
+      const output = wrapper.find('.console-output')
+      const outputElement = output.element
+      Object.defineProperty(outputElement, 'scrollHeight', { configurable: true, value: 1000 })
+      Object.defineProperty(outputElement, 'clientHeight', { configurable: true, value: 200 })
+      outputElement.scrollTop = 40
+      await output.trigger('scroll')
+      await nextTick()
+      const lineElements = wrapper.findAll('.console-line').map((node) => node.element)
+      const requestsBefore = feed.requests.length
+
+      boardStore.state.selectedIssue = 'ISSUE-2'
+      boardStore.state.boardId = 'board-2'
+      await nextTick()
+
+      expect(wrapper.find('.console-output').element).toBe(outputElement)
+      expect(wrapper.findAll('.console-line').map((node) => node.element)).toEqual(lineElements)
+      expect(outputElement.scrollTop).toBe(40)
+      expect(feed.requests).toHaveLength(requestsBefore)
     } finally {
-      second.unmount()
-      delete document.hidden
+      consoleStore.stop()
+      wrapper.unmount()
     }
   })
 })
@@ -528,5 +775,25 @@ describe('ConsoleInput', () => {
     expect(wrapper.find('.console-input-field').attributes('placeholder')).toBe('Type a command… (/help)')
     expect(wrapper.find('.console-input-send').text()).toBe('Send')
     wrapper.unmount()
+  })
+})
+
+describe('console module reload', () => {
+  it('starts empty and fetches the initial feed after a module reload', async () => {
+    queueFeed({ comments: [feedComment('old', 'Vivy', 'antiga')], cursor: '1' })
+    await consoleStore.pollOnce()
+    expect(consoleStore.state.messages).toHaveLength(1)
+
+    vi.resetModules()
+    const freshSession = (await import('../src/store/session.js')).session
+    const freshConsole = (await import('../src/store/console.js')).consoleStore
+    client.tokenValue = 't'
+    await freshSession.load()
+    queueFeed({ comments: [feedComment('new', 'David', 'nova')], cursor: '1' })
+    await freshConsole.pollOnce()
+
+    expect(freshConsole.state.messages.map((message) => message.text)).toEqual(['nova'])
+    expect(freshConsole.state.cursor).toBe('1')
+    expect(freshConsole.state.unread).toBe(1)
   })
 })

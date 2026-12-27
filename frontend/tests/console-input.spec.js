@@ -205,4 +205,39 @@ describe('ConsoleInput com o catálogo real', () => {
     const { boardStore } = await import('../src/store/board.js')
     expect(boardStore.state.issues).toHaveLength(2)
   })
+
+  it('/help e /clear respondem localmente sem HTTP', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('http inesperado'))
+    try {
+      const wrapper = await mountHost()
+      await post(wrapper, '/help')
+      expect(consoleStore.state.messages.map((message) => message.kind)).toEqual(['command', 'system'])
+      await post(wrapper, '/clear')
+      expect(consoleStore.state.messages).toEqual([])
+      expect(fetchSpy).not.toHaveBeenCalled()
+    } finally {
+      fetchSpy.mockRestore()
+    }
+  })
+
+  it('/clear preserva cursor, loaded e polling e permite anexar novos agentes', async () => {
+    const wrapper = await mountHost()
+    consoleStore.append({ actor: 'Vivy', kind: 'agent', text: 'antiga', at: '2026-10-19T10:00:00.000Z' })
+    consoleStore.state.cursor = '7'
+    consoleStore.state.loaded = true
+    consoleStore.state.polling = true
+    try {
+      await post(wrapper, '/clear')
+      expect(consoleStore.state.messages).toEqual([])
+      expect(consoleStore.state.unread).toBe(0)
+      expect(consoleStore.state.cursor).toBe('7')
+      expect(consoleStore.state.loaded).toBe(true)
+      expect(consoleStore.state.polling).toBe(true)
+
+      consoleStore.append({ actor: 'David', kind: 'agent', text: 'nova', at: '2026-10-19T10:01:00.000Z' })
+      expect(consoleStore.state.messages.map((message) => message.text)).toEqual(['nova'])
+    } finally {
+      consoleStore.stop()
+    }
+  })
 })
