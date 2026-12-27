@@ -1350,6 +1350,19 @@ final class RunnerSweepTest extends TestCase
         self::assertSame(['feat/ship-the-runner'], $this->vcs->preparedBranches);
     }
 
+    public function testAppliesDefaultModeAndBranchWhenRepositoryHasNoExplicitConfiguration(): void
+    {
+        $this->attachPending();
+
+        $this->sweep();
+
+        $workdir = $this->workdirs->find($this->workspaceId, $this->workdirId) ?? self::fail('workdir vanished');
+        self::assertSame(PrivacyMode::Default, $workdir->privacyMode());
+        self::assertSame('feat/KAN-1-ship-the-runner', $workdir->branch()?->value());
+        self::assertSame(['feat/KAN-1-ship-the-runner'], $this->vcs->preparedBranches);
+        self::assertSame(['feat/KAN-1-ship-the-runner'], $this->vcs->publishedBranches);
+    }
+
     public function testDerivedIssueInheritsFrozenPrivacyMode(): void
     {
         $this->attachPending(PrivacyMode::Anonymous);
@@ -2229,6 +2242,7 @@ final class RecordedVcs implements WorkdirVcs
     public function prepare(Workdir $workdir, string $path): Outcome
     {
         $this->prepared[] = $path;
+        $this->preparedBranches[] = $workdir->branch()?->value();
         if ($this->prepareFailure !== null) {
             return Outcome::failed($this->prepareFailure);
         }
@@ -2244,6 +2258,7 @@ final class RecordedVcs implements WorkdirVcs
         }
 
         $this->published[] = $path;
+        $this->publishedBranches[] = $workdir->branch()?->value();
         $this->messages[] = $message;
 
         return Outcome::succeeded('pushed ' . $workdir->branch()->value());
