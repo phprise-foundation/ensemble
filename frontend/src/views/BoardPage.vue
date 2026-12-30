@@ -450,7 +450,7 @@ async function drop(columnId, beforeId) {
 
       <template v-else>
         <EmptyState
-          v-if="!columns.length"
+          v-if="!columns.length && board"
           message="This board has no columns yet."
           action-label="Configure columns"
           :to="{ name: 'columns', params: { boardId: board?.id } }"

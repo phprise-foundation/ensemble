@@ -1,6 +1,7 @@
 export const SUMMARY_LIMIT = 80
 export const DESCRIPTION_LIMIT = 4095
 export const COMMENT_LIMIT = 1023
+export const CHAT_MESSAGE_LIMIT = 1023
 
 export function countCharacters(value) {
   return Array.from(String(value ?? '')).length

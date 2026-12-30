@@ -32,6 +32,7 @@ final readonly class DoctrineWorkspacePurger implements WorkspacePurger
         'teams',
         'repositories',
         'workspace_secrets',
+        'workspace_chat_messages',
         'issue_sequences',
         'workspace_members',
     ];
