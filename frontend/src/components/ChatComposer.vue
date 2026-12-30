@@ -46,7 +46,6 @@ function submit() {
       <textarea
         v-model="draft"
         class="chat-input"
-        name="message"
         rows="2"
         aria-label="Mensagem"
         placeholder="Escreva uma mensagem…"
