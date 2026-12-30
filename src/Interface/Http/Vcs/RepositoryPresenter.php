@@ -19,6 +19,7 @@ final class RepositoryPresenter
             'url' => $repository->url()->value(),
             'baseBranch' => $repository->baseBranch()->value(),
             'secretId' => $repository->secretId()?->value(),
+            'privacyMode' => $repository->privacyMode()->value,
             'createdAt' => $repository->createdAt()->format(DATE_ATOM),
             'updatedAt' => $repository->updatedAt()->format(DATE_ATOM),
         ];

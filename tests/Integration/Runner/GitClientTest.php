@@ -4,8 +4,16 @@ declare(strict_types=1);
 
 namespace App\Tests\Integration\Runner;
 
+use App\Domain\Kanban\IssueId;
+use App\Domain\Kanban\Workdir;
+use App\Domain\Kanban\WorkdirId;
+use App\Domain\Kanban\WorkdirKind;
 use App\Domain\Runner\BranchSyncStrategy;
 use App\Domain\Runner\CommitMessage;
+use App\Domain\Runner\DeliveryPolicy;
+use App\Domain\Tenancy\WorkspaceId;
+use App\Domain\Vcs\GitRepositoryId;
+use App\Domain\Vcs\PrivacyMode;
 use App\Domain\Vcs\Provider;
 use App\Infrastructure\Runner\GitClient;
 use PHPUnit\Framework\TestCase;
@@ -76,6 +84,39 @@ final class GitClientTest extends TestCase
             'agent work',
             trim((string) shell_exec('git -C ' . escapeshellarg($this->base) . '/bare.git show agent/KAN-1:feature.md')),
         );
+    }
+
+    public function testAnonymousCommitUsesNeutralAuthorAndCommitterWithoutBody(): void
+    {
+        $workdir = $this->base . '/work';
+        $url = 'file://' . $this->base . '/bare.git';
+        $branch = 'feat/ship-the-runner';
+
+        self::assertTrue($this->git->ensureClone($url, 'main', $branch, $workdir)->ok);
+        $this->configureIdentity($workdir);
+        file_put_contents($workdir . '/feature.md', 'anonymous work');
+        $workdirEntity = new Workdir(
+            WorkdirId::generate(),
+            WorkspaceId::generate(),
+            IssueId::generate(),
+            WorkdirKind::Repository,
+            GitRepositoryId::generate(),
+            branch: $branch,
+            privacyMode: PrivacyMode::Anonymous,
+        );
+        $message = DeliveryPolicy::forWorkdir($workdirEntity)->preserveCommit($branch);
+        $published = $this->git->commitAndPush($workdir, $branch, message: $message);
+        self::assertTrue($published->ok);
+        $log = (string) shell_exec(
+            'git -C ' . escapeshellarg($workdir) . ' log -1 --format=%an%n%ae%n%cn%n%ce%n%s%n%b'
+        );
+        $lines = explode("\n", trim($log));
+        self::assertSame('Automation', $lines[0]);
+        self::assertSame('automation@noreply.invalid', $lines[1]);
+        self::assertSame('Automation', $lines[2]);
+        self::assertSame('automation@noreply.invalid', $lines[3]);
+        self::assertSame('feat: preserve work', $lines[4]);
+        self::assertSame('', trim(implode("\n", array_slice($lines, 5))));
     }
 
     public function testSyncsTheWorkBranchWithBaseAndKeepsWorkOnConflicts(): void

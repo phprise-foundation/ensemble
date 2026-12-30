@@ -44,6 +44,9 @@ final class WorkdirRecord
     #[ORM\Column(name: 'snapshot_key', type: 'string', length: 255, nullable: true)]
     private ?string $snapshotKey;
 
+    #[ORM\Column(name: 'privacy_mode', type: 'string', length: 16, nullable: true)]
+    private ?string $privacyMode;
+
     #[ORM\Column(name: 'created_at', type: 'datetime_immutable')]
     private DateTimeImmutable $createdAt;
 
@@ -63,6 +66,7 @@ final class WorkdirRecord
         string $storageState = 'hot',
         ?DateTimeImmutable $lastActivityAt = null,
         ?string $snapshotKey = null,
+        ?string $privacyMode = null,
     ) {
         $this->id = $id;
         $this->workspaceId = $workspaceId;
@@ -76,6 +80,7 @@ final class WorkdirRecord
         $this->storageState = $storageState;
         $this->lastActivityAt = $lastActivityAt;
         $this->snapshotKey = $snapshotKey;
+        $this->privacyMode = $privacyMode;
     }
 
     public function id(): string
@@ -138,6 +143,11 @@ final class WorkdirRecord
         return $this->snapshotKey;
     }
 
+    public function privacyMode(): ?string
+    {
+        return $this->privacyMode;
+    }
+
     public function sync(
         string $kind,
         string $state,
@@ -147,6 +157,7 @@ final class WorkdirRecord
         string $storageState,
         ?DateTimeImmutable $lastActivityAt,
         ?string $snapshotKey,
+        ?string $privacyMode,
     ): void {
         $this->kind = $kind;
         $this->state = $state;
@@ -156,5 +167,6 @@ final class WorkdirRecord
         $this->storageState = $storageState;
         $this->lastActivityAt = $lastActivityAt;
         $this->snapshotKey = $snapshotKey;
+        $this->privacyMode = $privacyMode;
     }
 }

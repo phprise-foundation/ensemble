@@ -11,9 +11,11 @@ use App\Application\Vcs\ListRepositories;
 use App\Application\Vcs\ProbeRepository;
 use App\Application\Vcs\ReadRepository;
 use App\Application\Vcs\UpdateRepository;
+use App\Domain\Exception\ValidationException;
 use App\Domain\Security\WorkspaceSecretId;
 use App\Domain\Tenancy\WorkspaceId;
 use App\Domain\Vcs\GitRepositoryId;
+use App\Domain\Vcs\PrivacyMode;
 use App\Domain\Vcs\Provider;
 use App\Interface\Http\BearerToken;
 use App\Interface\Http\JsonResponder;
@@ -57,6 +59,7 @@ final readonly class RepositoryController
             JsonBody::string($body, 'url') ?? '',
             JsonBody::string($body, 'baseBranch') ?? 'main',
             $this->secretIdFrom($body),
+            $this->privacyModeFrom($body) ?? PrivacyMode::Default,
         );
 
         return $this->responder->respond(['repository' => $this->presenter->present($repository)], 201);
@@ -110,6 +113,7 @@ final readonly class RepositoryController
                 JsonBody::string($body, 'baseBranch'),
                 $this->secretIdFrom($body),
                 array_key_exists('secretId', $body),
+                $this->privacyModeFrom($body),
             )),
         ]);
     }
@@ -131,5 +135,20 @@ final readonly class RepositoryController
         $value = JsonBody::string($body, 'secretId');
 
         return $value === null || $value === '' ? null : new WorkspaceSecretId($value);
+    }
+
+    /** @param array<array-key, mixed> $body */
+    private function privacyModeFrom(array $body): ?PrivacyMode
+    {
+        if (! array_key_exists('privacyMode', $body)) {
+            return null;
+        }
+
+        $value = $body['privacyMode'];
+        if (! is_string($value)) {
+            throw new ValidationException('privacyMode', 'Privacy mode must be default or anonymous.');
+        }
+
+        return PrivacyMode::fromString($value);
     }
 }

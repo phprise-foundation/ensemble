@@ -41,6 +41,8 @@ final readonly class DoctrineEntityManagerFactory
         $hadWip = $this->hasColumn($connection, 'workflows', 'wip_limit');
         $hadUnblocking = $this->hasColumn($connection, 'runs', 'unblocking');
         $hadChildIssueType = $this->hasColumn($connection, 'statuses', 'child_issue_type_id');
+        $hadRepositoryPrivacyMode = $this->hasColumn($connection, 'repositories', 'privacy_mode');
+        $hadWorkdirPrivacyMode = $this->hasColumn($connection, 'workdirs', 'privacy_mode');
         (new IssueOrderingMigration($connection))->run();
         (new IssueCommentSequenceMigration($connection))->run();
         $this->schemaTool($entityManager)->updateSchema($this->metadata($entityManager));
@@ -57,6 +59,9 @@ final readonly class DoctrineEntityManagerFactory
         }
         if (! $hadChildIssueType) {
             (new ReworkWorkflowMigration($connection))->run();
+        }
+        if (! $hadRepositoryPrivacyMode || ! $hadWorkdirPrivacyMode) {
+            (new PrivacyModeMigration($connection))->run();
         }
 
         return $entityManager;

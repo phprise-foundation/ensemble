@@ -12,6 +12,7 @@ use App\Domain\Kanban\WorkdirState;
 use App\Domain\Kanban\WorkdirStorage;
 use App\Domain\Tenancy\WorkspaceId;
 use App\Domain\Vcs\GitRepositoryId;
+use App\Domain\Vcs\PrivacyMode;
 use App\Infrastructure\Persistence\Doctrine\Entity\WorkdirRecord;
 
 final class WorkdirRecordMapper
@@ -33,6 +34,7 @@ final class WorkdirRecordMapper
             WorkdirStorage::from($record->storageState()),
             $record->lastActivityAt(),
             $record->snapshotKey(),
+            $record->privacyMode() === null ? null : PrivacyMode::fromString($record->privacyMode()),
         );
     }
 
@@ -51,6 +53,7 @@ final class WorkdirRecordMapper
             $workdir->storage()->value,
             $workdir->lastActivityAt(),
             $workdir->snapshotKey(),
+            $workdir->privacyMode()?->value,
         );
     }
 
@@ -65,6 +68,7 @@ final class WorkdirRecordMapper
             $workdir->storage()->value,
             $workdir->lastActivityAt(),
             $workdir->snapshotKey(),
+            $workdir->privacyMode()?->value,
         );
     }
 }

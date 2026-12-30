@@ -8,6 +8,7 @@ use App\Domain\Security\WorkspaceSecretId;
 use App\Domain\Tenancy\WorkspaceId;
 use App\Domain\Vcs\GitRepository;
 use App\Domain\Vcs\GitRepositoryId;
+use App\Domain\Vcs\PrivacyMode;
 use App\Domain\Vcs\Provider;
 use App\Infrastructure\Persistence\Doctrine\Entity\GitRepositoryRecord;
 
@@ -27,6 +28,7 @@ final class GitRepositoryRecordMapper
             $secretId === null ? null : new WorkspaceSecretId($secretId),
             $record->createdAt(),
             $record->updatedAt(),
+            PrivacyMode::fromString($record->privacyMode()),
         );
     }
 
@@ -42,6 +44,7 @@ final class GitRepositoryRecordMapper
             $repository->secretId()?->value(),
             $repository->createdAt(),
             $repository->updatedAt(),
+            $repository->privacyMode()->value,
         );
     }
 
@@ -53,6 +56,7 @@ final class GitRepositoryRecordMapper
             $repository->baseBranch()->value(),
             $repository->secretId()?->value(),
             $repository->updatedAt(),
+            $repository->privacyMode()->value,
         );
     }
 }

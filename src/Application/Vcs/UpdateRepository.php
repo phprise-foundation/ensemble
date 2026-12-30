@@ -14,6 +14,7 @@ use App\Domain\Tenancy\User;
 use App\Domain\Tenancy\WorkspaceId;
 use App\Domain\Vcs\GitRepository;
 use App\Domain\Vcs\GitRepositoryId;
+use App\Domain\Vcs\PrivacyMode;
 use DateTimeImmutable;
 
 final readonly class UpdateRepository
@@ -34,6 +35,7 @@ final readonly class UpdateRepository
         ?string $baseBranch,
         ?WorkspaceSecretId $secretId,
         bool $changeSecret,
+        ?PrivacyMode $privacyMode = null,
     ): GitRepository {
         $this->guard->assertManager($actor, $workspaceId);
         $repository = $this->repositories->find($workspaceId, $id) ?? throw NotFoundException::repository();
@@ -52,6 +54,9 @@ final readonly class UpdateRepository
                 $this->secrets->find($workspaceId, $secretId) ?? throw NotFoundException::secret();
             }
             $repository->useSecret($secretId);
+        }
+        if ($privacyMode !== null) {
+            $repository->changePrivacyMode($privacyMode);
         }
         $repository->touch(new DateTimeImmutable());
         $this->repositories->update($repository);

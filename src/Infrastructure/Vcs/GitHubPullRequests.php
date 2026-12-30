@@ -12,6 +12,7 @@ use App\Domain\Kanban\Issue;
 use App\Domain\Kanban\Workdir;
 use App\Domain\Security\WorkspaceSecretId;
 use App\Domain\Runner\CommitMessage;
+use App\Domain\Runner\DeliveryPolicy;
 use App\Domain\Runner\Outcome;
 use App\Domain\Vcs\GitHubSlug;
 use App\Domain\Vcs\MergeResult;
@@ -79,13 +80,12 @@ final readonly class GitHubPullRequests implements PullRequests
             return PullRequestResult::opened($existing[0]['html_url']);
         }
 
-        $body = trim($issue->description());
-        $body = $body === '' ? $message->body() : $body . "\n\n" . $message->body();
+        $policy = DeliveryPolicy::forWorkdir($workdir);
         $created = $this->http->request('POST', $pullsUrl, $token, [
-            'title' => $message->subject(),
+            'title' => $policy->pullRequestTitle($issue, $message, $branch),
             'head' => $branch,
             'base' => $repository->baseBranch()->value(),
-            'body' => mb_substr($body, 0, 60000),
+            'body' => mb_substr($policy->pullRequestBody($issue, $message), 0, 60000),
         ]);
         if ($created->status() !== 201) {
             return PullRequestResult::failed(
@@ -260,6 +260,9 @@ final readonly class GitHubPullRequests implements PullRequests
     #[Override]
     public function comment(Workdir $workdir, int $number, string $body): Outcome
     {
+        if (! DeliveryPolicy::forWorkdir($workdir)->commentsAllowed()) {
+            return Outcome::succeeded('pull request comments are suppressed in anonymous mode');
+        }
         if ($number < 1 || trim($body) === '') {
             return Outcome::failed('the pull request comment is invalid');
         }

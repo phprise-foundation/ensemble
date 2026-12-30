@@ -36,6 +36,9 @@ final class GitRepositoryRecord
     #[ORM\Column(name: 'secret_id', type: 'string', length: 32, nullable: true)]
     private ?string $secretId;
 
+    #[ORM\Column(name: 'privacy_mode', type: 'string', length: 16, options: ['default' => 'default'])]
+    private string $privacyMode;
+
     #[ORM\Column(name: 'created_at', type: 'datetime_immutable')]
     private DateTimeImmutable $createdAt;
 
@@ -52,6 +55,7 @@ final class GitRepositoryRecord
         ?string $secretId,
         DateTimeImmutable $createdAt,
         DateTimeImmutable $updatedAt,
+        string $privacyMode = 'default',
     ) {
         $this->id = $id;
         $this->workspaceId = $workspaceId;
@@ -62,6 +66,7 @@ final class GitRepositoryRecord
         $this->secretId = $secretId;
         $this->createdAt = $createdAt;
         $this->updatedAt = $updatedAt;
+        $this->privacyMode = $privacyMode;
     }
 
     public function id(): string
@@ -99,6 +104,11 @@ final class GitRepositoryRecord
         return $this->secretId;
     }
 
+    public function privacyMode(): string
+    {
+        return $this->privacyMode;
+    }
+
     public function createdAt(): DateTimeImmutable
     {
         return $this->createdAt;
@@ -115,11 +125,13 @@ final class GitRepositoryRecord
         string $baseBranch,
         ?string $secretId,
         DateTimeImmutable $updatedAt,
+        string $privacyMode,
     ): void {
         $this->name = $name;
         $this->url = $url;
         $this->baseBranch = $baseBranch;
         $this->secretId = $secretId;
         $this->updatedAt = $updatedAt;
+        $this->privacyMode = $privacyMode;
     }
 }

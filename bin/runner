@@ -135,6 +135,7 @@ $sweep = new ExecuteSweep(
     $statuses,
     $issues,
     $workdirs,
+    $gitRepositories,
     $vcs,
     $runs,
     new DoctrineStageFailureRepository($entityManager),
