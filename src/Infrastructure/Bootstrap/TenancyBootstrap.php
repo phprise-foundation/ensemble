@@ -31,6 +31,7 @@ use App\Application\Kanban\ListBoards;
 use App\Application\Kanban\ListColumns;
 use App\Application\Kanban\ListFieldDefinitions;
 use App\Application\Kanban\ListIssueComments;
+use App\Application\Kanban\ListConsoleHistory;
 use App\Application\Kanban\ListIssueEvents;
 use App\Application\Kanban\ListIssues;
 use App\Application\Kanban\ListStatuses;
@@ -189,6 +190,8 @@ use App\Interface\Http\Kanban\ActivityController;
 use App\Interface\Http\Kanban\BoardController;
 use App\Interface\Http\Kanban\BoardPresenter;
 use App\Interface\Http\Kanban\ColumnController;
+use App\Interface\Http\Kanban\ConsoleHistoryController;
+use App\Interface\Http\Kanban\ConsoleHistoryPresenter;
 use App\Interface\Http\Kanban\ColumnPresenter;
 use App\Interface\Http\Kanban\FieldDefinitionController;
 use App\Interface\Http\Kanban\FieldDefinitionPresenter;
@@ -522,6 +525,12 @@ final readonly class TenancyBootstrap
                 new UpdateProfile($profiles, $guard),
                 new DeleteProfile($profiles, $guard),
                 $profilePresenter,
+                $this->responder,
+            ),
+            new ConsoleHistoryController(
+                $currentUser,
+                new ListConsoleHistory($issueComments, $guard),
+                new ConsoleHistoryPresenter(),
                 $this->responder,
             ),
             new ActivityController(

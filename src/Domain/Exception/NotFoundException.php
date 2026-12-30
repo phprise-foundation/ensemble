@@ -8,6 +8,11 @@ use RuntimeException;
 
 final class NotFoundException extends RuntimeException
 {
+    public static function consoleHistory(): self
+    {
+        return new self('not found');
+    }
+
     public static function user(): self
     {
         return new self('user not found');

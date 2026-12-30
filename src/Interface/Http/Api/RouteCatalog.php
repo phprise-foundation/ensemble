@@ -81,6 +81,7 @@ final class RouteCatalog
             new RouteDefinition('POST', '/api/workspaces/{workspace}/issues/{issueKey}/merge/resolve', 'runHistory.resolveMerge', RouteAuth::Manager, 'Resolve issue merge', 'Runs'),
             new RouteDefinition('POST', '/api/workspaces/{workspace}/issues/{issueKey}/workdir/resolve', 'runHistory.resolve', RouteAuth::Manager, 'Resolve issue workdir', 'Runs'),
             new RouteDefinition('GET', '/api/workspaces/{workspace}/activity', 'activity.show', RouteAuth::Member, 'Read activity', 'Activity'),
+            new RouteDefinition('GET', '/api/workspaces/{workspace}/console/history', 'consoleHistory.show', RouteAuth::Member, 'Read console history', 'Console'),
             new RouteDefinition('GET', '/api/workspaces/{workspace}/snapshot', 'snapshots.show', RouteAuth::Member, 'Read snapshot', 'Snapshots'),
             new RouteDefinition('GET', '/api/workspaces/{workspace}/usage', 'usage.show', RouteAuth::Member, 'Read usage', 'Usage'),
             new RouteDefinition('POST', '/api/workspaces/{workspace}/issues/{issueKey}/runs', 'runHistory.request', RouteAuth::Manager, 'Request issue run', 'Runs'),

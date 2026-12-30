@@ -25,6 +25,7 @@ use App\Interface\Http\ModelController;
 use App\Interface\Http\Kanban\ActivityController;
 use App\Interface\Http\Kanban\BoardController;
 use App\Interface\Http\Kanban\ColumnController;
+use App\Interface\Http\Kanban\ConsoleHistoryController;
 use App\Interface\Http\Kanban\FieldDefinitionController;
 use App\Interface\Http\Kanban\IssueController;
 use App\Interface\Http\Kanban\IssueTypeController;
@@ -60,6 +61,7 @@ final readonly class TenancyRouter
         private TeamController $teams,
         private RoleController $roles,
         private ProfileController $profiles,
+        private ConsoleHistoryController $consoleHistory,
         private ActivityController $activity,
         private AgentController $agents,
         private RunController $runHistory,
@@ -172,6 +174,7 @@ final readonly class TenancyRouter
             $method === 'POST' && $this->isIssueMergeResolve($segments) => $this->runHistory->resolveMerge($request, $this->workspaceId($segments), $this->issueKey($segments)),
             $method === 'POST' && $this->isIssueWorkdirResolve($segments) => $this->runHistory->resolve($request, $this->workspaceId($segments), $this->issueKey($segments)),
             $method === 'GET' && $this->isActivity($segments) => $this->activity->show($request, $this->workspaceId($segments)),
+            $method === 'GET' && $this->isConsoleHistory($segments) => $this->consoleHistory->show($request, $this->workspaceId($segments)),
             $method === 'GET' && $this->isSnapshot($segments) => $this->snapshots->show($request, $this->workspaceId($segments)),
             $method === 'GET' && $this->isUsage($segments) => $this->usage->show($request, $this->workspaceId($segments)),
             $method === 'POST' && $this->isIssueRuns($segments) => $this->runHistory->request($request, $this->workspaceId($segments), $this->issueKey($segments)),
@@ -589,6 +592,16 @@ final readonly class TenancyRouter
             && $segments[0] === 'api'
             && $segments[1] === 'workspaces'
             && $segments[3] === 'activity';
+    }
+
+    /** @param list<string> $segments */
+    private function isConsoleHistory(array $segments): bool
+    {
+        return count($segments) === 5
+            && $segments[0] === 'api'
+            && $segments[1] === 'workspaces'
+            && $segments[3] === 'console'
+            && $segments[4] === 'history';
     }
 
     /** @param list<string> $segments */
