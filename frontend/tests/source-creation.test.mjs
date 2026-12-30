@@ -15,7 +15,7 @@ function sourceBlock() {
 test('new source draft starts without id', () => {
   assert.match(
     sidebarVue,
-    /function addSource\(\) \{[\s\S]*?id: '', name: '', provider: 'github', url: '', baseBranch: 'main', workspaceId: workspaceId\.value/,
+    /function addSource\(\) \{[\s\S]*?id:\s*'',\s*name:\s*'',\s*provider:\s*'github',\s*url:\s*'',\s*baseBranch:\s*'main',\s*workspaceId:\s*workspaceId\.value/,
     'a source nova deve ser aberta com id vazio'
   )
 })

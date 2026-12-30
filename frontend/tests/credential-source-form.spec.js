@@ -49,10 +49,11 @@ function fieldInput(label) {
   )?.querySelector('input, textarea, select')
 }
 
-function setValue(element, value) {
+async function setValue(element, value) {
   element.value = value
   element.dispatchEvent(new Event('input', { bubbles: true }))
   element.dispatchEvent(new Event('change', { bubbles: true }))
+  await nextTick()
 }
 
 async function saveModal() {
@@ -139,12 +140,12 @@ describe('source form credentials', () => {
     await flushPromises()
     await nextTick()
 
-    setValue(fieldInput('Name'), 'Private repo')
-    setValue(fieldInput('HTTPS URL'), 'https://github.com/acme/private.git')
+    await setValue(fieldInput('Name'), 'Private repo')
+    await setValue(fieldInput('HTTPS URL'), 'https://github.com/acme/private.git')
     const credentialRow = document.body.querySelector('[data-credential-draft]')
     const credentialInputs = credentialRow.querySelectorAll('input')
-    setValue(credentialInputs[0], 'Deploy key')
-    setValue(credentialInputs[1], 'first-super-secret')
+    await setValue(credentialInputs[0], 'Deploy key')
+    await setValue(credentialInputs[1], 'first-super-secret')
 
     const select = fieldInput('Credential (optional)')
     expect(Array.from(select.options).map((option) => option.value)).toContain('ws-cred')
@@ -186,12 +187,12 @@ describe('source form credentials', () => {
     mountSidebar()
     await navButton('New source').trigger('click')
     await nextTick()
-    setValue(fieldInput('Name'), 'Many')
-    setValue(fieldInput('HTTPS URL'), 'https://github.com/acme/many.git')
+    await setValue(fieldInput('Name'), 'Many')
+    await setValue(fieldInput('HTTPS URL'), 'https://github.com/acme/many.git')
 
     const firstRow = document.body.querySelector('[data-credential-draft]')
-    setValue(firstRow.querySelectorAll('input')[0], 'First token')
-    setValue(firstRow.querySelectorAll('input')[1], 'one-secret')
+    await setValue(firstRow.querySelectorAll('input')[0], 'First token')
+    await setValue(firstRow.querySelectorAll('input')[1], 'one-secret')
     const addButton = Array.from(document.body.querySelectorAll('.source-credentials button')).find(
       (button) => button.textContent.trim() === 'Add credential',
     )
@@ -199,8 +200,8 @@ describe('source form credentials', () => {
     await nextTick()
     const rows = document.body.querySelectorAll('[data-credential-draft]')
     expect(rows).toHaveLength(2)
-    setValue(rows[1].querySelectorAll('input')[0], 'Second token')
-    setValue(rows[1].querySelectorAll('input')[1], 'two-secret')
+    await setValue(rows[1].querySelectorAll('input')[0], 'Second token')
+    await setValue(rows[1].querySelectorAll('input')[1], 'two-secret')
 
     await saveModal()
 
@@ -227,11 +228,11 @@ describe('source form credentials', () => {
     mountSidebar()
     await navButton('New source').trigger('click')
     await nextTick()
-    setValue(fieldInput('Name'), 'Broken repo')
-    setValue(fieldInput('HTTPS URL'), 'https://github.com/acme/broken.git')
+    await setValue(fieldInput('Name'), 'Broken repo')
+    await setValue(fieldInput('HTTPS URL'), 'https://github.com/acme/broken.git')
     const row = document.body.querySelector('[data-credential-draft]')
-    setValue(row.querySelectorAll('input')[0], 'Deploy key')
-    setValue(row.querySelectorAll('input')[1], 'first-super-secret')
+    await setValue(row.querySelectorAll('input')[0], 'Deploy key')
+    await setValue(row.querySelectorAll('input')[1], 'first-super-secret')
 
     await saveModal()
 
@@ -292,8 +293,8 @@ describe('source form credentials', () => {
     expect(row.textContent).toContain('Source · repo-a')
 
     const createForm = document.body.querySelector('.source-credentials .credential-create')
-    setValue(createForm.querySelector('input[type="text"]'), 'Inline token')
-    setValue(createForm.querySelector('input[type="password"]'), 'inline-secret')
+    await setValue(createForm.querySelector('input[type="text"]'), 'Inline token')
+    await setValue(createForm.querySelector('input[type="password"]'), 'inline-secret')
     createForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
     await flushPromises()
 
@@ -308,7 +309,7 @@ describe('source form credentials', () => {
     rotateButton.click()
     await nextTick()
     const rotateForm = document.body.querySelector('.credential-rotate')
-    setValue(rotateForm.querySelector('input[type="password"]'), 'rotated-secret')
+    await setValue(rotateForm.querySelector('input[type="password"]'), 'rotated-secret')
     rotateForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
     await flushPromises()
 
