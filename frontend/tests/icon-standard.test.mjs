@@ -56,10 +56,12 @@ test('só AppIcon.vue e o logo da marca desenham o glifo da marca', () => {
 
 test('todo name estático existe no mapa', () => {
   for (const file of vueFiles()) {
-    for (const match of sourceOf(file).matchAll(/ name="\w+"/g)) {
-      const name = match[0].slice(7, -1)
-      if (name === 'smartboard') continue
-      assert.ok(name in MAPPING, `nome sem mapa: ${match[0]} (${file})`)
+    for (const tag of sourceOf(file).matchAll(/<AppIcon[^>]*>/g)) {
+      for (const match of tag[0].matchAll(/name="(\w+)"/g)) {
+        const name = match[1]
+        if (name === 'smartboard') continue
+        assert.ok(name in MAPPING, `nome sem mapa: name="${name}" (${file})`)
+      }
     }
   }
 })

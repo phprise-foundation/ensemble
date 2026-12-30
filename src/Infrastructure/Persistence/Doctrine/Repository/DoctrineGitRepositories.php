@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Infrastructure\Persistence\Doctrine\Repository;
 
 use App\Domain\Contract\Vcs\GitRepositories;
-use App\Domain\Security\WorkspaceSecretId;
+use App\Domain\Security\CredentialId;
 use App\Domain\Tenancy\WorkspaceId;
 use App\Domain\Vcs\GitRepository;
 use App\Domain\Vcs\GitRepositoryId;
@@ -107,7 +107,7 @@ final readonly class DoctrineGitRepositories implements GitRepositories
     }
 
     #[Override]
-    public function referenced(WorkspaceSecretId $secretId): bool
+    public function referenced(CredentialId $secretId): bool
     {
         $count = $this->entityManager
             ->createQueryBuilder()

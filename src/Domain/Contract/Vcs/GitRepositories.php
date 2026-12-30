@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Contract\Vcs;
 
-use App\Domain\Security\WorkspaceSecretId;
+use App\Domain\Security\CredentialId;
 use App\Domain\Tenancy\WorkspaceId;
 use App\Domain\Vcs\GitRepository;
 use App\Domain\Vcs\GitRepositoryId;
@@ -24,5 +24,5 @@ interface GitRepositories
     /** @return list<GitRepository> */
     public function all(WorkspaceId $workspaceId): array;
 
-    public function referenced(WorkspaceSecretId $secretId): bool;
+    public function referenced(CredentialId $secretId): bool;
 }

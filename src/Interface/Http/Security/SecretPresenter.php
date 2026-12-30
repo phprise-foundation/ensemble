@@ -4,28 +4,33 @@ declare(strict_types=1);
 
 namespace App\Interface\Http\Security;
 
-use App\Domain\Security\WorkspaceSecret;
+use App\Domain\Security\Credential;
 
 final class SecretPresenter
 {
     /** @return array<string, mixed> */
-    public function present(WorkspaceSecret $secret): array
+    public function present(Credential $credential): array
     {
         return [
-            'id' => $secret->id()->value(),
-            'workspaceId' => $secret->workspaceId()->value(),
-            'name' => $secret->name()->value(),
-            'createdAt' => $secret->createdAt()->format(DATE_ATOM),
-            'updatedAt' => $secret->updatedAt()->format(DATE_ATOM),
+            'id' => $credential->id()->value(),
+            'name' => $credential->name()->value(),
+            'scopeType' => $credential->scope()->type()->value,
+            'scopeId' => $credential->scope()->ownerId(),
+            'scope' => [
+                'type' => $credential->scope()->type()->value,
+                'ownerId' => $credential->scope()->ownerId(),
+            ],
+            'createdAt' => $credential->createdAt()->format(DATE_ATOM),
+            'updatedAt' => $credential->updatedAt()->format(DATE_ATOM),
         ];
     }
 
     /**
-     * @param list<WorkspaceSecret> $secrets
+     * @param list<Credential> $credentials
      * @return list<array<string, mixed>>
      */
-    public function presentMany(array $secrets): array
+    public function presentMany(array $credentials): array
     {
-        return array_map(fn(WorkspaceSecret $secret): array => $this->present($secret), $secrets);
+        return array_map(fn(Credential $credential): array => $this->present($credential), $credentials);
     }
 }

@@ -62,12 +62,13 @@ use App\Application\Kanban\ValidateBoardFilters;
 use App\Application\Kanban\ValidateColumnStatuses;
 use App\Application\Kanban\ValidateFieldValues;
 use App\Application\Security\AuthenticateUser;
+use App\Application\Security\CredentialScopeGuard;
+use App\Application\Security\CreateCredential;
+use App\Application\Security\DeleteCredential;
 use App\Application\Security\ImpersonateUser;
-use App\Application\Security\CreateSecret;
-use App\Application\Security\DeleteSecret;
-use App\Application\Security\ListSecrets;
-use App\Application\Security\ReadSecret;
-use App\Application\Security\RotateSecret;
+use App\Application\Security\ListCredentials;
+use App\Application\Security\ReadCredential;
+use App\Application\Security\RotateCredential;
 use App\Application\Security\ReadCurrentUser;
 use App\Application\Vcs\CreateRepository;
 use App\Application\Vcs\DeleteRepository;
@@ -154,8 +155,9 @@ use App\Infrastructure\Persistence\Doctrine\Mapper\WorkspaceChatMessageRecordMap
 use App\Infrastructure\Persistence\Doctrine\Mapper\ProfileRecordMapper;
 use App\Infrastructure\Persistence\Doctrine\Mapper\RoleRecordMapper;
 use App\Infrastructure\Persistence\Doctrine\Mapper\TeamRecordMapper;
-use App\Infrastructure\Persistence\Doctrine\Mapper\WorkspaceSecretRecordMapper;
+use App\Infrastructure\Persistence\Doctrine\Mapper\CredentialAuditRecordMapper;
 use App\Infrastructure\Persistence\Doctrine\Mapper\GitRepositoryRecordMapper;
+use App\Infrastructure\Persistence\Doctrine\Mapper\ScopedCredentialRecordMapper;
 use App\Infrastructure\Persistence\Doctrine\Mapper\WorkdirRecordMapper;
 use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineBoardColumnRepository;
 use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineBoardRepository;
@@ -181,8 +183,9 @@ use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineRunRepository;
 use App\Infrastructure\Persistence\Doctrine\Mapper\AgentRecordMapper;
 use App\Infrastructure\Persistence\Doctrine\Mapper\RunRecordMapper;
 use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineTeamRepository;
-use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineWorkspaceSecretRepository;
+use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineCredentialAuditRepository;
 use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineGitRepositories;
+use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineScopedCredentialRepository;
 use App\Infrastructure\Persistence\Doctrine\Repository\DoctrineWorkdirRepository;
 use App\Infrastructure\Security\SodiumSecretCipher;
 use App\Infrastructure\Vcs\GitHubPullRequests;
@@ -261,6 +264,11 @@ final readonly class TenancyBootstrap
     public function clearEntityManager(): void
     {
         $this->entityManager->clear();
+    }
+
+    public function isEntityManagerOpen(): bool
+    {
+        return $this->entityManager->isOpen();
     }
 
     public function router(): TenancyRouter
@@ -347,8 +355,10 @@ final readonly class TenancyBootstrap
         $rolePresenter = new RolePresenter();
         $agentPresenter = new AgentPresenter();
         $profilePresenter = new ProfilePresenter();
-        $workspaceSecrets = new DoctrineWorkspaceSecretRepository($entityManager, new WorkspaceSecretRecordMapper());
         $gitRepositories = new DoctrineGitRepositories($entityManager, new GitRepositoryRecordMapper());
+        $workspaceSecrets = new DoctrineScopedCredentialRepository($entityManager, new ScopedCredentialRecordMapper());
+        $credentialAudits = new DoctrineCredentialAuditRepository($entityManager, new CredentialAuditRecordMapper());
+        $credentialGuard = new CredentialScopeGuard($guard, $gitRepositories, $issueRepository);
         $workdirs = new DoctrineWorkdirRepository($entityManager, new WorkdirRecordMapper());
         $secretCipher = SodiumSecretCipher::fromEnvironment();
         $githubApiUrl = getenv('GITHUB_API_URL');
@@ -630,23 +640,25 @@ final readonly class TenancyBootstrap
             ),
             new SecretController(
                 $currentUser,
-                new ListSecrets($workspaceSecrets, $guard),
-                new CreateSecret($workspaceSecrets, $secretCipher, $guard),
-                new ReadSecret($workspaceSecrets, $guard),
-                new RotateSecret($workspaceSecrets, $secretCipher, $guard),
-                new DeleteSecret($workspaceSecrets, $gitRepositories, $guard),
+                new ListCredentials($workspaceSecrets, $credentialGuard),
+                new CreateCredential($workspaceSecrets, $credentialAudits, $secretCipher, $credentialGuard, $unitOfWork),
+                new ReadCredential($workspaceSecrets, $credentialGuard),
+                new RotateCredential($workspaceSecrets, $credentialAudits, $secretCipher, $credentialGuard, $unitOfWork),
+                new DeleteCredential($workspaceSecrets, $credentialAudits, $gitRepositories, $credentialGuard, $unitOfWork),
                 $secretPresenter,
                 $this->responder,
             ),
             new RepositoryController(
                 $currentUser,
                 new ListRepositories($gitRepositories, $guard),
-                new CreateRepository($gitRepositories, $workspaceSecrets, $workspaces, $guard),
+                new CreateRepository($gitRepositories, $workspaceSecrets, $credentialAudits, $secretCipher, $workspaces, $guard, $unitOfWork),
                 new ReadRepository($gitRepositories, $guard),
                 new UpdateRepository($gitRepositories, $workspaceSecrets, $guard),
-                new DeleteRepository($gitRepositories, $guard),
+                new DeleteRepository($gitRepositories, $workspaceSecrets, $unitOfWork, $guard),
                 new ProbeRepository($workspaceSecrets, $secretCipher, new GitClient(), $guard),
+                new ListCredentials($workspaceSecrets, $credentialGuard),
                 $repositoryPresenter,
+                $secretPresenter,
                 $this->responder,
             ),
             new WorkdirController(

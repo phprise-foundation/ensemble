@@ -28,6 +28,7 @@ final readonly class DoctrineUnitOfWork implements UnitOfWork
             return $result;
         } catch (Throwable $error) {
             $connection->rollBack();
+            $this->entityManager->clear();
 
             throw $error;
         }

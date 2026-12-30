@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace App\Application\Vcs;
 
 use App\Application\Tenancy\WorkspaceGuard;
-use App\Domain\Contract\Security\WorkspaceSecretRepository;
+use App\Domain\Contract\Security\ScopedCredentialRepository;
 use App\Domain\Contract\Vcs\GitRepositories;
 use App\Domain\Exception\ConflictException;
 use App\Domain\Exception\NotFoundException;
-use App\Domain\Security\WorkspaceSecretId;
+use App\Domain\Security\CredentialId;
 use App\Domain\Tenancy\User;
 use App\Domain\Tenancy\WorkspaceId;
 use App\Domain\Vcs\GitRepository;
@@ -21,7 +21,7 @@ final readonly class UpdateRepository
 {
     public function __construct(
         private GitRepositories $repositories,
-        private WorkspaceSecretRepository $secrets,
+        private ScopedCredentialRepository $secrets,
         private WorkspaceGuard $guard,
     ) {
     }
@@ -33,7 +33,7 @@ final readonly class UpdateRepository
         ?string $name,
         ?string $url,
         ?string $baseBranch,
-        ?WorkspaceSecretId $secretId,
+        ?CredentialId $secretId,
         bool $changeSecret,
         ?PrivacyMode $privacyMode = null,
     ): GitRepository {
@@ -51,7 +51,7 @@ final readonly class UpdateRepository
         }
         if ($changeSecret) {
             if ($secretId !== null) {
-                $this->secrets->find($workspaceId, $secretId) ?? throw NotFoundException::secret();
+                $this->secrets->findForRepository($repository, $secretId) ?? throw NotFoundException::secret();
             }
             $repository->useSecret($secretId);
         }

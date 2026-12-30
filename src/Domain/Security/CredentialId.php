@@ -6,12 +6,12 @@ namespace App\Domain\Security;
 
 use InvalidArgumentException;
 
-final readonly class WorkspaceSecretId
+final readonly class CredentialId
 {
     public function __construct(private string $value)
     {
         if (!preg_match('/^[a-f0-9]{32}$/', $value)) {
-            throw new InvalidArgumentException('Secret id must be a 32-character hexadecimal string.');
+            throw new InvalidArgumentException('Credential id must be a 32-character hexadecimal string.');
         }
     }
 
