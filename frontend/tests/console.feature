@@ -1,29 +1,49 @@
 # language: pt-BR
 Funcionalidade: Grade inferior de console (output + input)
-  Origem: KAN-18 (RFC aprovada; fase de desenho de UI, MVE).
-  Contratos congelados: docs/KAN-18-guide.md (nomes, store, comandos, a11y).
+  Origem: KAN-18 e KAN-91 (feed global de comentários de agentes por workspace).
 
   A grade nasce FECHADA a cada carregamento, sem persistência (sem
-  localStorage). O output deriva de GET /api/issues por polling (5s):
-  comentários com author !== 'user', deduplicados pela chave adaptadora do
-  guia (issueId:commentId quando há id; senão autor + instante + hash do body).
-  O input executa APENAS o catálogo fechado (/status, /list, /help, /clear)
-  localmente contra o boardStore — sem shell, sem POST novo; comando
+  localStorage). O output consome GET /api/workspaces/{workspace}/console/feed
+  com Bearer via polling de 5s: a carga inicial sem `after` recebe até 10
+  comentários mais recentes (ou todos) em ordem cronológica crescente e guarda
+  o `cursor`; cada poll seguinte usa `?after=<cursor>` e anexa apenas itens
+  novos não vistos, sem recarregar, reordenar ou limitar o log a 10. O input
+  executa APENAS o catálogo fechado (/status, /list, /help, /clear) localmente
+  — /help e /clear sem HTTP; /status e /list leem o boardStore; comando
   desconhecido vira mensagem kind "error", nunca avaliação de input.
 
   Contrato congelado:
   - Mensagem: { seq, at, actor, kind: 'agent'|'system'|'command'|'error', text }.
   - `seq` é monotônico; `unread` cresce a cada append e zera com
     clearUnread()/clear().
-  - pollOnce é idempotente: reler as mesmas issues não duplica mensagem.
-  - O polling roda enquanto a grade está ABERTA: start() ao abrir e stop() ao
-    fechar (amarrado a consoleOpen pela fundação), pausa com document.hidden.
-  - start() dispara o poll imediato (KAN-124): o primeiro lote não espera 5s.
+  - Carga inicial sem `after` mapeia cada comentário para kind "agent",
+    actor = author, text = body, at normalizado para ISO 8601 UTC, na ordem
+    recebida; resposta vazia usa cursor "0".
+  - Polling incremental: `?after=cursor`; dedupe pelo `id` do comentário ou,
+    sem id, por autor + instante + hash do body; só itens não vistos entram no
+    fim, na ordem recebida; o cursor é atualizado mesmo sem itens novos.
+  - O log exibido nunca é removido, reordenado ou recarregado pelo polling e
+    pode passar de 10 mensagens; empates de timestamp preservam a ordem recebida.
+  - O polling roda enquanto a grade está ABERTA: start() ao abrir com tick
+    imediato e stop() ao fechar, pausando com document.hidden.
+  - Reabrir na mesma sessão (stop()→start()) apenas retoma o polling a partir
+    do cursor salvo, sem refazer a carga inicial.
+  - Nova carga do Console (reload do módulo), novo login/sessão (token
+    diferente) ou troca de workspace (contexto token+workspace diferente) zera
+    messages/unread/seen/cursor e busca novamente a carga inicial.
+  - Selecionar/trocar issue ou board não lê boardStore, não recarrega, não
+    limpa nem altera a ordem do feed; o DOM e o scroll do ConsoleOutput
+    permanecem intactos (sem remontar o painel).
+  - Erro de poll mantém as mensagens atuais e registra um único erro sem
+    vazar comentários.
   - Todo "at" da mensagem é ISO 8601 UTC (Date#toISOString), inclusive o do
-    presenter PHP com created_at "+00:00"; o cru só entra na chave de dedupe.
+    comentário com offset; o cru só entra na chave de dedupe.
   - Console labels in English (docs/KAN-18-guide.md, name contract).
   - Catálogo fechado: /status, /list, /help, /clear; desconhecido → 'error'.
-  - /clear é ação puramente local: zera mensagens e unread, zero chamadas HTTP.
+  - /help e /clear são locais e sem HTTP; /clear zera apenas messages/unread
+    da sessão local, mantém seen, cursor, loaded e polling, não reaparece
+    mensagens limpas, continua anexando novos comentários de agentes e não
+    altera o canal compartilhado, outros operadores ou nova carga.
   - busy enquanto um comando executa: reenvio no mesmo instante é ignorado.
   - Atalho Ctrl+J/Cmd+J desktop-only (inerte no mobile, espelha o Ctrl+B).
   - Altura: 240px inicial; clamp 120px..60vh; duplo clique no handle restaura
@@ -35,20 +55,21 @@ Funcionalidade: Grade inferior de console (output + input)
     botão "Send"; vazio "No messages"; filtro "Filter by actor" com
     opção "All"; atividade "New output"/"Idle"; pílula "N new".
 
-  Mapeamento das suítes (quem mede o quê), pela ordem dos cenários abaixo:
-  - Integração (node:test, tests/console.test.mjs): 3, 9, 10, 11.
-  - Componentes (vitest): 1, 2, 4, 5, 6, 8, 12 — abrir/fechar com toggle e
-    atalho (inerte no mobile), indicador de atividade, clamp de altura,
-    filtro do output, autoscroll travando e pílula limpando unread; pílula
-    singular "1 new" and plural "N new" by the same spec; resizing.
-  - Fundação (KAN-65) + loopback da store: 7 (start/stop com a grade).
-  - English output and input labels: components (vitest).
-  - Coletor de erro de runtime: cypress/support/e2e.js, cenário 15; a prova
-    de que ele derruba (e de que o limpo passa) está no registro do PR.
-  - Harness (node:test, tests/run-e2e-port.test.mjs): cenário 16 — porta
-    ocupada aborta em vez de medir outro Vite.
-  - Navegador real (Cypress, cypress/e2e/console.cy.js): 13 e 14 — cenários
-    marcados como "E2E" abaixo, prova na interface em execução, não no source.
+  Mapeamento das suítes (quem mede o quê):
+  - Vitest de integração e store (tests/console.spec.js): carga inicial, ordem,
+    incremental sem duplicar, >10 preservado, empate/fallback, erro único,
+    /clear local, reabrir, nova sessão/workspace/módulo, independência de
+    issue e posição de scroll, abertura/fechamento, atalho, altura, atividade,
+    labels e filtro do output.
+  - Vitest de componentes (tests/console-output.spec.js e
+    tests/console-input.spec.js): filtro render-only, autoscroll 24px, pílula
+    unread singular/plural, DOM/scroll preservado, catálogo fechado e /help e
+    /clear locais sem HTTP.
+  - Navegador real (Cypress, cypress/e2e/console.cy.js): abertura, /help e
+    /clear em tema claro e escuro.
+  - Coletor de erro de runtime: cypress/support/e2e.js nos cenários E2E.
+  - Harness (node:test, tests/run-e2e-port.test.mjs): porta ocupada aborta em
+    vez de medir outro Vite.
 
   Contexto:
     Dado o usuário autenticado no board
@@ -67,17 +88,24 @@ Funcionalidade: Grade inferior de console (output + input)
     Quando pressiona Ctrl+J
     Então a grade permanece fechada
 
-  Cenário: output derivado do polling sem duplicar
-    Dado issues no board com comentários de agentes e de "user"
-    Quando o primeiro pollOnce roda
-    Então só os comentários com author diferente de "user" viram mensagens kind "agent"
-    E o actor da mensagem é o author do comentário e o text é o body
-    Quando o mesmo pollOnce roda de novo sobre as mesmas issues
-    Então nenhuma mensagem nova é acrescentada, por dedupe em issueId:commentId
-    Quando o payload não traz id (presenter PHP: author, body, created_at)
-    Então a chave é autor + instante + hash do body e a releitura não duplica
-    Quando um comentário novo de agente chega no poll seguinte
-    Então só essa mensagem nova é acrescentada ao fim do log
+  Cenário: carga inicial do feed do workspace
+    Dado comentários de agentes no endpoint do workspace
+    Quando a carga inicial roda sem after
+    Então os comentários viram mensagens kind "agent" com actor = author e text = body
+    E o at de cada mensagem é normalizado para ISO 8601 UTC
+    E a ordem recebida é preservada e o cursor da resposta é guardado
+    E uma resposta vazia produz cursor "0"
+
+  Cenário: polling incremental deduplicado preserva todo o histórico
+    Dado o feed carregado com cursor salvo
+    Quando o polling de 5s consulta after=cursor
+    Então só comentários novos não vistos são anexados ao fim na ordem recebida
+    E ids repetidos não duplicam
+    E sem id a chave é autor + instante + hash do body e também não duplica
+    E empates de timestamp preservam a ordem recebida
+    Quando um poll não traz itens novos
+    Então o cursor ainda é atualizado com a resposta
+    E o log pode passar de 10 mensagens sem remover, reordenar ou recarregar as exibidas
 
   Cenário: o filtro por ator é só de render
     Dado mensagens de dois atores no log
@@ -105,10 +133,28 @@ Funcionalidade: Grade inferior de console (output + input)
     Dado a grade aberta e o consoleStore em polling
     Quando a fundação fecha a grade
     Então stop() encerra o ciclo e state.polling fica "false"
-    Quando a fundação abre a grade de novo
-    Então start() retoma o ciclo, dispara o poll imediato e o log abre
-    preenchido com os comentários de agentes, sem duplicar na releitura
+    Quando a fundação abre a grade de novo na mesma sessão
+    Então start() retoma o ciclo com tick imediato usando after=cursor,
+    sem refazer a carga inicial, sem duplicar nem remontar o painel
     E com document.hidden nenhum poll é disparado por start()
+
+  Cenário: nova carga, sessão ou workspace busca a carga inicial
+    Dado o feed já carregado com mensagens, unread, seen e cursor
+    Quando o módulo recarrega, o token da sessão muda ou o workspace muda
+    Então messages, unread, seen e cursor são zerados
+    E uma nova carga sem after busca os comentários mais recentes do contexto novo
+
+  Cenário: seleção de issue ou board não altera o log
+    Dado o log aberto com mensagens e uma posição de scroll
+    Quando a issue selecionada ou o board muda
+    Então o console não lê boardStore, não recarrega o feed, não limpa nem reordena
+    E o DOM e a posição de scroll do ConsoleOutput permanecem intactos
+
+  Cenário: erro de polling preserva o log e registra erro uma única vez
+    Dado mensagens exibidas no log
+    Quando um poll falha repetidamente
+    Então as mensagens atuais permanecem
+    E apenas uma mensagem kind "error" é registrada, sem vazar comentários
 
   Cenário: indicador de atividade sinaliza chegada
     Dado o painel de output visível
@@ -127,10 +173,16 @@ Funcionalidade: Grade inferior de console (output + input)
     Quando digita um comando fora do catálogo e envia
     Então aparece uma mensagem kind "error" que sugere /help e nada é executado
 
-  Cenário: /clear é local e zera o log
+  Cenário: /help e /clear são locais
     Dado mensagens no log
+    Quando digita "/help" e envia
+    Então o catálogo fechado é exibido sem nenhuma chamada HTTP
     Quando digita "/clear" e envia
-    Então o log fica vazio, o unread volta a zero e nenhuma chamada HTTP acontece
+    Então messages e unread ficam vazios/zero sem nenhuma chamada HTTP
+    E seen, cursor, loaded e polling são preservados
+    E as mensagens limpas não reaparecem na sessão e novos comentários de
+    agentes continuam sendo anexados
+    E o canal compartilhado, outros operadores e uma nova carga não são alterados
 
   Cenário: busy impede reenvio duplicado
     Dado um comando em execução

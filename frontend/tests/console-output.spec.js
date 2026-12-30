@@ -74,6 +74,22 @@ describe('ConsoleOutput', () => {
     expect(consoleStore.state.unread).toBe(0)
   })
 
+  it('keeps the log DOM and scroll position when no message changes', async () => {
+    wrapper = mount(ConsoleOutput, { attachTo: document.body })
+    await settle()
+    setSize(log().element, 1000, 200)
+    await scrollTo(230)
+    const element = log().element
+    const lines = wrapper.findAll('.console-line').map((node) => node.element)
+
+    consoleStore.clearUnread()
+    await settle()
+
+    expect(log().element).toBe(element)
+    expect(wrapper.findAll('.console-line').map((node) => node.element)).toEqual(lines)
+    expect(element.scrollTop).toBe(230)
+  })
+
   it('pins to the bottom on mount without a scroll event', async () => {
     consoleStore.append({ actor: 'Vivy', kind: 'agent', text: 'Antes de abrir.', at: '2026-10-19T09:00:00.000Z' })
 

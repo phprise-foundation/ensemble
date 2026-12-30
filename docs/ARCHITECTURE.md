@@ -34,16 +34,32 @@ header has two tabs: the unchanged
 console and **Agents**, a simplified monitor (`AgentMonitor.vue`) fed by the
 activity poll — running (active run, issue, stage), sleeping (active agent with
 no run) and inactive. `store/console.js` owns
-the message log and the 5s polling of the existing `GET /api/issues` (started
-with an immediate tick so the grid opens filled), normalising every message
-timestamp to ISO 8601 UTC, adapting
-both comment payloads (camelCase fake backend and PHP presenter), deduplicating
-by comment key and pausing while the tab is hidden; `store/commands.js` executes
-the closed command catalog locally against `boardStore`. The grid is proven the
-way the user uses it: `tests/console.feature` is the single source of acceptance
-(16 BDD scenarios in pt-BR with English UI labels) mapped one-to-one onto `tests/console.test.mjs` (node:test
-integration), `tests/console.spec.js` and `tests/console-output.spec.js`
-(vitest components) and `cypress/e2e/console.cy.js` (real browser). The E2E
+the message log and the 5s polling of the workspace feed
+`GET /api/workspaces/{workspace}/console/feed` via the authenticated `request`
+client (started with an immediate tick so the grid opens filled). The initial
+load without `after` maps up to 10 recent comments (or all returned) into
+`kind: 'agent'` messages in received order, normalising every timestamp to
+ISO 8601 UTC and storing the response cursor. Polling uses `?after=cursor` and
+appends only unseen comments, deduplicating by comment `id` with a fallback of
+author + timestamp + body hash, so displayed messages are never reloaded,
+reordered or truncated past 10; the cursor advances even with no new items and
+polling pauses while the tab is hidden. The feed is independent of the selected
+issue or board (no `boardStore` read), and opening/closing the console only
+starts/stops polling without remounting the log or changing its scroll. A new
+module load, login/session token or workspace resets messages, unread, dedupe
+and cursor to fetch the initial feed again; reopening the panel in the same
+session resumes from the saved cursor. A poll error keeps current messages and
+records one error without leaking comment data. `ConsoleOutput.vue` owns the
+render-only actor filter, the 24px autoscroll anchor, the unread jump pill and
+English chrome labels; `/help` and `/clear` are local commands without HTTP,
+and `clear()` empties only the visible messages/unread while preserving dedupe,
+cursor, loaded state and polling, so cleared comments do not reappear and new
+ones keep appending; `store/commands.js` executes the closed command catalog
+locally against `boardStore`. The grid is proven the way the user uses it:
+`tests/console.feature` is the single source of acceptance (BDD scenarios in
+pt-BR with English UI labels) mapped onto `tests/console.spec.js`,
+`tests/console-output.spec.js` and `tests/console-input.spec.js` (vitest) and
+`cypress/e2e/console.cy.js` (real browser). The E2E
 harness (`run-e2e.sh`) aborts with status 1 when the requested port is busy or
 the dev server dies, so the suite never measures a foreign Vite: each
 invocation selects its own port (`E2E_PORT`) and its own data file

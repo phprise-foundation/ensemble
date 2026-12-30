@@ -42,7 +42,9 @@ final readonly class DoctrineEntityManagerFactory
         $hadUnblocking = $this->hasColumn($connection, 'runs', 'unblocking');
         $hadChildIssueType = $this->hasColumn($connection, 'statuses', 'child_issue_type_id');
         (new IssueOrderingMigration($connection))->run();
+        (new IssueCommentSequenceMigration($connection))->run();
         $this->schemaTool($entityManager)->updateSchema($this->metadata($entityManager));
+        (new IssueCommentSequenceMigration($connection))->run();
         if (! $hadPriority) {
             (new WorkflowPriorityMigration($connection))->run();
         }
@@ -84,6 +86,7 @@ final readonly class DoctrineEntityManagerFactory
         $metadata = $this->metadata($entityManager);
         $tool->dropSchema($metadata);
         $tool->createSchema($metadata);
+        (new IssueCommentSequenceMigration($entityManager->getConnection()))->run();
 
         return $entityManager;
     }
